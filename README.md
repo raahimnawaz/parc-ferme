@@ -155,6 +155,7 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme energy 11307 --fit  # linked battery histories, paired intervals and block-held-out speeds
 .venv/bin/parc-ferme bench --energy-only # calibrate and audit the S4 fits on the same blind cars
 .venv/bin/parc-ferme bench --state-only  # S5 fuel-map and acceleration coverage on blind laps
+.venv/bin/parc-ferme brakes 11307 --driver HAM --lap 44  # S7 braking work by measured corner window
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies
 .venv/bin/parc-ferme debrief 11307    # the session's workstation, built into _site/ (refused if a gating check fails)
 .venv/bin/parc-ferme site             # rebuild _site/ from every debrief already built

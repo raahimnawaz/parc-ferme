@@ -108,6 +108,35 @@ In racing laps the brake channel is 0 or 100. The value 104 appears in throttle 
   load index (friction energy per zone, and the cooling time to the next zone), ranked against Brembo's published
   hardest corners and per-circuit difficulty.
 
+### Measured braking windows at Barcelona
+
+`parc-ferme brakes 11307 --driver HAM --lap 44` writes the sampled windows to
+`reports/11307/brakes_HAM_lap_44.csv`. Each row contains at least two consecutive zero-throttle,
+brake-on samples. A separate work balance includes the uninterrupted zero-throttle coast immediately
+before braking. Work uses the change in kinetic and potential energy, less rolling and aerodynamic losses.
+The low and high cases allow for speed rounding of ±0.5 km/h and effective drag areas of 0.9–1.3 m²
+in still air. These are model ranges, conditional on the sampled trace, assumed fuel load and drag range.
+
+| Hamilton, lap 44, 20 kg assumed fuel | Sampled brake-on speeds | Work removed at the wheels | Conditional friction work |
+|---|---:|---:|---:|
+| Turn 1, interrupted window | 285 → 200 km/h | 1.03–1.13 MJ | 0.67–1.13 MJ |
+| Turn 10 | 274 → 108 km/h | 1.60–1.72 MJ | 0.33–1.72 MJ |
+
+For the friction calculation, electrical recovery ranges from zero to the car model's 350 kW DC limit.
+The conversion assumes 85% wheel-to-DC efficiency, zero propulsive work and negligible engine braking and
+tyre scrub during the brake-on window. Engine braking or scrub can supply some of the inferred friction work.
+The calculation bounds each window separately. A shared lap-level battery history could narrow those ranges.
+
+Hamilton and Leclerc each had six supported windows on lap 44. The command splits work at gaps over
+0.8 s in car telemetry, unsupported position readings and invalid pedals. It labels the nearest corner
+within 120 m of the last sample and records the offset. Hamilton's Turn 1 result covers a shorter window
+than the hand estimate above. The CSV also brackets the time the brake flag was off before the next
+application when continuous pedal observations cover both transitions.
+
+The synthetic regression check samples and rounds 100 decelerations with known grade, drag and recovery.
+Both reported work ranges enclosed the corresponding simulated work in all 100 cases. This checks the
+calculation under its assumptions. The real feed supplies no independent friction-work measurement.
+
 ## 4. Scope
 
 S8 (CFD on a generic wing) and S11 (steering angle from onboard video) don't identify any team's parameters. A

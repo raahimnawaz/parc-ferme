@@ -167,6 +167,25 @@ def drag_check(session_key, out) -> int:
     return 0
 
 
+def brakes(args) -> int:
+    from .models.brakes import analyse
+
+    try:
+        rows = analyse(Session(args.session_key), args.driver, args.lap, args.fuel)
+    except ValueError as error:
+        print(f"Brake analysis unavailable: {error}", file=sys.stderr)
+        return 1
+    path = REPORTS / str(args.session_key) / f"brakes_{args.driver}_lap_{args.lap}.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(path, index=False)
+    print(f"{args.driver} lap {args.lap}, {len(rows)} sampled braking windows, {args.fuel:g} kg assumed fuel")
+    print(rows[["corner", "brake_entry_kph", "brake_exit_kph", "conditional_friction_low_mj",
+                "conditional_friction_high_mj", "gap_after"]].round(2).to_string(index=False))
+    print("Friction ranges assume negligible engine braking and tyre scrub. See the CSV for sampled boundaries.")
+    print(path)
+    return 0
+
+
 def tyres(args) -> int:
     from .sim.stint import run
 
@@ -342,6 +361,13 @@ def main(argv=None) -> int:
     pt.add_argument("--stint", type=int, required=True)
     pt.add_argument("--bench-races", type=int, default=100, help="races per calibration and audit split per layout")
     pt.set_defaults(func=tyres)
+
+    brakes_parser = sub.add_parser("brakes", help="S7: bound braking work over sampled windows on a green lap")
+    brakes_parser.add_argument("session_key", type=int)
+    brakes_parser.add_argument("--driver", type=str.upper, required=True)
+    brakes_parser.add_argument("--lap", type=int, required=True)
+    brakes_parser.add_argument("--fuel", type=float, default=20., help="assumed fuel on this lap [kg]")
+    brakes_parser.set_defaults(func=brakes)
 
     pf = sub.add_parser("tyre-backtest", help="compare S6 with race pace at every recorded tyre change")
     pf.add_argument("session_key", type=int)
