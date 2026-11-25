@@ -38,3 +38,4 @@ wheelbase_m = 3.4             # maximum. secondary: F1.com
 # between. "start_finish" runs from the last corner to the first.
 [active_aero.zones]
 15 = [["start_finish"], [3, 4], [5, 7], [9, 10]]   # Catalunya. secondary: F1.com circuit guide
+19 = [["start_finish"], [1, 3], [3, 4], [8, 9]]     # Spielberg. F1.com 2026 Red Bull Ring circuit guide

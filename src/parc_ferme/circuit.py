@@ -12,7 +12,7 @@ from .paths import centreline_path, circuit_path
 
 CIRCUIT_INFO = "https://api.multiviewer.app/api/v1/circuits/{key}/{year}"
 TUMFTM = "https://raw.githubusercontent.com/TUMFTM/racetrack-database/master/tracks/{name}.csv"
-TUMFTM_NAMES = {15: "Catalunya"}
+TUMFTM_NAMES = {15: "Catalunya", 19: "Spielberg"}
 FEED_UNITS_PER_M = 10.0
 
 

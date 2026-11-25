@@ -13,8 +13,8 @@ replay of the strategy calls. Each figure carries an uncertainty and the check i
 
 ## Status
 
-Step 1 of the build: the data layer. One race, the 2026 Barcelona Grand Prix (round 7), is ingested from OpenF1 and
-passes every gating check below. Speed integrated over each car's fastest lap lands within 2% of the 4,650 m
+The 2026 Barcelona and Austrian Grands Prix (rounds 7 and 8) are ingested from OpenF1 and
+pass every gating data check below. At Barcelona, speed integrated over each car's fastest lap lands within 2% of the 4,650 m
 centreline for all 22 cars (median 4,633 m), and the classification matches the official result.
 
 One defect in the source data is corrected rather than trusted: OpenF1 places Bearman's second tyre change on lap 28,
@@ -139,6 +139,9 @@ ahead of Ferrari on pace in a race Hamilton won by 19.6 s, because Leclerc had a
 | Test bench | A synthetic race with known sector gaps, tyre, fuel and traffic effects, noise and wrecked laps: every car's gap in every sector recovered within the tolerance (0.06 s). |
 | Identifiability bench | On a 20-car synthetic field with car-specific wear and stint offsets as large as Barcelona's, the 95% intervals on sector and lap gaps hold the truth 93–95% of the time, with errors 1.03–1.05 times the stated uncertainty. |
 | Grip in dirty air | Refitted on laps with no car within 1.5 s ahead, fast-corner grip moves at most 0.5 points; the largest move against its uncertainty is Haas in slow corners (0.9 points, 2.8 standard errors), shown as a warning. |
+
+The [S6 whole-stint benchmark](docs/s6-whole-stint.md) compares race pace with a combined pace and tyre forecast
+at each eligible stop in Barcelona and Spielberg.
 
 ## Quick start
 

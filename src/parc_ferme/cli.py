@@ -167,6 +167,49 @@ def drag_check(session_key, out) -> int:
     return 0
 
 
+def tyres(args) -> int:
+    from .sim.stint import run
+
+    try:
+        predictions, result = run(Session(args.session_key), args.driver, args.stint, args.bench_races)
+    except ValueError as error:
+        print(f"S6 forecast unavailable: {error}", file=sys.stderr)
+        return 1
+    out = REPORTS / str(args.session_key)
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"s6_{args.driver}_stint_{args.stint}"
+    predictions.to_csv(out / f"{name}.csv", index=False)
+    (out / f"{name}.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
+    change = result["pace_change_s"]
+    print(f"{args.driver} stint {args.stint}, {result['training_laps']} prior laps, {result['scored_laps']} scored")
+    print(f"20-lap forecast change: lap solver {change['simulated_s']:+.3f} s, "
+          f"race pace {change['race_pace_s']:+.3f} s")
+    observed = result["observed_span_change_s"]
+    if observed["actual_s"] is not None:
+        print(f"Across {result['observed_span_laps']} observed lap intervals: actual {observed['actual_s']:+.3f} s, "
+              f"combined {observed['combined_s']:+.3f} s, race pace {observed['race_pace_s']:+.3f} s")
+    print(out / f"{name}.json")
+    return 0
+
+
+def tyre_backtest(args) -> int:
+    from .bench.stint_field import MODELS, field_test, race_traffic
+
+    out = REPORTS / str(args.session_key)
+    try:
+        session = Session(args.session_key)
+        stops, scored = field_test(session, args.exclude_driver, out)
+        race_traffic(session).to_csv(out / "traffic_by_position.csv", index=False)
+    except ValueError as error:
+        print(f"Field comparison unavailable: {error}", file=sys.stderr)
+        return 1
+    print(f"{stops.status.eq('scored').sum()}/{len(stops)} stops scored, {len(scored)} matched laps")
+    for model in MODELS:
+        print(f"{model}: {(scored[model] - scored.actual_s).abs().median():.3f} s median absolute lap error")
+    print(out)
+    return 0
+
+
 def debrief(args) -> int:
     from .debrief.build import build, to_json
 
@@ -292,6 +335,18 @@ def main(argv=None) -> int:
     pg.add_argument("--driver", default="HAM", help="driver whose lap the fitted car is compared with")
     pg.add_argument("--fuel", type=float, default=20.0, help="fuel load assumed for the compared lap [kg]")
     pg.set_defaults(func=grip)
+
+    pt = sub.add_parser("tyres", help="S6: forecast a whole stint at the stop and audit it on paired synthetic races")
+    pt.add_argument("session_key", type=int)
+    pt.add_argument("--driver", required=True, type=str.upper)
+    pt.add_argument("--stint", type=int, required=True)
+    pt.add_argument("--bench-races", type=int, default=100, help="races per calibration and audit split per layout")
+    pt.set_defaults(func=tyres)
+
+    pf = sub.add_parser("tyre-backtest", help="compare S6 with race pace at every recorded tyre change")
+    pf.add_argument("session_key", type=int)
+    pf.add_argument("--exclude-driver", type=str.upper, help="omit a driver previously used to develop the forecast")
+    pf.set_defaults(func=tyre_backtest)
 
     pe = sub.add_parser("energy", help="S4: conditional wheel power on each driver's fastest green lap")
     pe.add_argument("session_key", type=int)

@@ -53,8 +53,9 @@ def reconcile_stints(stints: pd.DataFrame, pit: pd.DataFrame, laps: pd.DataFrame
 
 
 def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
-              race_control: pd.DataFrame) -> pd.DataFrame:
-    stints, _ = reconcile_stints(stints, pit, laps)
+              race_control: pd.DataFrame, *, reconcile: bool = True) -> pd.DataFrame:
+    if reconcile:
+        stints, _ = reconcile_stints(stints, pit, laps)
     t = laps.rename(columns={"lap_duration": "lap_time", "duration_sector_1": "s1",
                              "duration_sector_2": "s2", "duration_sector_3": "s3"})
     t = t[["driver_number", "lap_number", "date_start", "lap_time", "s1", "s2", "s3",
