@@ -6,7 +6,13 @@ import pytest
 from scipy.integrate import trapezoid
 
 from parc_ferme.core.car import Car, G
-from parc_ferme.models.brakes import brake_off_interval, windows
+from parc_ferme.models.brakes import (
+    brake_off_interval,
+    closure_scenario,
+    disc_cooling_interval,
+    drag_work_difference,
+    windows,
+)
 
 
 def test_sampled_brake_bounds_contain_known_work_with_grade_drag_and_regeneration():
@@ -53,3 +59,70 @@ def test_brake_release_and_reapplication_times_are_bracketed_by_actual_samples()
     assert brake_off_interval(t, brake, connected, 1) == pytest.approx((.6, 1.2))
     connected[5] = False
     assert brake_off_interval(t, brake, connected, 1) == (None, None)
+
+
+def test_drag_difference_integrates_the_whole_transition_between_two_speed_samples():
+    car = Car()
+    t = np.array([.0, .8])
+    speed = np.full(2, 80.)
+    power = .5 * car.rho * (car.cda_corner - car.cda_straight) * 80**3
+    # Open for 0.1 s, then closing for 0.4 s at half the mean drag difference.
+    assert drag_work_difference(t, speed, car, .1) == pytest.approx(.3 * power)
+    assert drag_work_difference(t, speed, car, -.2) == pytest.approx(.05 * power)
+    assert drag_work_difference(t, speed, car, -.4) == 0.
+
+
+def test_earlier_brake_touch_triggers_closure_even_before_full_lift():
+    t = np.arange(5) * .2
+    throttle = np.array([100, 80, 100, 0, 0])
+    brake = np.array([0, 100, 0, 100, 100])
+    connected = np.array([False, True, True, True, True])
+    eligible = np.array([True, True, False, False, False])
+    assert closure_scenario(t, throttle, brake, connected, 3, 3, eligible) == ("eligible_approach", t[1])
+
+
+@pytest.mark.parametrize("coast_samples", [0, 1, 2])
+def test_wing_closure_overlap_respects_the_lift_and_zone(coast_samples):
+    t = np.arange(10)*.25
+    ref = SimpleNamespace(s=np.arange(1000.), z=np.zeros(1000), length=1000.)
+    v = 85.-12*t
+    s = 240.+85*t-6*t**2
+    corners = pd.Series({9: 10., 10: s[6]+85.})
+    brake = np.zeros(len(t))
+    brake[2+coast_samples:7] = 100
+    brake[-1] = 100
+    samples = pd.DataFrame({"t": t, "v": v, "s": s, "throttle": [100, 100, *([0]*8)], "brake": brake})
+    fixed = windows(samples, ref, corners, Car()).iloc[0]
+    late = windows(samples, ref, corners, Car(), [[9, 10]], disc_half_distance_m=500.).iloc[0]
+    assert fixed.aero_approach == "outside_configured_approach"
+    assert fixed.brake_work_high_mj == fixed.fixed_corner_brake_high_mj
+    assert late.aero_approach == "eligible_approach"
+    assert late.late_close_start_s == t[2]
+    assert late.late_close_end_s == pytest.approx(.9)
+    assert late.fixed_corner_brake_high_mj == fixed.brake_work_high_mj
+    assert late.brake_work_low_mj == fixed.brake_work_low_mj
+    assert late.late_close_lift_high_mj > fixed.lift_to_brake_end_high_mj
+    if coast_samples == 2:
+        assert late.brake_work_high_mj == fixed.brake_work_high_mj
+    else:
+        assert late.brake_work_high_mj > fixed.brake_work_high_mj
+    uncalibrated = windows(samples, ref, corners, Car(), [[9, 10]]).iloc[0]
+    assert uncalibrated.brake_work_high_mj == late.brake_work_high_mj
+    assert pd.isna(uncalibrated.disc_heat_retained_low)
+    assert 0. < late.disc_heat_retained_low < late.disc_heat_retained_high < 1.
+    samples.loc[1, "s"] = np.nan
+    assert windows(samples, ref, corners, Car(), [[9, 10]]).iloc[0].aero_approach == "approach_unconfirmed"
+
+
+def test_disc_cooling_uses_brake_edges_and_withholds_distance_when_speed_is_missing():
+    t, v = np.arange(8.)*.3, np.full(8, 50.)
+    result = disc_cooling_interval(t, v, (3, 6), 500.)
+    assert result["brake_off_distance_low_m"] == pytest.approx(.6*(50.-.5/3.6))
+    assert result["brake_off_distance_high_m"] == pytest.approx(1.2*(50.+.5/3.6))
+    assert result["disc_heat_retained_low"] == pytest.approx(2**(-result["brake_off_distance_high_m"]/500.))
+    assert result["disc_heat_retained_high"] == pytest.approx(2**(-result["brake_off_distance_low_m"]/500.))
+    v[5] = np.nan
+    missing = disc_cooling_interval(t, v, (3, 6), 500.)
+    assert missing["brake_off_to_next_high_s"] == pytest.approx(1.2)
+    assert missing["brake_off_distance_high_m"] is None and missing["disc_heat_retained_low"] is None
+    assert all(value is None for value in disc_cooling_interval(t, v, None, 500.).values())

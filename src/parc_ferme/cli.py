@@ -171,7 +171,7 @@ def brakes(args) -> int:
     from .models.brakes import analyse
 
     try:
-        rows = analyse(Session(args.session_key), args.driver, args.lap, args.fuel)
+        rows = analyse(Session(args.session_key), args.driver, args.lap, args.fuel, args.disc_half_distance)
     except ValueError as error:
         print(f"Brake analysis unavailable: {error}", file=sys.stderr)
         return 1
@@ -179,8 +179,12 @@ def brakes(args) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     rows.to_csv(path, index=False)
     print(f"{args.driver} lap {args.lap}, {len(rows)} sampled braking windows, {args.fuel:g} kg assumed fuel")
-    print(rows[["corner", "brake_entry_kph", "brake_exit_kph", "conditional_friction_low_mj",
-                "conditional_friction_high_mj", "gap_after"]].round(2).to_string(index=False))
+    summary = rows[["corner", "brake_entry_kph", "brake_exit_kph", "conditional_friction_low_mj",
+                    "conditional_friction_high_mj", "gap_after"]].copy()
+    summary["brake_shift_kj"] = 1000 * (rows.late_close_brake_high_mj - rows.fixed_corner_brake_high_mj)
+    summary["incl_coast_shift_kj"] = 1000 * (rows.late_close_lift_high_mj - rows.fixed_corner_lift_high_mj)
+    print(summary.round(2).to_string(index=False))
+    print("Shifts compare upper wheel-work estimates for late wing closure and corner mode throughout.")
     print("Friction ranges assume negligible engine braking and tyre scrub. See the CSV for sampled boundaries.")
     print(path)
     return 0
@@ -367,6 +371,8 @@ def main(argv=None) -> int:
     brakes_parser.add_argument("--driver", type=str.upper, required=True)
     brakes_parser.add_argument("--lap", type=int, required=True)
     brakes_parser.add_argument("--fuel", type=float, default=20., help="assumed fuel on this lap [kg]")
+    brakes_parser.add_argument("--disc-half-distance", type=float, metavar="METRES",
+                               help="assumed brake-off distance for ventilation to halve excess front-disc heat")
     brakes_parser.set_defaults(func=brakes)
 
     pf = sub.add_parser("tyre-backtest", help="compare S6 with race pace at every recorded tyre change")

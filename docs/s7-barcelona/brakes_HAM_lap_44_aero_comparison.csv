@@ -1,0 +1,7 @@
+corner,approach,first_brake_flag_s,throttle_at_first_brake_pct,first_brake_speed_kph,closed_throttle_window_start_s,model_close_start_s,model_close_end_s,closed_throttle_change_low_kj,closed_throttle_change_high_kj,full_brake_flag_change_low_kj,full_brake_flag_change_high_kj
+1,eligible_approach,7.781000,0,285,7.781000,6.780000,7.180000,0.000000,0.000000,0.000000,0.000000
+4,eligible_approach,22.821000,2,267,23.261000,22.821000,23.221000,0.000000,0.000000,13.275509,13.427766
+5,outside_configured_approach,31.141000,0,215,31.141000,,,0.000000,0.000000,0.000000,0.000000
+7,eligible_approach,40.141000,0,249,40.141000,40.141000,40.541000,10.918795,11.052539,10.918795,11.052539
+10,eligible_approach,55.181000,0,274,55.181000,54.742000,55.142000,0.000000,0.000000,0.000000,0.000000
+12,outside_configured_approach,62.902000,0,178,62.902000,,,0.000000,0.000000,0.000000,0.000000

@@ -114,13 +114,32 @@ In racing laps the brake channel is 0 or 100. The value 104 appears in throttle 
 `reports/11307/brakes_HAM_lap_44.csv`. Each row contains at least two consecutive zero-throttle,
 brake-on samples. A separate work balance includes the uninterrupted zero-throttle coast immediately
 before braking. Work uses the change in kinetic and potential energy, less rolling and aerodynamic losses.
-The low and high cases allow for speed rounding of ±0.5 km/h and effective drag areas of 0.9–1.3 m²
-in still air. These are model ranges, conditional on the sampled trace, assumed fuel load and drag range.
+The work ranges allow for speed rounding of ±0.5 km/h and a corner-mode drag area of 0.9–1.3 m²
+in still air. The straight-mode drag area is 0.30 m² lower, using the difference between the car
+model's nominal settings. Ferrari's wing positions and drag coefficients are unavailable in this feed.
 
 | Hamilton, lap 44, 20 kg assumed fuel | Sampled brake-on speeds | Work removed at the wheels | Conditional friction work |
 |---|---:|---:|---:|
 | Turn 1, interrupted window | 285 → 200 km/h | 1.03–1.13 MJ | 0.67–1.13 MJ |
 | Turn 10 | 274 → 108 km/h | 1.60–1.72 MJ | 0.33–1.72 MJ |
+
+On a configured straight the CSV gives two cases. In `fixed_corner_*` the wings are already closed.
+In `late_close_*` the effective drag area increases linearly over 0.400 s, starting at the first
+observed zero throttle or brake application after full throttle in the modelled zone. This represents
+late closure. A partial lift, a manual command or a distance cutoff can close the wings earlier.
+Zone geometry screens the approach for eligibility. The feed provides no activation confirmation.
+For a gap in approach coverage or an unknown zone the late case starts at the first supported
+lift in the window. The main work and friction columns span both cases. The FIA limits the time
+for each wing to move between its two positions. [FIA technical regulations, C3.10.10(o) and C3.11.6(d)](https://www.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_c_technical_-_iss_18_-_2026-05-07.pdf)
+and [Formula 1's active-aero guide](https://www.formula1.com/en/latest/article/explained-the-new-key-terms-for-formula-1-s-new-for-2026-rules.3T5BU6TC9quGcIpGzoWkY0).
+
+At Turn 10 Hamilton first reached zero throttle at 54.742 s on the lap clock. The late closure
+finishes at 55.142 s, 0.039 s before the first brake-on sample at 55.181 s. The sampled brake-on
+work is 1.602–1.722 MJ in both cases. Including the coast from 293 km/h raises wheel work from
+1.763–1.937 MJ with the wings closed to 1.781–1.955 MJ with late closure. Lower drag during
+the coast leaves about 18 kJ more of the observed energy loss to be accounted for at the wheels.
+Starting the same transition at the preceding 1% throttle sample (54.541 s) gives a 4.5–4.6 kJ
+increase over the same window. The public samples resolve neither the exact lift instant nor wing travel.
 
 For the friction calculation, electrical recovery ranges from zero to the car model's 350 kW DC limit.
 The conversion assumes 85% wheel-to-DC efficiency, zero propulsive work and negligible engine braking and
@@ -130,8 +149,17 @@ The calculation bounds each window separately. A shared lap-level battery histor
 Hamilton and Leclerc each had six supported windows on lap 44. The command splits work at gaps over
 0.8 s in car telemetry, unsupported position readings and invalid pedals. It labels the nearest corner
 within 120 m of the last sample and records the offset. Hamilton's Turn 1 result covers a shorter window
-than the hand estimate above. The CSV also brackets the time the brake flag was off before the next
-application when continuous pedal observations cover both transitions.
+than the hand estimate above.
+
+For ventilated front discs the CSV brackets the brake-off time and distance to the next application.
+At Turn 10 these are 4.121–4.641 s and 157–178 m. Integrating road speed gives a proxy for exposure
+to cooling air. With `--disc-half-distance L` (metres), the model reports the fraction of excess
+disc heat retained during that interval as `2^(-distance/L)`. This assumes cooling proportional to road
+speed and temperature above ambient. The default leaves that fraction blank until a cooling distance
+is supplied. Absolute temperature also requires the initial thermal state, disc heat capacity and
+the share of braking heat entering the front discs. Ventilation dissipates heat locally. Electrical
+recovery draws mechanical work through the rear drivetrain. [Brembo on disc ventilation](https://www.brembo.com/en/motorsport/formula1/ventilation-holes)
+and [Brembo on 2026 rear-axle recovery](https://www.brembo.com/en/motorsport/formula1/f1-rules-2026).
 
 The synthetic regression check samples and rounds 100 decelerations with known grade, drag and recovery.
 Both reported work ranges enclosed the corresponding simulated work in all 100 cases. This checks the

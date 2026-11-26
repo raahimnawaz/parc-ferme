@@ -143,6 +143,8 @@ ahead of Ferrari on pace in a race Hamilton won by 19.6 s, because Leclerc had a
 The [S6 whole-stint benchmark](docs/s6-whole-stint.md) compares race pace with a combined pace and tyre forecast
 at each eligible stop in Barcelona and Spielberg.
 
+Resume the Barcelona braking work with the [Hamilton lap 44 findings and Turn 7 handoff](docs/s7-barcelona/README.md).
+
 ## Quick start
 
 ```bash
