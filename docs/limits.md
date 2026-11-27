@@ -91,22 +91,8 @@ straight mode.
 In racing laps the brake channel is 0 or 100. The value 104 appears in throttle and brake together at 0 km/h
 (10% of all samples, mostly the four retired cars): a "car stopped" marker, treated as missing.
 
-**How it's handled.**
-
-- The brake flag only marks phases. No quantity is read from it.
-- Braking energy per zone comes from an energy balance on robust endpoint speeds: ½m(v_in² − v_min²) minus drag,
-  rolling resistance and grade. Nothing is differentiated from 4 Hz speed. The zone starts at the throttle lift,
-  not at the brake flag, because 2026 cars coast and harvest before braking.
-- Where a deceleration profile is needed, it comes from a model-based smoother (the S5 state estimator), checked on
-  the bench at feed-like sampling.
-- The split between friction brakes and MGU-K is bounded, not estimated. Turn 1, Hamilton's lap 44: 285 → 140 km/h
-  in 132 m and 2.5 s, 1.9 MJ of kinetic energy. Drag takes 0.25–0.36 MJ (drag area 0.9–1.3 m²), leaving 1.5–1.6 MJ
-  for brakes and MGU-K. The friction brakes take 0.6–1.6 MJ depending on whether the MGU-K absorbs 350 kW or
-  nothing. The MGU-K share is the dominant unknown, not the brake signal. Friction energy is reported as that range,
-  narrowed by S4's harvest estimate and the per-lap harvest cap.
-- No absolute disc temperatures: brake cooling differs per team and circuit and isn't observable. Instead a brake
-  load index (friction energy per zone, and the cooling time to the next zone), ranked against Brembo's published
-  hardest corners and per-circuit difficulty.
+The brake flag marks pedal application. The S5 state estimator supplies the deceleration profile where needed,
+with bench checks at feed-like sampling rates.
 
 ### Measured braking windows at Barcelona
 
@@ -148,8 +134,8 @@ The calculation bounds each window separately. A shared lap-level battery histor
 
 Hamilton and Leclerc each had six supported windows on lap 44. The command splits work at gaps over
 0.8 s in car telemetry, unsupported position readings and invalid pedals. It labels the nearest corner
-within 120 m of the last sample and records the offset. Hamilton's Turn 1 result covers a shorter window
-than the hand estimate above.
+within 120 m of the last sample and records the offset. A gap in coverage ends Hamilton's Turn 1
+window at 200 km/h.
 
 For ventilated front discs the CSV brackets the brake-off time and distance to the next application.
 At Turn 10 these are 4.121–4.641 s and 157–178 m. Integrating road speed gives a proxy for exposure

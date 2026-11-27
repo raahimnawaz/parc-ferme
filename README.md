@@ -197,41 +197,10 @@ Everything is cached under `data/` (not committed) so a session loads offline af
 
 ## Layout
 
-```
-src/parc_ferme/
-  openf1.py     OpenF1 client and session ingest to Parquet
-  circuit.py    corners, outline and centreline
-  jolpica.py    official classification
-  session.py    offline access to an ingested session
-  laps.py       per-lap table: tyre state, pit and neutralisation flags, green-lap mask
-  telemetry.py  car data cut to a lap, placed on distance or on the reference line
-  warmup.py     tyre wear, long-run pace, pit-stop pace, fastest-lap overlay
-  checks.py     the data checks
-  cli.py        `parc-ferme ingest` / `check` / `sim` / `grip` / `debrief` / `site` / `publish`
-  core/
-    rules_2026.toml  2026 rules, each value with its source
-    track.py    S1: layout from the feed, registration, widths, minimum-curvature line
-    car.py      S2: the digital car and its gearing (fitted from telemetry)
-  sim/
-    lapsim.py   S2: quasi-steady lap sim with energy budget and straight-mode zones
-    raceline.py minimum-time line search
-    model.py    assembles S1 + S2 for a session and compares with a real lap
-  models/
-    grip.py     S3: corner minimum speeds, grip per team relative to the field, the field car fitted to corners
-    pace.py     race pace per car and sector, with tyre, fuel and traffic taken out
-  bench/
-    fake.py     simulated lap rendered as OpenF1-shaped car data and positions
-    grip.py     S3 test bench: synthetic teams with known grip and downforce
-    pace.py     pace test bench: a synthetic race with known gaps and effects
-  debrief/
-    build.py    everything one session's page shows, as one JSON document
-    channels.py every car's laps on one distance axis, the lap sim per team, the sim car's lap-time sensitivities
-    summary.py  the findings in words, only as strong as the uncertainty allows (in the document, not yet on the page)
-  site/
-    render.py   the static site: a telemetry workstation per session and an index
-    static/     the workstation's stylesheet and script (traces drawn with uPlot)
-    publish.py  the built site onto the gh-pages branch, without touching the working tree
-```
+Under `src/parc_ferme/`, `core/` defines the track and car, `sim/` computes the racing line and simulated lap,
+and `models/` estimates race quantities from telemetry. The `bench/` package checks the models against synthetic
+data. The `debrief/` and `site/` packages build the session report. Run `.venv/bin/parc-ferme --help` for the
+current command list.
 
 Track geometry and the lap sim are ported from [engine-map-pinn](https://github.com/raahimnawaz/engine-map-pinn)
 and extended for 2026.

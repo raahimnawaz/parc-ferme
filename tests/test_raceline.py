@@ -38,10 +38,20 @@ def test_offset_objective_matches_the_built_line():
     assert objective(a) == pytest.approx(simulate(line, car, np.zeros(len(line.s), bool), v_star).lap_time, rel=3e-3)
 
 
-def test_min_time_line_is_no_slower_and_stays_on_track():
+def test_min_time_line_is_no_slower_and_stays_on_track(monkeypatch):
     ref, car = short_stadium(), Car()
     zones = np.zeros(len(ref.s), bool)
+    solve_count = 0
+    speeds = OffsetLapTime.speeds
+
+    def counted_speeds(self, offsets):
+        nonlocal solve_count
+        solve_count += 1
+        return speeds(self, offsets)
+
+    monkeypatch.setattr(OffsetLapTime, "speeds", counted_speeds)
     r = min_time_line(ref, car, zones, 1.9, spacings_m=(40.0, 20.0))
+    assert solve_count <= r.evaluations + 2  # Allow one solve each for the starting and final lines.
     lo, hi = T.offset_bounds(ref, 1.9)
     assert r.lap_time_s <= r.start_lap_time_s + 1e-6
     assert np.all(r.offsets >= lo - 1e-9) and np.all(r.offsets <= hi + 1e-9)

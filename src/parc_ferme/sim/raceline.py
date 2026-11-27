@@ -37,6 +37,7 @@ class LineResult:
     lap_time_s: float
     start_lap_time_s: float
     evaluations: int
+    min_curvature: Track
 
 
 def periodic_basis(n: int, spacing_pts: int) -> np.ndarray:
@@ -69,14 +70,19 @@ class OffsetLapTime:
         grade = (np.roll(zr, -1) - zr) / step
         return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone > 0.5), self.v_star), ds, kappa
 
+    def time_and_steering(self, a: np.ndarray) -> tuple[float, float]:
+        """Lap time and integrated squared curvature rate [1/m^3] for the same path."""
+        v, ds, kappa = self.speeds(a)
+        lap_time = float(np.sum(2.0 * ds / (v + np.roll(v, -1))))
+        steering = float(np.sum((np.roll(kappa, -1) - kappa) ** 2 / ds))
+        return lap_time, steering
+
     def __call__(self, a: np.ndarray) -> float:
-        v, ds, _ = self.speeds(a)
-        return float(np.sum(2.0 * ds / (v + np.roll(v, -1))))
+        return self.time_and_steering(a)[0]
 
     def steering_rate(self, a: np.ndarray) -> float:
         """Integral of squared curvature rate along the path [1/m^3]: what a driver feels as steering activity."""
-        _, ds, kappa = self.speeds(a)
-        return float(np.sum((np.roll(kappa, -1) - kappa) ** 2 / ds))
+        return self.time_and_steering(a)[1]
 
 
 def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweeps: int = 8,
@@ -109,12 +115,12 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
     `zones` is the straight-mode mask on the reference track's points."""
     lo, hi = offset_bounds(ref, car_width, margin)
     a = min_curvature_offsets(ref, car_width, margin)
-    start = line_from_offsets(ref, a, "start")
+    start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
     v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
                                                     zones.astype(float), period=1.0) > 0.5)
     lap_time = OffsetLapTime(ref, car, zones, v_star, n=len(start.s))
-    t0 = lap_time(a)
-    steer_w = STEERING_WEIGHT_S / lap_time.steering_rate(a)
+    t0, start_steering = lap_time.time_and_steering(a)
+    steer_w = STEERING_WEIGHT_S / start_steering
     evals = 0
     for spacing in spacings_m:
         basis = periodic_basis(len(ref.s), max(2, int(round(spacing / ref.ds))))
@@ -123,11 +129,11 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
         def objective(p, base=base, basis=basis):
             x = base + basis @ p
             over = np.maximum(x - hi, 0.0) + np.maximum(lo - x, 0.0)
-            return (lap_time(x) + steer_w * lap_time.steering_rate(x)
-                    + PENALTY_S_PER_M2 * float(np.sum(over * over)))
+            time, steering = lap_time.time_and_steering(x)
+            return time + steer_w * steering + PENALTY_S_PER_M2 * float(np.sum(over * over))
 
         p, _, n = pattern_search(objective, np.zeros(basis.shape[1]))
         evals += n
         a = np.clip(base + basis @ p, lo, hi)
     line = line_from_offsets(ref, a, f"{ref.name} min-time")
-    return LineResult(line, a, lap_time(a), t0, evals)
+    return LineResult(line, a, lap_time(a), t0, evals, start)

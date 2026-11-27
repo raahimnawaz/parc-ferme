@@ -45,7 +45,7 @@ def circuit_model(s: Session, car: Car, laps: pd.DataFrame | None = None) -> Cir
                           rules()["active_aero"]["zones"][str(s.meta["circuit_key"])])
     width = rules()["dimensions"]["width_m"]
     best = min_time_line(ref, car, zones_ref, width)
-    mc = T.racing_line(ref, width)
+    mc = best.min_curvature
     line = best.line
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)
