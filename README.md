@@ -1,5 +1,7 @@
 # parc-ferme
 
+[![CI](https://github.com/raahimnawaz/parc-ferme/actions/workflows/ci.yml/badge.svg)](https://github.com/raahimnawaz/parc-ferme/actions/workflows/ci.yml)
+
 **Live: [raahimnawaz.github.io/parc-ferme](https://raahimnawaz.github.io/parc-ferme/)**
 
 Post-session engineering debriefs for 2026 Formula 1, worked out from public timing data by physics models that

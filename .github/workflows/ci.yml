@@ -1,0 +1,68 @@
+# Lint, tests and a check that the built package carries its data files.
+# Everything here is offline: the tests run on synthetic races, so no session has to be ingested.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Test
+        run: python -m pytest --durations=10
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install the package itself, not editable
+        run: pip install .
+
+      - name: Check the command and its data files outside the checkout
+        working-directory: /tmp
+        run: |
+          parc-ferme --help > /dev/null
+          python - <<'PY'
+          from importlib.resources import files
+          root = files("parc_ferme")
+          names = ["core/rules_2026.toml", "bench/coverage.json", "bench/energy_coverage.json",
+                   "site/static/dash.css", "site/static/dash.js", "site/static/fuel.js"]
+          missing = [n for n in names if not root.joinpath(n).is_file()]
+          assert not missing, f"not in the package: {missing}"
+          PY
