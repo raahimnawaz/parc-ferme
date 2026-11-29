@@ -210,10 +210,8 @@ lap-to-lap noise explains.
 
 ## Order
 
-1. Identifiability bench: built, as above, for S3 and race pace. Every new model joins it before it goes on the page.
-2. S4: deployment and drag fitted together, reported as above.
-3. S5 and S6: fuel from physics, degradation net of it, and corner phases.
-4. S7: braking energy by energy balance, the friction share as a range, the brake load index.
+The build order is the [README roadmap](../README.md#roadmap). Every new model joins the identifiability bench before
+it goes on the page.
 
 ### S4 straight-line diagnostic
 

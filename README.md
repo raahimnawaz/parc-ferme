@@ -3,104 +3,126 @@
 **Live: [raahimnawaz.github.io/parc-ferme](https://raahimnawaz.github.io/parc-ferme/)**
 
 Post-session engineering debriefs for 2026 Formula 1, worked out from public timing data by physics models that
-are checked against what the cars actually did.
+are checked against what the cars actually did. The end goal is to simulate a race before it runs.
 
-> **Builds on** [engine-map-pinn](https://github.com/raahimnawaz/engine-map-pinn), whose track model and lap simulator are ported here and extended for 2026. [vehicle-dynamics-estimation](https://github.com/raahimnawaz/vehicle-dynamics-estimation) (tyres and brakes) and [apex-forecast](https://github.com/raahimnawaz/apex-forecast) (race strategy) are planned to join.
+> **Builds on** [engine-map-pinn](https://github.com/raahimnawaz/engine-map-pinn), whose track model and lap simulator are ported here and extended for 2026. [vehicle-dynamics-estimation](https://github.com/raahimnawaz/vehicle-dynamics-estimation) (tyres and brakes) and [apex-forecast](https://github.com/raahimnawaz/apex-forecast) (race strategy and the Bayesian forecast) are planned to join.
 
-After every session the pipeline publishes the report a trackside performance engineer would want: each team's drag
-and downforce, where it runs out of electric power, how its tyres wore, how its brakes were loaded, and a lap-by-lap
-replay of the strategy calls. Each figure carries an uncertainty and the check it passed.
+Every estimate carries an uncertainty and the check it passed. A model is first run on synthetic races with known
+answers, and a number goes on the page only if its 95% intervals hold the truth at least 90% of the time there.
+What the data can't separate is reported as "not resolved".
 
-## Status
+## Progress
 
-The 2026 Barcelona and Austrian Grands Prix (rounds 7 and 8) are ingested from OpenF1 and
-pass every gating data check below. At Barcelona, speed integrated over each car's fastest lap lands within 2% of the 4,650 m
-centreline for all 22 cars (median 4,633 m), and the classification matches the official result.
+The 2026 Barcelona and Austrian Grands Prix (rounds 7 and 8) are ingested and pass every gating data check.
+Barcelona has a published debrief. Spielberg is used so far to test the tyre forecast.
 
-One defect in the source data is corrected rather than trusted: OpenF1 places Bearman's second tyre change on lap 28,
-while its own pit log and out-lap flag put it on lap 39. Stint boundaries are therefore rebuilt from the pit log, and
-every correction is reported. Left in, that error put eleven Hard-tyre laps into the Soft wear fit and cut its slope
-from +0.18 to +0.05 s/lap.
+| | Model | Status | Where it stands |
+|---|---|---|---|
+| S1 | Track | Built | 2026 layout from the timing feed (1,052 green laps at Barcelona), with elevation and surveyed widths where they match |
+| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [9.9 s, was 18.2 s](docs/racing-line-benchmark.md) |
+| S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.3–1.9 points. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
+| | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
+| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
+| S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
+| S6 | Tyres and whole-stint forecast | Forecast built, not on the page | Tested at two circuits with mixed results (below). Corner phases are not built |
+| S7 | Brakes | Braking work built, not on the page | Work at the wheels and a friction range per braking window. Brake load index not built |
+| S9 | Race simulation | Planned | [Roadmap](#roadmap) step 7 |
+| S10 | Anomaly detection | Planned | [Roadmap](#roadmap) step 8 |
+| S12 | Per-corner learned correction | Idea | Only if it wins on circuits it hasn't seen |
 
-Step 2: the track model (S1) and the digital 2026 car with its lap simulator (S2). The simulated lap is rendered
-as OpenF1-shaped telemetry and run through the same code as real laps.
+Aero CFD (S8) and vision channels from onboard video (S11) are side projects outside the debrief. They join only if
+they narrow an interval on the bench.
 
-| | |
+## What it has found so far
+
+**Grip.** Mercedes and Ferrari had the most cornering grip at Barcelona, relative to the mean team: +4.9 ± 1.0% and
++4.1 ± 1.2% in slow corners, +3.7 ± 1.4% and +3.9 ± 0.9% in fast ones. Cadillac had the least in fast corners
+(−4.2 ± 0.6%). Comparing every team with the field at the same corner cancels the corner radius, which the feed can't
+show.
+
+**Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.03 ± 0.17 s a lap.
+Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap.
+
+**Drag.** It can't be measured from 2026 straights at Barcelona. Full-throttle acceleration falls from 7.4 to
+2.3 m/s² between 250 and 295 km/h as teams cut deployment, and that trades off against drag one for one. Linking the
+battery from lap to lap, bounding drag above the MGU-K's 345 km/h cutoff and comparing cars with the same engine
+were each tried, and none resolved it. Teammates' estimates disagree more than those of teams sharing an engine do.
+
+**Tyres.** Each forecast is made at the pit stop from data available by then, and predicts 20 race laps.
+
+| | Hamilton's last Barcelona stint | Barcelona, other drivers | Spielberg, all drivers |
+|---|---:|---:|---:|
+| Stints and laps scored | 1 and 19 | 28 and 375 | 29 and 491 |
+| Lap-time error, pace alone | 0.25 s | 0.530 s | 0.963 s |
+| Lap-time error, pace and tyres combined | 0.17 s | 0.537 s | 1.007 s |
+| Slowdown error over 20 laps, pace alone | 0.21 s | 2.199 s | 1.865 s |
+| Slowdown error over 20 laps, combined | 0.02 s | 0.692 s | 1.062 s |
+| Stints where combined predicted the slowdown better | 1 of 1 | 5 of 13 | 17 of 23 |
+
+Errors are medians, and both forecasts get the same on-track gaps. The tyre model predicts how much a stint slows
+better at Spielberg. At Barcelona its lower median comes from a few stints. The combined forecast doesn't improve
+median lap-time error across the field at either circuit, though at Spielberg the tyre model on its own has the lowest
+(0.754 s). Hamilton's is one stint, and its 95% interval is wide: −0.39 to +3.24 s against a measured +1.44 s.
+
+**Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
+0.33–1.72 MJ. The range is wide because the feed doesn't show how much the MGU-K recovered.
+
+**Lap sim.** The fitted field car misses corner minimum speeds by 12 km/h rms, with a pattern: too fast in the second
+half of sequences and at the blind Turn 9, too slow in the section rebuilt since the width survey. Roadmap steps 2
+and 4 go after it.
+
+The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
+[the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
+
+## Roadmap
+
+The next stage replaces the point-mass lap with a hybrid. A quasi-steady solve plans the whole lap (line, speed and
+battery use), and a model predictive contouring controller (MPCC) re-drives each corner with a dynamic car to price
+what the quasi-steady solve can't see.
+
+```mermaid
+flowchart LR
+    A[Public telemetry] --> B[Car, tyre and energy estimates<br/>S1–S7]
+    B --> C[Car vector per team<br/>across circuits]
+    C --> D[Hybrid lap model<br/>quasi-steady + MPCC]
+    D --> E[Monte Carlo race<br/>S9]
+    D -. pace and tyre inputs .-> F[apex-forecast<br/>Bayesian strength model]
+    F -. driver and team strength .-> E
+    E --> G[Published forecast,<br/>scored after the race]
+```
+
+| | Step | What it does | It counts when |
+|---|---|---|---|
+| 1 | **Finish tyres (S6), next** | Split corners into entry, apex and exit. Check the forecast intervals on more real stints | Intervals cover real held-out stints, then it joins the page |
+| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and cuts the 12 km/h corner misfit |
+| 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
+| 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then cuts the misfit |
+| 5 | More circuits | Publish Spielberg, then add circuits with a different spread of corner speeds. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves |
+| 6 | Car vector | Mechanical grip per team, an aero map along the wing range and a wing level per circuit, predicted for circuits not yet run | It predicts a circuit left out of the fit |
+| 7 | Monte Carlo race (S9) | Safety cars, pit losses, starts, overtakes and strategy on top of the pace model, with a lap-by-lap replay of the strategy calls | Brier score on finishing positions, and real stops and undercuts |
+| 8 | Brakes and anomalies (S7, S10) | Braking energy per zone, a brake load index, and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
+| 9 | **Forward simulation** | Sample each team's car from its uncertainty and drive the next circuit before it runs | Published before the race, scored after |
+
+### Plugging into apex-forecast
+
+[apex-forecast](https://github.com/raahimnawaz/apex-forecast) infers driver skill and team strength from finishing
+orders with a Bayesian rank-ordered logit. It has no physical model of the car at the next circuit, which is what
+this simulator can supply. None of this is built yet.
+
+| From the simulator | Into apex-forecast |
 |---|---|
-| Track geometry | The 2026 layout from the timing feed: every car's green-lap positions (1,052 laps) averaged by lap fraction, with elevation (30 m range). The TUMFTM centreline is the pre-2021 layout at Turn 10 and the final sector, so it supplies track width only where it matches (67% of the lap). |
-| Racing line | Minimum lap time, not minimum curvature. The offset from the reference is searched against the lap sim's own lap time, coarse to fine, from the minimum-curvature line. The gain is 2.0 s (2.6%) for the same car, concentrated at Turn 9 onto the back straight and the Turn 1–2 sequence. |
-| Car | 2026 rules from `core/rules_2026.toml` (768 kg, 400 kW ICE, 350 kW MGU-K tapering above 290 km/h to zero at 345, 8.5 MJ harvest per lap; values cite the FIA 2026 Section C articles), straight mode only in the FIA zones, road grade, air density from the session's weather. S3 fits grip and corner downforce. S4 bounds effective drag jointly with deployment. |
-| Lap sim | Quasi-steady point mass, compiled with Numba (0.3 ms per lap). The MGU-K deploys below a threshold speed chosen so the lap spends exactly what it harvests. |
+| Sampled lap-time gap per car at the next circuit | A circuit-specific pace term beside each team's random walk, with a fitted weight, so it can shrink to zero |
+| Tyre wear per compound predicted for that circuit | Its pit-strategy layer. That layer was built and didn't improve the forecast (RPS 0.1028 against 0.1026), because it had to use a season-average tyre profile |
+| Finishing-position probabilities from the race simulation | Scored beside its own forecast |
 
-Against Hamilton's fastest race lap (lap 44, 80.122 s) the nominal car runs 74.17 s with a speed-trace correlation
-of 0.94. The gap is expected before S3: the nominal grip is too high (corner minimum speeds 5.6 km/h above his), and
-the car harvests only under braking (4.0 MJ of the 8.5 MJ allowed), so it cannot deploy at high speed and is 7 km/h
-down at the end of the main straight.
+Both projects learn from the same races, so the sampled gaps aren't independent evidence. The link ships only if it
+improves apex-forecast's walk-forward ranked probability score.
 
-Step 3: grip and downforce per team (S3), `parc-ferme grip`. Every team's grip in slow and fast corners relative
-to the field, from the lowest speed of every green lap through every corner the drivers lift for (13 of 14; Turn 6
-is flat out). Every car drives nearly the same radius, so comparing a team with the field at the same corner
-cancels the radius, which the feed can't show. The test bench (synthetic teams with known grip and downforce, run
-through the sim and rendered as OpenF1 telemetry) recovers mechanical grip to 0.3% and downforce to 1.5%.
+## The debrief site
 
-| Team | Slow corners | Fast corners |
-|---|---|---|
-| Ferrari | +4.1 ± 1.2% | +3.9 ± 0.9% |
-| Mercedes | +4.9 ± 1.0% | +3.7 ± 1.4% |
-| McLaren | +2.1 ± 0.7% | +3.0 ± 0.8% |
-| Red Bull Racing | +1.7 ± 0.6% | +2.6 ± 0.7% |
-| Alpine | −0.6 ± 0.6% | +0.2 ± 0.3% |
-| Audi | −3.7 ± 0.5% | −0.2 ± 0.5% |
-| Racing Bulls | −0.8 ± 1.0% | −0.7 ± 0.7% |
-| Haas | −0.8 ± 0.4% | −1.7 ± 0.4% |
-| Williams | −1.2 ± 1.9% | −3.3 ± 1.4% |
-| Aston Martin | −3.1 ± 0.6% | −3.2 ± 0.8% |
-| Cadillac | −2.8 ± 0.8% | −4.2 ± 0.6% |
-
-Grip here is lateral force capacity relative to the mean team, with compound, tyre age and lap number (fuel burn,
-track evolution) taken out. Slow and fast are the field's slowest and fastest lifted corners, where 18% and 57% of
-the grip comes from downforce. Uncertainties are leave-one-corner-out, so they include a team's drivers taking a
-different line at one corner, not only lap-to-lap noise, plus the estimator's own error measured on clean synthetic
-laps; a shared term takes out the downforce lost in dirty air. On the identifiability bench, with driver lines,
-commitment, team-specific wear, fuel, track evolution and dirty air all switched on, the 95% intervals hold the
-truth 93% of the time. The split into tyre grip and downforce is in
-`grip_teams.csv` but is not resolved at one circuit: its uncertainty is 1–7% per team, and only Audi stands out
-(downforce +8 ± 2%, mechanical grip −5 ± 1%). More circuits, with a wider spread of corner speeds, can separate them,
-but only by assuming mechanical grip holds steady while teams change wing level from circuit to circuit; see
-[docs/limits.md](docs/limits.md) for that and for what the feed can't separate in S4–S7.
-
-The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones: mu 1.45 and ClA 4.94 m²
-at the race's air density, on the minimum-time line re-searched for the fitted car. The misfit is 12 km/h rms and it
-has a pattern. The sim is too fast where a corner is the second half of a sequence (Turn 2 +18 km/h, Turn 8 +17) and
-at the fast, blind Turn 9 (+15), which is where a point mass driven at the limit is least like a driver. It is too
-slow at every corner in the section rebuilt since the width survey (Turns 10, 12, 13, 14: −11 to −19 km/h), where the
-widths are the database median.
-
-Found here:
-
-- **The speed channel is right.** Two independent checks: speed from the position feed on straights agrees within
-  0.1% from 150 to 360 km/h (the feed's positions register onto the surveyed centreline at scale 1.000), and the
-  speed trap agrees within 0.1% at 332 km/h. This is now the gating check `speed_scale`. The 4,633 m lap is real.
-- **The racing line is too short, in known places.** With the speed channel trusted, the distance driven between
-  two points on straights is a measurement. The minimum-time line is 31 m short through Turns 1–4, 13 m through
-  Turns 5–8, 33 m through Turns 10–13 and 9 m through Turn 14, and within a metre through Turn 9
-  (`path_lengths.csv`). Forcing the line to those lengths was tried and didn't make corner grip consistent, so it
-  is not used.
-- **Air density.** 1.142 kg/m³ on race day (1000.5 hPa, 30.5 °C, 29% humidity), 4.8% under the 1.20 assumed in step
-  2. It now comes from the session's weather.
-- **Drag can't be fitted from straights in 2026.** Full-throttle acceleration on the back straight collapses from
-  7.4 to 2.3 m/s² between 250 and 295 km/h, below the 290 km/h point where the rules start tapering the MGU-K. That
-  is teams cutting deployment to manage energy. Drag and deployed power trade off one for one, so drag is fitted
-  together with the energy model (S4).
-- **Straight-line braking is no clean grip measure either.** Peak deceleration flattens above 250 km/h (about
-  3.5 g), consistent with the wings still closing from straight mode as the braking starts.
-- **Lateral position.** The feed places every car on one reference line (Hamilton's positions sit within 6 cm of
-  it), so it says where a car is around the lap, not across the track.
-
-Step 4: the debrief site, `parc-ferme debrief`. Each session gets a telemetry workstation in the manner of the
-tools teams use (ATLAS, MoTeC): channels against distance, with the detail a click away. It is built into `_site/`
-from one JSON document (`debrief.json`, published beside the page) that records every number, check and channel and
-the code version.
+`parc-ferme debrief` builds a telemetry workstation for a session in the manner of the tools teams use (ATLAS,
+MoTeC): channels against distance, with the detail a click away. It goes into `_site/` from one JSON document
+(`debrief.json`, published beside the page) that records every number, check and channel and the code version.
 
 | Workspace | |
 |---|---|
@@ -108,42 +130,13 @@ the code version.
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
 | Fuel & acceleration | Select a driver's full race, tyre stint or custom lap range to see cumulative fuel and lap-average burn rate. Open a lap for one-second rates, the mass-only time gain and signed acceleration. Dark dashed G curves join short gaps, constrained by the measured speed change. |
-| Model health | Data checks and interval coverage for grip and race pace. The Energy and drag card compares independent and linked laps, with bench coverage and exit-speed error on held-out blocks. |
+| Model health | Data checks, interval coverage for grip and race pace, and whether the session resolves each quantity, drag included. The Energy and drag card compares independent and linked laps, with bench coverage and exit-speed error on held-out blocks. |
 
-Distance is corrected distance, as MoTeC and ATLAS build it: speed integrated over the lap and scaled to the lap
-length, so every car's laps line up corner for corner (the speed channel is right to 0.1%, while the position feed's
-timestamps jitter). A typical lap is the median of a car's green laps point by point, scaled to its median lap time,
-and is labelled as not adjusted for tyres, fuel or traffic: on raw medians Hamilton led Russell by 0.97 s a lap,
-with those taken out by 0.03 ± 0.17 s.
-
-The page is static HTML and CSS with one script; traces are drawn with [uPlot](https://github.com/leeoniya/uPlot)
+The page is static HTML, CSS and JavaScript. Traces are drawn with [uPlot](https://github.com/leeoniya/uPlot)
 (MIT), loaded from a pinned CDN build with an integrity hash. `parc-ferme publish` pushes the site to the `gh-pages`
-branch, which GitHub Pages serves; it refuses if the code or any page isn't built from a commit. Rebuilding after
-each session isn't automated yet, and only Barcelona is set up (other circuits need their straight-mode zones and a
-source of track widths).
-
-Race pace is compared car by car, sector by sector, against the fastest car. Each green lap's three sector times
-are fitted with an effect and a tyre-wear slope per car, and shared terms for tyre compound, tyre age (a slope per
-compound), lap number (fuel burn and track evolution) and traffic (the smallest gap to the car ahead during the lap).
-A car hard on its tyres is taken to be hard on every compound in proportion, and gaps are read at the race's median
-tyre age on the reference compound. Laps within a stint share an offset (about 0.19 s a lap at Barcelona), so the fit
-is generalised least squares with a random offset per stint, and the winner's curse of measuring from the
-fastest-looking car is taken off. Per car, not per team: pooling both drivers put Mercedes
-ahead of Ferrari on pace in a race Hamilton won by 19.6 s, because Leclerc had a much slower race.
-
-| | |
-|---|---|
-| Barcelona | Hamilton and Russell level within the uncertainty: Russell +0.03 ± 0.17 s a lap, Antonelli +0.16, Norris +0.21, Verstappen +0.40, Leclerc +0.50 (all ± 0.17 s), at a tyre age of 9 laps on the Hard. An earlier version said Russell +0.16 ± 0.07: it gave every car the same wear rate and treated laps as independent, and the identifiability bench showed its intervals 2.7–3.7 times too narrow (see [docs/limits.md](docs/limits.md)). |
-| Traffic | Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap; between 1 and 2 s it cost nothing measurable. 41% of green laps had a car within 1.5 s at some point, so the term is fitted rather than those laps dropped. |
-| Held-out laps | Fitted on odd laps, the model predicts even-lap times to 0.29 s (median error), against 0.71 s for each car's own median lap. |
-| Test bench | A synthetic race with known sector gaps, tyre, fuel and traffic effects, noise and wrecked laps: every car's gap in every sector recovered within the tolerance (0.06 s). |
-| Identifiability bench | On a 20-car synthetic field with car-specific wear and stint offsets as large as Barcelona's, the 95% intervals on sector and lap gaps hold the truth 93–95% of the time, with errors 1.03–1.05 times the stated uncertainty. |
-| Grip in dirty air | Refitted on laps with no car within 1.5 s ahead, fast-corner grip moves at most 0.5 points; the largest move against its uncertainty is Haas in slow corners (0.9 points, 2.8 standard errors), shown as a warning. |
-
-The [S6 whole-stint benchmark](docs/s6-whole-stint.md) compares race pace with a combined pace and tyre forecast
-at each eligible stop in Barcelona and Spielberg.
-
-Resume the Barcelona braking work with the [Hamilton lap 44 findings and Turn 7 handoff](docs/s7-barcelona/README.md).
+branch, which GitHub Pages serves. It refuses if the code or any page isn't built from a commit. Rebuilding after
+each session isn't automated yet. Another circuit needs its straight-mode zones, a source of track widths and a name
+in `debrief/build.py`.
 
 ## Quick start
 
@@ -157,6 +150,8 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme energy 11307 --fit  # linked battery histories, paired intervals and block-held-out speeds
 .venv/bin/parc-ferme bench --energy-only # calibrate and audit the S4 fits on the same blind cars
 .venv/bin/parc-ferme bench --state-only  # S5 fuel-map and acceleration coverage on blind laps
+.venv/bin/parc-ferme tyres 11307 --driver HAM --stint 4  # S6: forecast one stint at the stop and score it
+.venv/bin/parc-ferme tyre-backtest 11315  # S6 against race pace at every stop (Spielberg, ingested first)
 .venv/bin/parc-ferme brakes 11307 --driver HAM --lap 44  # S7 braking work by measured corner window
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies
 .venv/bin/parc-ferme debrief 11307    # the session's workstation, built into _site/ (refused if a gating check fails)
