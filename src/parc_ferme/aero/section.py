@@ -24,6 +24,9 @@ class Section:
         t = np.interp(x, *self.upper.T) - np.interp(x, *self.lower.T)
         return float(t.max()), float(x[t.argmax()])
 
+    def mean_line(self, x: np.ndarray) -> np.ndarray:
+        return np.column_stack([x, (np.interp(x, *self.upper.T) + np.interp(x, *self.lower.T)) / 2])
+
     def open_te(self, gap: float) -> "Section":
         """Open a sharp trailing edge to `gap` chords with a linear wedge, the inverse of XFOIL's default TGAP."""
         wedge = np.array([0.0, (gap - self.te_gap) / 2])

@@ -39,18 +39,21 @@ class Wing:
     def area(self) -> float:
         return self.chord * self.span
 
-    def _turned(self, incidence_deg: float) -> np.ndarray:
-        """The section's outline [m] upside down, turned about its quarter chord at the origin."""
-        s = self.section
-        p = np.vstack([s.upper[::-1], s.lower[1:]]) * [1.0, -1.0] - [0.25, 0.0]
+    def _turned(self, points: np.ndarray, incidence_deg: float) -> np.ndarray:
+        """Upright section coordinates [chords] upside down and turned about the quarter chord at the origin [m]."""
         a = np.radians(incidence_deg)
-        return self.chord * p @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+        turn = np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+        return self.chord * (points * [1.0, -1.0] - [0.25, 0.0]) @ turn
+
+    def place(self, points: np.ndarray) -> np.ndarray:
+        """(x, z) [m] of points given in the section's own coordinates."""
+        ref = self.incidence_deg if self.height_incidence_deg is None else self.height_incidence_deg
+        lowest = self._turned(self.section.upper, ref)[:, 1].min()
+        return self._turned(points, self.incidence_deg) + [0.25 * self.chord, self.ride_height - lowest]
 
     def outline(self) -> np.ndarray:
         """(x, z) of the section in place: suction side first, from the trailing edge around the nose and back."""
-        ref = self.incidence_deg if self.height_incidence_deg is None else self.height_incidence_deg
-        pivot = self.ride_height - self._turned(ref)[:, 1].min()
-        return self._turned(self.incidence_deg) + [0.25 * self.chord, pivot]
+        return self.place(np.vstack([self.section.upper[::-1], self.section.lower[1:]]))
 
     def parts(self) -> dict[str, Surface]:
         half = self.span / 2
