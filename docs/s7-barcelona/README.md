@@ -19,7 +19,7 @@ The comparison uses the same speed trace, 20 kg of assumed fuel, a 0.30 m² diff
 
 Turn 4 has the largest correction over the full brake application. Its partial-throttle portion may include propulsive work. Keep that portion visible when studying wing timing and use the zero-throttle window for conditional friction estimates. [Full-pedal versus zero-throttle comparison](brakes_HAM_lap_44_aero_comparison.csv)
 
-At Turn 10 the two scenarios give the same 1.602–1.722 MJ during sampled braking, with conditional friction work of 0.334–1.722 MJ. From lift to brake end, the fixed-wing range is 1.763–1.937 MJ. Closing from the first zero-throttle sample gives 1.781–1.955 MJ. Starting at the preceding 1% throttle sample gives a smaller 4.5–4.6 kJ increase. The brake-off interval after Turn 10 spans 4.121–4.641 s and 157–178 m. With an illustrative 500 m cooling half-distance the front discs retain 78–80% of their excess heat in the ventilation model. Ferrari’s cooling rate is unknown. The default reports time and distance. Ventilation dissipates heat locally, while the MGU-K recovers mechanical energy through the rear drivetrain. [Lap 44 model output](brakes_HAM_lap_44.csv)
+At Turn 10 the two scenarios give the same 1.602–1.722 MJ during sampled braking, with conditional friction work of 0.656–1.722 MJ using the recovery limit within the window. From lift to brake end, the fixed-wing range is 1.763–1.937 MJ. Closing from the first zero-throttle sample gives 1.781–1.955 MJ. Starting at the preceding 1% throttle sample gives a smaller 4.5–4.6 kJ increase. The brake-off interval after Turn 10 spans 4.121–4.641 s and 157–178 m. With an illustrative 500 m cooling half-distance the front discs retain 78–80% of their excess heat in the ventilation model. Ferrari’s cooling rate is unknown. The default reports time and distance. Ventilation dissipates heat locally, while the MGU-K recovers mechanical energy through the rear drivetrain. [Lap 44 model output](brakes_HAM_lap_44.csv)
 
 ## What the onboard shows
 
@@ -51,3 +51,18 @@ With session 11307 ingested, this command reproduces the six-window report from 
 ```
 
 That command writes the wheel-work and cooling results to `reports/11307/`. The three CSVs alongside this note preserve the session’s outputs, including the two follow-up comparisons that were calculated separately.
+
+## Friction work across Hamilton’s final set
+
+`parc-ferme brakes 11307 --driver HAM --stint 4 --fuel 20` found 127 sampled windows across 21 green
+laps. Fuel is fixed at 20 kg for this comparison. Applying the motor recovery cap to disjoint portions
+of each window raised the conditional friction lower bound by more than 1 kJ in 99 windows. The median
+increase over all 127 windows was 0.110 MJ. Unobserved braking between samples is outside these totals.
+
+| Sampled Turn 10 window | Whole-window lower bound | Subwindow lower bound | Upper bound |
+|---|---:|---:|---:|
+| Lap 44 | 0.334 MJ | 0.656 MJ | 1.722 MJ |
+| Lap 46 | 0.339 MJ | 0.608 MJ | 1.622 MJ |
+
+The CSV carries both lower bounds for each window. These numbers depend on fuel, road loads, recovery
+efficiency, and negligible engine braking and tyre scrub. The telemetry does not measure hydraulic pressure.

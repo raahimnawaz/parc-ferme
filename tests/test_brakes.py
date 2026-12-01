@@ -126,3 +126,20 @@ def test_disc_cooling_uses_brake_edges_and_withholds_distance_when_speed_is_miss
     assert missing["brake_off_to_next_high_s"] == pytest.approx(1.2)
     assert missing["brake_off_distance_high_m"] is None and missing["disc_heat_retained_low"] is None
     assert all(value is None for value in disc_cooling_interval(t, v, None, 500.).values())
+
+
+def test_two_braking_bursts_with_a_light_middle_section_bound_friction_separately():
+    from parc_ferme.models.brakes import friction_lower_bound
+
+    car = Car(rho=0., crr=0.)
+    t = np.arange(13) * .4
+    power = np.repeat([950e3, 120e3, 950e3], 4)
+    speed = np.sqrt(100.**2 - 2*np.r_[0., np.cumsum(power*np.diff(t))] / car.mass)
+    wheel_cap = car.mguk_w / car.regen_eff
+    true_friction = np.sum(np.maximum(0., power - wheel_cap)*np.diff(t)) / 1e6
+    measured = np.rint(speed*3.6)/3.6
+    low = friction_lower_bound(t, measured, np.zeros_like(t), car)
+    whole = max(0., (.5*car.mass*((measured[0]-.5/3.6)**2 - (measured[-1]+.5/3.6)**2)
+                     - wheel_cap*(t[-1]-t[0])) / 1e6)
+    assert whole + .4 < low <= true_friction
+    assert true_friction - low < .1

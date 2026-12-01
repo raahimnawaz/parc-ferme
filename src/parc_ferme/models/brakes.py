@@ -2,15 +2,16 @@
 
 import numpy as np
 import pandas as pd
-from scipy.integrate import trapezoid
+from scipy.integrate import cumulative_trapezoid, trapezoid
 
 from .. import warmup
 from ..core.car import Car, G, air_density
-from ..core.track import Registration, driven_line
 from ..sim.lapsim import zone_mask
-from ..telemetry import placed_samples
+from ..sim.stint import green_stint_laps
+from ..telemetry import corner_samples
 from .state import MAX_GAP_S
 
+CORNER_CDA_RANGE_M2 = (.9, 1.3)
 MAX_WING_TRANSITION_S = .400  # FIA Section C, front and rear wing adjuster systems.
 
 
@@ -40,9 +41,31 @@ def wheel_work(t, v, z, car, close_s=None):
         corner = trapezoid((car.mass * G * car.crr + .5 * car.rho * cda * speed**2) * speed, t)
         return grade + corner - drag_work_difference(t, speed, car, close_s)
 
-    low = .5 * car.mass * (slow[0]**2 - fast[-1]**2) - resistance(fast, 1.3)
-    high = .5 * car.mass * (fast[0]**2 - slow[-1]**2) - resistance(slow, .9)
+    low = .5 * car.mass * (slow[0]**2 - fast[-1]**2) - resistance(fast, CORNER_CDA_RANGE_M2[1])
+    high = .5 * car.mass * (fast[0]**2 - slow[-1]**2) - resistance(slow, CORNER_CDA_RANGE_M2[0])
     return low / 1e6, high / 1e6
+
+
+def friction_lower_bound(t, v, z, car):
+    """Largest guaranteed friction work across disjoint portions of a sampled brake application.
+
+    A subwindow must dissipate at least its minimum kinetic-energy loss minus maximum road
+    load and motor recovery. Combining adjacent samples before bounding their endpoints avoids
+    charging the speed-rounding uncertainty at every interior sample.
+    """
+    slow = np.maximum(0., v - .5/3.6)
+    fast = v + .5/3.6
+    road_w = (car.mass * G * car.crr + .5 * car.rho * CORNER_CDA_RANGE_M2[1] * fast**2) * fast
+    allowance = cumulative_trapezoid(road_w, t, initial=0.) + car.mass * G * (z - z[0])
+    allowance += car.mguk_w / car.regen_eff * (t - t[0])
+    start = .5 * car.mass * slow**2 + allowance
+    end = .5 * car.mass * fast**2 + allowance
+    # best is the accumulated lower bound up to this sample. A new span may start here.
+    best, best_start = 0., start[0]
+    for j in range(1, len(t)):
+        best = max(best, best_start - end[j])
+        best_start = max(best_start, best + start[j])
+    return best / 1e6
 
 
 def brake_off_samples(brake, connected, last):
@@ -148,6 +171,8 @@ def windows(samples, ref, corners, car, zones=(), disc_half_distance_m=None):
         # With zero positive drive and the assumed wheel-to-DC efficiency, this is the largest
         # wheel work the motor could absorb even if it ran at its DC cap throughout the window.
         regen_max = car.mguk_w * elapsed / car.regen_eff / 1e6
+        friction_lo = friction_lower_bound(t[group], v[group], z[group], car)
+        compatible = friction_lo <= work_hi
         edges = brake_off_samples(brake, brake_connected, last)
         rows.append({
             "corner": corner,
@@ -164,46 +189,46 @@ def windows(samples, ref, corners, car, zones=(), disc_half_distance_m=None):
             "late_close_lift_low_mj": late_total_lo, "late_close_lift_high_mj": total_hi,
             "lift_to_brake_end_low_mj": total_lo, "lift_to_brake_end_high_mj": total_hi,
             "brake_work_low_mj": max(0., work_lo), "brake_work_high_mj": work_hi,
-            "conditional_friction_low_mj": max(0., work_lo - regen_max), "conditional_friction_high_mj": work_hi,
+            "whole_window_friction_low_mj": max(0., work_lo - regen_max),
+            "friction_bounds_compatible": compatible,
+            "conditional_friction_low_mj": friction_lo if compatible else None,
+            "conditional_friction_high_mj": work_hi if compatible else None,
             **disc_cooling_interval(t, v, edges, disc_half_distance_m), "disc_half_distance_m": disc_half_distance_m,
         })
     return pd.DataFrame(rows)
 
 
-def analyse(session, driver, lap_number, fuel_kg, disc_half_distance_m=None):
+def analyse(session, driver, lap_number, fuel_kg, disc_half_distance_m=None, *, stint=None):
     if session.meta["year"] != 2026 or not np.isfinite(fuel_kg) or fuel_kg < 0:
         raise ValueError("S7 requires a 2026 session and a finite nonnegative fuel load")
     laps = warmup.laps(session)
     green = laps[laps.green]
-    selected = green[(green.driver == driver) & (green.lap_number == lap_number)]
-    if len(selected) != 1:
-        raise ValueError(f"no single green lap for {driver} on lap {lap_number}")
-    lap = selected.iloc[0]
-    loc = session.location
-    loc = loc[(loc.x != 0) | (loc.y != 0)]
-    ref, _ = driven_line(session.circuit.name, loc, green)
-    markers = session.circuit.corners
-    positions, _ = Registration.identity().project(ref, markers.x_m.to_numpy(), markers.y_m.to_numpy())
-    corners = pd.Series(positions, index=markers.number)
-    driver_loc = loc[loc.driver_number == lap.driver_number].sort_values("date")
-    samples = placed_samples(session.car_data[session.car_data.driver_number == lap.driver_number], driver_loc,
-                             selected, ref)
-    # Discard placements interpolated through a position-feed dropout.
-    clock = (driver_loc.date - lap.date_start).dt.total_seconds().to_numpy()
-    times = samples.t.to_numpy()
-    left = np.searchsorted(clock, times, side="right") - 1
-    right = np.searchsorted(clock, times, side="left")
-    supported = (left >= 0) & (right < len(clock))
-    supported[supported] &= (clock[right[supported]] - clock[left[supported]]) <= MAX_GAP_S
-    samples.loc[~supported, "s"] = np.nan
+    if (lap_number is None) == (stint is None):
+        raise ValueError("select one lap or one stint")
+    if stint is None:
+        selected = green[(green.driver == driver) & (green.lap_number == lap_number)]
+        if len(selected) != 1:
+            raise ValueError(f"no single green lap for {driver} on lap {lap_number}")
+    else:
+        selected = green_stint_laps(session, driver, stint)
+    ref, corners, samples = corner_samples(session, green, selected, MAX_GAP_S)
     wx = session.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
     if not np.isfinite(rho) or rho <= 0:
         raise ValueError("weather observations do not support an air-density estimate")
     car = Car(fuel_kg=fuel_kg, rho=rho)
     zones = car.rules["active_aero"]["zones"].get(str(session.meta["circuit_key"]))
-    rows = windows(samples, ref, corners, car, zones, disc_half_distance_m)
-    if rows.empty:
+    measured = []
+    for number, trace in samples.groupby("lap_number"):
+        rows = windows(trace, ref, corners, car, zones, disc_half_distance_m)
+        if not rows.empty:
+            measured.append(rows.assign(lap_number=number))
+    if not measured:
         raise ValueError("no supported closed-throttle braking windows")
-    return rows.assign(driver=driver, lap_number=lap_number, fuel_kg=fuel_kg, mass_kg=car.mass, rho_kg_m3=rho,
-                       wheel_to_dc_efficiency=car.regen_eff)
+    rows = pd.concat(measured, ignore_index=True).assign(
+        driver=driver, fuel_kg=fuel_kg, mass_kg=car.mass, rho_kg_m3=rho, wheel_to_dc_efficiency=car.regen_eff)
+    if stint is not None:
+        rows["stint"] = stint
+        rows["tyre_age"] = rows.lap_number.map(selected.set_index("lap_number").tyre_age)
+    rows.attrs["green_laps"] = selected.lap_number.tolist()
+    return rows

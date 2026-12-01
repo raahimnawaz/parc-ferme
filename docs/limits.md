@@ -107,7 +107,7 @@ model's nominal settings. Ferrari's wing positions and drag coefficients are una
 | Hamilton, lap 44, 20 kg assumed fuel | Sampled brake-on speeds | Work removed at the wheels | Conditional friction work |
 |---|---:|---:|---:|
 | Turn 1, interrupted window | 285 → 200 km/h | 1.03–1.13 MJ | 0.67–1.13 MJ |
-| Turn 10 | 274 → 108 km/h | 1.60–1.72 MJ | 0.33–1.72 MJ |
+| Turn 10 | 274 → 108 km/h | 1.60–1.72 MJ | 0.66–1.72 MJ |
 
 On a configured straight the CSV gives two cases. In `fixed_corner_*` the wings are already closed.
 In `late_close_*` the effective drag area increases linearly over 0.400 s, starting at the first
@@ -130,7 +130,11 @@ increase over the same window. The public samples resolve neither the exact lift
 For the friction calculation, electrical recovery ranges from zero to the car model's 350 kW DC limit.
 The conversion assumes 85% wheel-to-DC efficiency, zero propulsive work and negligible engine braking and
 tyre scrub during the brake-on window. Engine braking or scrub can supply some of the inferred friction work.
-The calculation bounds each window separately. A shared lap-level battery history could narrow those ranges.
+At each pair of sample times the balance gives a lower bound on friction work after subtracting the largest
+possible road losses and recovery during that span. The algorithm accumulates the largest bound from
+non-overlapping spans. This captures high-power braking even when a gentler part of the window uses less
+than the allowed recovery power. The CSV retains the whole-window comparison. Empty friction bounds identify
+a subwindow lower bound above the whole-window upper bound under these assumptions. A shared lap-level battery history could narrow those ranges.
 
 Hamilton and Leclerc each had six supported windows on lap 44. The command splits work at gaps over
 0.8 s in car telemetry, unsupported position readings and invalid pedals. It labels the nearest corner

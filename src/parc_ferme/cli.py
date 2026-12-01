@@ -171,14 +171,24 @@ def brakes(args) -> int:
     from .models.brakes import analyse
 
     try:
-        rows = analyse(Session(args.session_key), args.driver, args.lap, args.fuel, args.disc_half_distance)
+        rows = analyse(Session(args.session_key), args.driver, args.lap, args.fuel,
+                       args.disc_half_distance, stint=args.stint)
     except ValueError as error:
         print(f"Brake analysis unavailable: {error}", file=sys.stderr)
         return 1
-    path = REPORTS / str(args.session_key) / f"brakes_{args.driver}_lap_{args.lap}.csv"
+    selection = f"stint_{args.stint}" if args.stint is not None else f"lap_{args.lap}"
+    path = REPORTS / str(args.session_key) / f"brakes_{args.driver}_{selection}.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     rows.to_csv(path, index=False)
-    print(f"{args.driver} lap {args.lap}, {len(rows)} sampled braking windows, {args.fuel:g} kg assumed fuel")
+    print(f"{args.driver} {selection.replace('_', ' ')}, {len(rows)} sampled braking windows, "
+          f"{args.fuel:g} kg assumed fuel per lap")
+    if args.stint is not None:
+        omitted = sorted(set(rows.attrs["green_laps"]) - set(rows.lap_number))
+        print(f"{rows.lap_number.nunique()}/{len(rows.attrs['green_laps'])} green laps with at least one window")
+        if omitted:
+            print(f"Laps without supported windows: {omitted}")
+        print(path)
+        return 0
     summary = rows[["corner", "brake_entry_kph", "brake_exit_kph", "conditional_friction_low_mj",
                     "conditional_friction_high_mj", "gap_after"]].copy()
     summary["brake_shift_kj"] = 1000 * (rows.late_close_brake_high_mj - rows.fixed_corner_brake_high_mj)
@@ -392,10 +402,12 @@ def main(argv=None) -> int:
     phases.add_argument("--stint", required=True, type=int)
     phases.set_defaults(func=tyre_phases)
 
-    brakes_parser = sub.add_parser("brakes", help="S7: bound braking work over sampled windows on a green lap")
+    brakes_parser = sub.add_parser("brakes", help="S7: bound braking work on a green lap or tyre stint")
     brakes_parser.add_argument("session_key", type=int)
     brakes_parser.add_argument("--driver", type=str.upper, required=True)
-    brakes_parser.add_argument("--lap", type=int, required=True)
+    selection = brakes_parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument("--lap", type=int)
+    selection.add_argument("--stint", type=int, help="process each green lap on a confirmed tyre set")
     brakes_parser.add_argument("--fuel", type=float, default=20., help="assumed fuel on this lap [kg]")
     brakes_parser.add_argument("--disc-half-distance", type=float, metavar="METRES",
                                help="assumed brake-off distance for ventilation to halve excess front-disc heat")
