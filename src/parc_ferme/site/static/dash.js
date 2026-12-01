@@ -14,7 +14,7 @@
   // width of a stripe label as CSS draws it (.stripe-lab: 11px light, spaced capitals)
   const labelWidth = text => { textCtx.font = `300 11px ${uiFont()}`; return textCtx.measureText(text.toUpperCase()).width + 1.1 * text.length; };
   const order = [...$('#selA').options].map(o => o.value);
-  const state = { ws: 'lap', a: order[0], b: order[1], lap: 'fastest', sim: false, x0: 0, x1: L, cur: null, ref: null, map: 'gain' };
+  const state = { ws: 'lap', a: order[0], b: order[1], lap: 'fastest', sim: false, model: 'race', x0: 0, x1: L, cur: null, ref: null, map: 'gain' };
 
   // ---------- state in the URL ----------
   function readHash() {
@@ -24,9 +24,11 @@
     if (D.cars[p.get('b')]) state.b = p.get('b');
     if (['fastest', 'typical'].includes(p.get('lap'))) state.lap = p.get('lap');
     state.sim = p.get('sim') === '1';
+    state.model = p.get('model') === 'path' ? 'path' : 'race';
   }
   function writeHash() {
     const p = new URLSearchParams({ ws: state.ws, a: state.a, b: state.b, lap: state.lap, sim: state.sim ? '1' : '0' });
+    if (D.barcelona && state.model === 'path') p.set('model', 'path');
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -65,6 +67,7 @@
     { id: 'rpm', name: 'Engine speed', unit: 'rpm', h: 64, key: 'rpm', fmt: v => (v / 1000).toFixed(1) + 'k' },
     { id: 'ers', name: 'ERS power', unit: 'kW, sim', h: 78, simOnly: true },
     { id: 'soc', name: 'Battery', unit: 'MJ, sim', h: 56, simOnly: true },
+    { id: 'heat', name: 'Front-disc heat', unit: 'MJ, sim', h: 56, simOnly: true },
   ];
   const traces = $('#traces');
   const rows = {};
@@ -157,7 +160,7 @@
         y: { range: [-380, 380] },
       };
     }
-    if (p.id === 'soc') return { data: [X, S.soc], series: [{}, line('#e6e6ea')], y: { range: (u, mn, mx) => [0, Math.max(0.5, mx * 1.12)] } };
+    if (p.id === 'soc' || p.id === 'heat') return { data: [X, S[p.id]], series: [{}, line('#e6e6ea')], y: { range: (u, mn, mx) => [0, Math.max(0.5, mx * 1.12)] } };
     const step = p.id === 'gear' ? uPlot.paths.stepped({ align: 1 }) : undefined;
     const data = [X, B[p.key], A[p.key]];
     const ser = [{}, line(cb, step ? { paths: step } : {}), line(ca, step ? { paths: step } : {})];
@@ -192,7 +195,7 @@
     Object.values(charts).forEach(u => u.destroy());
     for (const k in charts) delete charts[k];
     const [ca, cb] = [cache.ca, cache.cb];
-    const shown = PANELS.filter(p => !p.simOnly || (state.sim && cache.S));
+    const shown = PANELS.filter(p => !p.simOnly || (state.sim && cache.S && (p.id !== 'heat' || cache.S.heat)));
     PANELS.forEach(p => { rows[p.id].r.hidden = !shown.includes(p); });
     shown.forEach((p, k) => {
       const last = k === shown.length - 1;
@@ -235,6 +238,7 @@
     let v;
     if (p.delta) v = `<div class="lg-v"><b data-v="D">—</b></div><div class="lg-note">${esc(D.cars[state.b].last)} behind ${esc(D.cars[state.a].last)} if positive</div>`;
     else if (p.id === 'ers') v = `<div class="lg-v"><span><b data-v="E">—</b></span></div><div class="lg-note">model estimate, ${esc(D.cars[state.a].team)}</div>`;
+    else if (p.id === 'heat') v = '<div class="lg-v"><b data-v="Q">—</b></div><div class="lg-note">front pair, above ambient</div>';
     else if (p.id === 'soc') v = `<div class="lg-v"><span><b data-v="Q">—</b></span></div><div class="lg-note">model estimate, above the lap's low</div>`;
     else {
       v = `<div class="lg-v"><span><i style="background:${ca}"></i><b data-v="A">—</b></span><span><i style="background:${cb}"></i><b data-v="B">—</b></span>`;
@@ -266,7 +270,7 @@
       if (p.delta) { const d = at(cache.dt, x); put(lg, 'D', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(3)} s`); }
       else if (p.id === 'brk') { const f = v => state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
       else if (p.id === 'ers') { const dep = at(cache.S.dep, x), reg = at(cache.S.reg, x); put(lg, 'E', dep > 1 ? `+${dep.toFixed(0)} deploy` : reg > 1 ? `−${reg.toFixed(0)} harvest` : '0'); }
-      else if (p.id === 'soc') put(lg, 'Q', at(cache.S.soc, x).toFixed(2));
+      else if (p.id === 'soc' || p.id === 'heat') put(lg, 'Q', at(cache.S[p.id], x).toFixed(2));
       else {
         const i = Math.round(x / DX);
         put(lg, 'A', p.fmt(p.id === 'gear' ? cache.A.gear[i] : at(cache.A[p.key], x)));
@@ -425,6 +429,7 @@
   $('#selA').addEventListener('change', e => { state.a = e.target.value; render(); });
   $('#selB').addEventListener('change', e => { state.b = e.target.value; render(); });
   $$('[data-lap]').forEach(b => b.addEventListener('click', () => { state.lap = b.dataset.lap; $$('[data-lap]').forEach(x => x.classList.toggle('on', x === b)); render(); }));
+  $('#simModel')?.addEventListener('change', e => { state.model = e.target.value; render(); });
   $('#simOn').addEventListener('change', e => { state.sim = e.target.checked; render(); });
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
@@ -446,15 +451,25 @@
     cache = { A: {}, B: {}, ca, cb };
     ['t', 'v', 'thr', 'brk', 'gear', 'rpm'].forEach(k => { cache.A[k] = chan(state.a, k); cache.B[k] = chan(state.b, k); });
     cache.dt = cache.B.t.map((t, i) => t - cache.A.t[i]);
-    const sim = D.barcelona ? D.barcelona.replays[state.a]?.[state.lap] : D.sims[D.cars[state.a].team];
+    const race = D.barcelona?.replays[state.a]?.[state.lap];
+    const sim = D.barcelona ? (state.model === 'path' ? race?.path : race) : D.sims[D.cars[state.a].team];
+    if (D.barcelona) $('#simModelControl').hidden = !state.sim;
     const note = $('#replayNote');
     note.hidden = !D.barcelona || !state.sim;
     if (!note.hidden) {
       const source = state.lap === 'typical' ? 'Confirmed lap nearest the measured median' : 'Confirmed fastest lap';
-      note.textContent = sim ? `${source} · ${state.a} L${sim.lap}, ${sim.compound.toLowerCase()} tyres aged ${sim.age} laps, ${sim.fuel_kg.toFixed(1)} kg assumed fuel. Revised sim ${sim.time.toFixed(3)} s. Modelled recovery ${sim.harvest_mj.toFixed(2)} MJ, deployment ${sim.deploy_mj.toFixed(2)} MJ.`
-        : 'No revised replay for this selection. A confirmed green lap and known tyre age are required.';
+      if (race && state.model === 'path') {
+        note.textContent = `${source} · ${state.a} L${race.lap}. Revised path only ${sim.time.toFixed(3)} s. Session-median air density and ${race.fuel_kg.toFixed(1)} kg fuel throughout the lap.`;
+      } else note.textContent = sim ? [
+        `${source} · ${state.a} L${sim.lap}, ${sim.compound.toLowerCase()} tyres aged ${sim.age} laps.`,
+        `Race replay ${sim.time.toFixed(3)} s. Fuel ${sim.fuel_kg.toFixed(1)} → ${sim.finish_fuel_kg.toFixed(1)} kg.`,
+        `Air ${sim.air_c.toFixed(1)} °C, ${sim.hpa.toFixed(1)} hPa, ${sim.humidity.toFixed(0)}% humidity.`,
+        `Gap below 2 s at ${sim.close_corners} of ${sim.covered_corners} observed turns.`,
+        `Modelled recovery ${sim.harvest_mj.toFixed(2)} MJ, deployment ${sim.deploy_mj.toFixed(2)} MJ.`,
+        `Front discs absorbed ${sim.front_brake_mj.toFixed(2)} MJ and shed ${sim.cooling_mj.toFixed(2)} MJ on the repeated lap.`,
+      ].join(' ') : 'No race replay for this selection. A confirmed green lap and known tyre age are required.';
     }
-    cache.S = sim ? Object.fromEntries(Object.entries(sim.ch).map(([k, a]) => [k, k === 't' ? a.map(v => v / 1000) : k === 'soc' ? a.map(v => v / 100) : a])) : null;
+    cache.S = sim ? Object.fromEntries(Object.entries(sim.ch).map(([k, a]) => [k, k === 't' ? a.map(v => v / 1000) : (k === 'soc' || k === 'heat') ? a.map(v => v / 100) : a])) : null;
     $('#swA').style.background = ca; $('#swB').style.background = cb;
     drawStripe(); buildCharts(); drawMap(); drawSummary(); onCursor(); drawWindow(); syncZoomButtons(); writeHash();
   }
@@ -489,6 +504,7 @@
   function restoreHash() {
     readHash();
     $('#selA').value = state.a; $('#selB').value = state.b; $('#simOn').checked = state.sim;
+    if ($('#simModel')) $('#simModel').value = state.model;
     $$('[data-lap]').forEach(x => x.classList.toggle('on', x.dataset.lap === state.lap));
     showWs(state.ws);
   }

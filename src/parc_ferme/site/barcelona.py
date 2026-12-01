@@ -19,18 +19,19 @@ def workspace(d):
     if not study:
         return ""
     scores = {(r["metric"], r["split"], r["model"]): r for r in study["scores"]}
-    models = ("current", "combined", "fixed")
+    models = ("current", "combined", "fixed", "race")
 
     def accuracy(metric):
         rows = []
         for split, label in (("driver", "Drivers"), ("stint", "Final stints")):
             results = [scores[metric, split, model] for model in models]
             rows.append([label, results[0]["n"], *[f'{r["mae"]:.3f}' for r in results]])
-        return table(["Held out", "Count", "Team sim", "S6/S7", "Revised"], rows)
+        return table(["Held out", "Count", "Team sim", "S6/S7", "Revised path", "Race conditions"], rows)
 
     ham = study["ham44"]
-    section_rows = [[r["section"], f'{r["combined"]:+.3f}', f'{r["fixed"]:+.3f}'] for r in study["ham_sections"]]
-    sections = table(["Section", "S6/S7 (s)", "Revised (s)"], section_rows)
+    section_rows = [[r["section"], f'{r["combined"]:+.3f}', f'{r["fixed"]:+.3f}', f'{r["race"]:+.3f}']
+                    for r in study["ham_sections"]]
+    sections = table(["Section", "S6/S7 (s)", "Revised path (s)", "Race conditions (s)"], section_rows)
     tyres = {(r["corner"], r["traffic"]): r for r in study["tyres"]}
     field = []
     for corner in sorted({n for n, _ in tyres}):
@@ -48,16 +49,18 @@ def workspace(d):
     return f"""<section class="ws" id="ws-stint" hidden>
   <div class="ws-grid">
     <div class="card"><div class="card-h">Held-out lap accuracy</div>
-      <p>Mean absolute lap-time error in seconds. Each column uses the same test laps.</p>
+      <p>Mean absolute lap-time error in seconds. Each column uses the same test laps from
+      six held-out drivers or 14 held-out final stints.</p>
       {accuracy("lap_s")}
-      <p>The revised model uses measured section distances and fitted corner speeds alongside tyre age and braking.</p>
+      <p>The revised path uses measured section distances and corner speeds. The race replay adds observed weather,
+      corner traffic, changing mass and rear-axle energy recovery.</p>
       <details class="more"><summary>Brake-work and stint-change errors</summary>
         <p>Mean distance outside the S7 work interval (MJ per sampled brake window).</p>{accuracy("work_mj")}
         <p>Mean absolute error in early-to-late lap-time change (s per qualifying stint).</p>{accuracy("lap_change_s")}
       </details>
     </div>
     <div class="card"><div class="card-h">Hamilton · lap 44</div>
-      {table(["Timing", "Team sim", "S6/S7", "Revised"],
+      {table(["Timing", "Team sim", "S6/S7", "Revised path", "Race conditions"],
              [[f'{ham[k]:.3f} s' for k in ("lap_time", *models)]])}
       <p><a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
       <details class="more"><summary>Where the sim gained and lost time</summary>
@@ -99,17 +102,20 @@ def workspace(d):
       <label class="sel"><span>Fuel</span><select id="brakeFuel"><option value="declining">Race fuel estimate</option>
       <option value="fixed_20">Fixed 20 kg</option></select></label>
       <p id="brakeContext"></p>{windows}
-      <p>Wheel work includes electrical recovery and friction. The friction range allows up to 350 kW into the
+      <p>These measured-window estimates use session-median air density. Wheel work includes electrical recovery
+      and friction. The friction range allows up to 350 kW into the
       electrical system at 85% wheel-to-DC efficiency and assumes negligible engine braking and tyre scrub.
       A dash marks an unsupported estimate.</p>
     </div>
     <div class="card span2"><div class="card-h">What the replay accounts for</div>
-      <p>The lap sim uses session-median air temperature, pressure and humidity for air density.
-      It assumes 70 kg of fuel at the start and removes 0.976 kg per completed lap.
-      It runs in free air. The S6 traffic filter applies to the measured passages.</p>
-      <p>The battery trace integrates modelled rear-drivetrain recovery and deployment, relative to its lap minimum.
-      Front brake discs shed heat through ventilation. Actual battery charge, brake temperatures and tyre temperatures
-      are unobserved. The fit and the held-out comparisons cover this Barcelona race.</p>
+      <p>The race replay uses the latest weather observation available at lap start for air density.
+      It starts the race with an assumed 70 kg of fuel and burns 0.976 kg per lap, distributed by driven distance.
+      Corner speeds respond to the observed gap to the car ahead. The response was fitted on training stints.
+      Missing gaps use the training reference. This is a replay conditional on observed traffic.</p>
+      <p>The model assumes the front axle takes 55% of wheel braking work. The rear MGU-K can send up to
+      350 kW to the electrical system at 85% efficiency. Front discs shed heat to ambient air using an illustrative
+      500 m cooling half-distance. The heat trace assumes a repeated lap and reports energy above ambient.
+      Actual brake balance, disc temperatures, thermal fade and team battery strategy are unmeasured.</p>
     </div>
   </div>
 </section>"""

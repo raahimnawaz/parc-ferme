@@ -224,12 +224,14 @@ def test_state_workspace_requires_both_audits_and_embeds_lap_data(debrief):
 def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     scores = [dict(metric=metric, split=split, model=model, n=9, mae=0.12345)
               for metric in ("lap_s", "lap_change_s", "work_mj") for split in ("driver", "stint")
-              for model in ("current", "combined", "fixed")]
+              for model in ("current", "combined", "fixed", "race")]
     code = next(iter(debrief["cars"]))
-    dataset = dict(sets={code: {}}, replays={code: {}}, ham44=dict(lap_time=81., current=79., combined=80., fixed=81.1),
+    dataset = dict(sets={code: {}}, replays={code: {}},
+                   ham44=dict(lap_time=81., current=79., combined=80., fixed=81.1, race=81.2),
                    tyre_resets=dict(count=4, faster=3, median_s=-.1),
                    braking_change={f: dict(count=4, median=.01) for f in ("fixed_20", "declining")},
-                   scores=scores, ham_sections=[dict(section="T1–T3", combined=1., fixed=-.3)], tyres=[], green_laps=1,
+                   scores=scores, ham_sections=[dict(section="T1–T3", combined=1., fixed=-.3, race=-.1)],
+                   tyres=[], green_laps=1,
                    brakes=dict(pairs=7, a_greater=4, b_greater=2, overlap=1, stints_positive_margin=3, stints=4))
     html = render.page(debrief | {"barcelona": dataset})
     parsed = _Checker()

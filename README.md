@@ -76,7 +76,9 @@ and 4 go after it.
 The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
 [the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
 
-Barcelona’s race-lap sim combines tyre age and braking with measured section distances and corner speeds. On 505 held-out laps, its mean absolute error was 0.83 s for unseen drivers and 1.02 s for final stints. [Hamilton lap 44 and the field comparison](docs/s6-s7-barcelona/lap-time-budget.md)
+Barcelona’s revised path combines tyre age and braking with measured section distances and corner speeds. On 505 held-out laps, its mean absolute error was 0.83 s for unseen drivers and 1.02 s for final stints. [Hamilton lap 44 and the field comparison](docs/s6-s7-barcelona/lap-time-budget.md)
+
+The race-conditions replay adds corner gaps, lap-start air temperature, pressure and humidity, fuel burn within the lap and a rear-axle recovery limit. It also tracks front-disc heat. On the same 282 held-out driver laps and 223 held-out final-stint laps, lap-time error was 0.889 s and 1.262 s. Brake-work error fell from 0.152 to 0.145 MJ and from 0.137 to 0.127 MJ. The replay assumes a 55% front braking share and a 500 m cooling half-distance. The front-disc trace shows a repeated lap in thermal equilibrium. Both replays are selectable in Lap analysis.
 
 ## Roadmap
 
@@ -130,7 +132,7 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 
 | Workspace | |
 |---|---|
-| Lap analysis | Any two cars' fastest or typical laps against distance: speed, time gap, throttle, brake, gear and engine speed, under a strip of sectors, corners and straight-mode zones. A track map coloured by who was faster in each of 25 mini-sectors, the lap summary in timing-screen colours, and a reference cursor that measures any stretch. The sim overlay shows speed, controls and energy. Barcelona uses the revised replay for car A’s lap, with its tyre age and assumed fuel. |
+| Lap analysis | Any two cars' fastest or typical laps against distance: speed, time gap, throttle, brake, gear and engine speed, under a strip of sectors, corners and straight-mode zones. A track map coloured by who was faster in each of 25 mini-sectors, the lap summary in timing-screen colours, and a reference cursor that measures any stretch. The sim overlay shows speed, controls and energy. Barcelona uses the revised replay for car A’s lap, with measured lap-start weather, observed corner gaps, declining fuel mass, rear regeneration and front brake-disc heat. |
 | Tyres & brakes (Barcelona) | Held-out lap accuracy, Hamilton lap 44 by section, and field patterns. Select a driver and stint to compare corner phases with a traffic filter. Inspect each lap’s wheel and friction work under declining or fixed fuel. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |

@@ -121,6 +121,9 @@ def lap_workspace(d: dict) -> str:
     options = "".join(f'<option value="{e(c)}">{e(cars[c]["last"])} · {e(team(cars[c]["team"]))}</option>'
                       for c in car_order(d))
     sim_label = "Revised lap sim" if d.get("barcelona") else "Lap sim"
+    selector = ('<label class="sel" id="simModelControl" hidden><span>Replay</span><select id="simModel">'
+                '<option value="race">Race conditions</option><option value="path">Revised path only</option>'
+                '</select></label>') if d.get("barcelona") else ""
     return f"""<section class="ws" id="ws-lap">
   <div class="toolbar">
     <label class="sel a"><i class="sw" id="swA"></i><span>Car A</span><select id="selA">{options}</select></label>
@@ -130,6 +133,7 @@ def lap_workspace(d: dict) -> str:
       <button data-lap="fastest" class="on">Fastest lap</button><button data-lap="typical">Typical lap</button>
     </div>
     <label class="tog"><input type="checkbox" id="simOn"><span>{sim_label}</span></label>
+    {selector}
     <div class="zoom" id="zoom"></div>
   </div>
   <div class="lap-grid">
