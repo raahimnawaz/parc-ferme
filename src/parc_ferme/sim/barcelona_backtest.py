@@ -10,6 +10,7 @@ from ..laps import OUTLIER_FACTOR
 from ..models import brakes, corner_phases
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
+from . import race_conditions
 from .barcelona import BarcelonaCalibration, fuel
 from .barcelona_sections import LAP, SET, gate_times, section_gates, section_observations, segment_sums
 from .lapsim import BrakingModel, simulate
@@ -179,7 +180,7 @@ def calibrate(g, train, phases, windows):
     return cal, losses, slopes
 
 
-def predict(model, calibration, test, phases, windows, sections, nominal_time):
+def predict(model, calibration, test, phases, windows, sections, nominal_time, conditions):
     gates = section_gates(model)
     sections = sections.copy()
     section_index = sections.set_index([*LAP, "section"]).index
@@ -195,11 +196,12 @@ def predict(model, calibration, test, phases, windows, sections, nominal_time):
         entry_pred = np.full(len(phases), np.nan)
         phase_pred, work_pred = np.full(len(phases), np.nan), np.full(len(windows), np.nan)
         for r in laps.itertuples():
+            key = (r.driver_number, r.lap_number)
+            row = conditions.loc[key] if variant == "race" else None
             lap = calibration.lap(model.line, model.zones, r.team, r.tyre_age, fuel(r.lap_number),
-                                  tyres=tyres, braking=brakes_on, revision=revision)
+                                  tyres=tyres, braking=brakes_on, revision=revision, conditions=row)
             times.append(lap.lap_time)
             all_sections.append(gate_times(model, lap.trace, gates))
-            key = (r.driver_number, r.lap_number)
             if key in corners:
                 indices = corners[key]
                 phase_pred[indices] = gate_times(model, lap.trace, phases.iloc[indices])
@@ -250,7 +252,8 @@ def stint_changes(laps, phases):
 
 VARIANTS = {"current": (False, False, "original"), "tyres": (True, False, "original"),
             "braking": (False, True, "original"), "combined": (True, True, "original"),
-            "blend": (True, True, "blend"), "distance": (True, True, "distance"), "fixed": (True, True, "fixed")}
+            "blend": (True, True, "blend"), "distance": (True, True, "distance"), "fixed": (True, True, "fixed"),
+            "race": (True, True, "race")}
 
 
 def scores(laps, phases, windows, changes):
@@ -330,6 +333,9 @@ def run(session, out):
                   "effective_curvature_ratio": np.exp(path.log_curvature_scale)}).to_csv(
                       out / "corner_geometry.csv", index=False)
     train_sections.to_csv(out / "training_sections.csv", index=False)
+    conditions, traffic_loss, reference = race_conditions.prepare(session, g, laps)
+    conditions.to_csv(out / "race_conditions.csv")
+    cal = replace(cal, traffic_loss=traffic_loss, traffic_reference=reference)
     save_setup(out / "setup.npz", cal, g.model.line, g.model.zones)
     slopes.to_csv(out / "training_wear.csv", index=False)
     pd.Series(losses, name="interval_mae_mj").rename_axis("brake_utilisation").to_csv(out / "training_braking.csv")
@@ -337,7 +343,8 @@ def run(session, out):
           f"Scoring {len(test)} held-out laps", flush=True)
     phases, windows = observations(session, g.model, test, g.field.car)
     sections = section_observations(session, g.model, test, gates)
-    pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections, nominal_time)
+    pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections,
+                                                  nominal_time, conditions)
     changes = stint_changes(pred, phases)
     results = scores(pred, phases, windows, changes)
     groups, pairs = paired_results(pred, windows)

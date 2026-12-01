@@ -116,3 +116,39 @@ def test_debrief_replay_uses_driven_distance_and_existing_channel_units():
     assert {len(v) for v in ch.values()} == {8}
     assert ch["t"] == [0, 500, 1000, 2000, 3000, 4000, 5000, 5500]
     assert ch["v"][2] == 120 and ch["soc"][2] == 150 and ch["reg"][0] == 100
+
+
+def test_race_replay_partitions_wheel_work_and_closes_disc_energy():
+    from parc_ferme.sim.barcelona import BarcelonaPath
+
+    line, _ = rounded_rectangle()
+    line = replace(line, z=np.zeros(len(line.s)))
+    path = BarcelonaPath([line.length], [line.length], [0., line.length/2], [0., 0.], 1.)
+    cal = BarcelonaCalibration(1.55, 3.7, 1.15, {}, 6., .002, .9, path, .02, [.2, .2])
+    conditions = dict(air_temperature=30., pressure=1000., humidity=40., gap_t1=.3, gap_t2=.5)
+    args = (line, np.zeros(len(line.s), bool), "field", 6., 18.)
+    lap = cal.lap(*args, revision="race", conditions=conditions)
+    clear = cal.lap(*args, revision="race", conditions=conditions | dict(gap_t1=5., gap_t2=5.))
+    thin_air = cal.lap(*args, revision="race", conditions=conditions | dict(pressure=940.))
+    assert clear.lap_time < lap.lap_time and thin_air.lap_time != lap.lap_time
+    tr = lap.trace
+    assert 17.024 < tr.fuel_kg.iloc[-1] < tr.fuel_kg.iloc[0] < 18. and tr.fuel_kg.is_monotonic_decreasing
+    assert tr.regen_kw.max() <= 350 and tr.deploy_kw.max() <= 350
+    assert lap.soc_swing_mj <= 4 and lap.harvest_mj <= 8.5
+    np.testing.assert_allclose(tr.front_brake_kw+tr.rear_friction_kw+tr.regen_kw/.85, tr.wheel_brake_kw, atol=1e-10)
+    np.testing.assert_allclose((tr.front_cooling_kw*tr.t_step).sum(), (tr.front_brake_kw*tr.t_step).sum())
+    assert tr.front_heat_mj.min() > 0 and tr.front_cooling_kw.min() >= 0
+
+
+def test_traffic_response_uses_within_set_changes_and_only_training_rows():
+    from parc_ferme.sim.race_conditions import exposure, fit_traffic
+
+    records = [dict(driver_number=1, lap_number=n+1, corner=1, corner_gap=g, tyre_age=n, stint_number=1)
+               for n, g in enumerate([.1, 2.3, .4, 1.5, 2.9, .8, 2.2, 1.8, .9, 1.2, 2.8, .6])]
+    rows = pd.DataFrame(records)
+    rows["v"] = np.exp(4 - .03*exposure(rows.corner_gap) - .001*rows.tyre_age + .00001*np.sin(rows.tyre_age))
+    loss, ref = fit_traffic(rows, rows[["driver_number", "lap_number", "corner", "corner_gap"]],
+                            rows.assign(split="train"), [1, 2])
+    assert loss == pytest.approx(.03, abs=.0001) and np.isnan(ref[1])
+    with pytest.raises(ValueError, match="training"):
+        fit_traffic(rows, rows, rows.assign(split="driver"), [1])

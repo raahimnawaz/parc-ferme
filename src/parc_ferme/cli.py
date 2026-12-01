@@ -75,6 +75,7 @@ def barca_backtest(args) -> int:
 
 def barca_lap(args) -> int:
     from .sim.barcelona import fuel, load_setup
+    from .sim.race_conditions import load_inputs
 
     out = REPORTS / "11307" / "lap_backtest"
     path = out / "setup.npz"
@@ -88,13 +89,26 @@ def barca_lap(args) -> int:
         raise SystemExit("Race lap is outside the Barcelona race distance.")
     cal, line, zones = load_setup(path)
     mass = fuel(args.lap_number) if args.fuel is None else args.fuel
-    if args.model == "fixed" and cal.path is None:
+    if args.model in ("race", "fixed") and cal.path is None:
         raise SystemExit("Run parc-ferme barca-backtest to fit the Barcelona path correction.")
+    row = None
+    if args.model == "race":
+        if not (out / "race_conditions.csv").is_file() or cal.traffic_loss is None:
+            raise SystemExit("Run parc-ferme barca-backtest to fit the traffic response and save lap weather.")
+        inputs = load_inputs(out)
+        number = next(n for n, name in session.acronyms.items() if name == args.driver)
+        if (number, args.lap_number) not in inputs.index:
+            raise SystemExit("This race replay requires a confirmed green lap with weather and traffic coverage.")
+        row = inputs.loc[number, args.lap_number]
     lap = cal.lap(line, zones, teams[args.driver], args.tyre_age, mass,
                   tyres=args.model != "current", braking=args.model != "current",
-                  revision="fixed" if args.model == "fixed" else "original")
+                  revision=args.model if args.model in ("race", "fixed") else "original", conditions=row)
     print(f"{args.driver} race lap {args.lap_number}, tyre age {args.tyre_age}, fuel {mass:.1f} kg: "
           f"{lap.lap_time:.3f} s")
+    if row is not None:
+        print(f"Air {row.air_temperature:.1f} C, {row.pressure:.1f} hPa. "
+              f"Recovered {lap.harvest_mj:.3f} MJ, deployed {lap.deploy_mj:.3f} MJ. "
+              f"Front-axle friction work {(lap.trace.front_brake_kw*lap.trace.t_step).sum()/1000:.3f} MJ.")
     if args.trace:
         lap.trace.to_csv(args.trace, index=False)
     return 0
@@ -426,8 +440,8 @@ def main(argv=None) -> int:
     barca.add_argument("--lap-number", required=True, type=int)
     barca.add_argument("--tyre-age", required=True, type=int, help="completed laps on this tyre set")
     barca.add_argument("--fuel", type=float, help="override the declining fuel assumption [kg]")
-    barca.add_argument("--model", choices=("fixed", "s6-s7", "current"), default="fixed",
-                       help="corrected path, previous tyre/braking model, or original team sim")
+    barca.add_argument("--model", choices=("race", "fixed", "s6-s7", "current"), default="race",
+                       help="race conditions, path correction alone, previous tyre/braking model, or original team sim")
     barca.add_argument("--trace", help="write the simulated distance trace to a CSV file")
     barca.set_defaults(func=barca_lap)
 
