@@ -34,6 +34,17 @@ def zone_mask(line: Track, corner_s: dict[int, float], zones: list, exit_m: floa
     return mask
 
 
+@dataclass(frozen=True)
+class BrakingModel:
+    """Longitudinal tyre-force utilisation and electrical recovery convention in the lap solver."""
+    utilisation: float = 1.0
+    dc_cap: bool = False
+
+    def __post_init__(self):
+        if not 0 < self.utilisation <= 1:
+            raise ValueError("braking utilisation must be greater than zero and at most one")
+
+
 @dataclass
 class Lap:
     trace: pd.DataFrame
@@ -46,7 +57,7 @@ class Lap:
 
 @njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, m, mu, roll, eff, ice_w, mguk_w,
-              half_rho, v_star, n_iter=3):
+              half_rho, v_star, n_iter=3, brake_utilisation=1.0):
     """Quasi-steady speed at each point of a closed path. Segment i runs from point i to i+1 with length ds[i].
     Forward passes are power- and grip-limited (straight-mode aero where zoned); backward passes are grip-limited
     braking in corner mode."""
@@ -75,8 +86,8 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, m, mu, roll, eff, ice_w,
             vv = v[j]
             f_grip = mu * (m * G + half_rho * cla_c[j] * vv * vv)
             f_lat = m * vv * vv * k[j]
-            f = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0)) + half_rho * cda_c[j] * vv * vv + roll \
-                + m * G * grade[j]
+            f_long = brake_utilisation * np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
+            f = f_long + half_rho * cda_c[j] * vv * vv + roll + m * G * grade[j]
             v[i] = min(v[i], np.sqrt(vv * vv + 2.0 * f / m * ds[i]))
     return v
 
@@ -88,26 +99,38 @@ def kernel_args(car: Car, zones: np.ndarray) -> tuple:
             car.crr * car.mass * G, car.driveline_eff, car.ice_w, car.mguk_w, 0.5 * car.rho)
 
 
-def _speed_profile(line: Track, car: Car, zones: np.ndarray, v_star: float) -> np.ndarray:
-    ds = np.full(len(line.s), line.ds)
-    return qss_speed(np.abs(line.kappa), line.grade(), ds, *kernel_args(car, zones), v_star)
+def _path_steps(line, step_m):
+    if step_m is None:
+        return np.full(len(line.s), line.ds), line.grade()
+    ds = np.asarray(step_m, dtype=float)
+    if ds.shape != line.s.shape or not np.all(np.isfinite(ds) & (ds > 0)):
+        raise ValueError("driven distance must be finite and positive for every line segment")
+    return ds, line.grade() * (line.ds / ds)
 
 
-def _trace(line: Track, car: Car, zones: np.ndarray, v: np.ndarray, v_star: float) -> pd.DataFrame:
-    m, ds = car.mass, line.ds
+def _speed_profile(line, car, zones, v_star, braking_model, ds, grade):
+    return qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones), v_star,
+                     brake_utilisation=braking_model.utilisation)
+
+
+def _trace(line, car, zones, v, v_star, braking_model, ds, grade):
+    m = car.mass
     v_next = np.roll(v, -1)
     v_mid = 0.5 * (v + v_next)
     dt = ds / v_mid
     accel = (v_next ** 2 - v ** 2) / (2 * ds)
     straight = zones & (accel > -0.5)
     cda, _ = car.aero(straight)
-    resist = 0.5 * car.rho * cda * v_mid ** 2 + car.crr * m * G + m * G * line.grade()
+    resist = 0.5 * car.rho * cda * v_mid ** 2 + car.crr * m * G + m * G * grade
     f_req = m * accel + resist
     p_wheel = np.maximum(f_req, 0.0) * v_mid
     p_avail = car.driveline_eff * (car.ice_w + np.where(v_mid < v_star, car.mguk_limit_w(v_mid), 0.0))
     deploy = np.maximum(p_wheel / car.driveline_eff - car.ice_w, 0.0)
     braking = np.maximum(-f_req, 0.0) * v_mid
-    regen = car.regen_eff * np.minimum(braking, car.mguk_w)
+    if braking_model.dc_cap:
+        regen = np.minimum(car.regen_eff * braking, car.mguk_w)
+    else:
+        regen = car.regen_eff * np.minimum(braking, car.mguk_w)
     soc = np.cumsum((regen - deploy) * dt) / 1e6
     return pd.DataFrame({
         "s": line.s,
@@ -115,34 +138,44 @@ def _trace(line: Track, car: Car, zones: np.ndarray, v: np.ndarray, v_star: floa
         "x": line.x, "y": line.y,
         "v_kph": v * 3.6,
         "t_step": dt,
+        "path_step_m": ds,
         "throttle": np.clip(p_wheel / p_avail, 0.0, 1.0) * 100,
         "brake": np.where(-f_req > BRAKE_FORCE_G * m * G, 100, 0),
         "straight_mode": straight,
         "deploy_kw": deploy / 1e3,
+        "wheel_brake_kw": braking / 1e3,
         "regen_kw": regen / 1e3,
         "soc_mj": soc - soc.min(),
     })
 
 
-def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18) -> float:
+def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
+                     braking_model: BrakingModel = BrakingModel(), step_m=None) -> float:
     """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap)."""
+    ds, grade = _path_steps(line, step_m)
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
     lo, hi = 0.0, VMAX
     for _ in range(iterations):
         v_star = 0.5 * (lo + hi)
-        tr = _trace(line, car, zones, _speed_profile(line, car, zones, v_star), v_star)
+        speed = _speed_profile(line, car, zones, v_star, braking_model, ds, grade)
+        tr = _trace(line, car, zones, speed, v_star, braking_model, ds, grade)
         spent = float((tr.deploy_kw * tr.t_step).sum() / 1e3)
         budget = min(float((tr.regen_kw * tr.t_step).sum() / 1e3), cap)
         lo, hi = (v_star, hi) if spent < budget else (lo, v_star)
     return lo
 
 
-def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None) -> Lap:
+def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,
+             braking_model: BrakingModel = BrakingModel(), step_m=None) -> Lap:
     """Lap with an energy-neutral deployment threshold, or at a given one."""
-    v_star = deploy_threshold(line, car, zones) if v_star is None else v_star
-    tr = _trace(line, car, zones, _speed_profile(line, car, zones, v_star), v_star)
+    if v_star is None:
+        v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m)
+    ds, grade = _path_steps(line, step_m)
+    speed = _speed_profile(line, car, zones, v_star, braking_model, ds, grade)
+    tr = _trace(line, car, zones, speed, v_star, braking_model, ds, grade)
     tr = tr.iloc[np.argsort(tr.distance.to_numpy(), kind="stable")].reset_index(drop=True)
     tr["t"] = np.r_[0.0, np.cumsum(tr.t_step.to_numpy())[:-1]]
+    tr["driven_distance_m"] = np.r_[0., np.cumsum(tr.path_step_m.to_numpy())[:-1]]
     return Lap(trace=tr,
                lap_time=float(tr.t_step.sum()),
                deploy_mj=float((tr.deploy_kw * tr.t_step).sum() / 1e3),
