@@ -428,6 +428,7 @@
   $('#simOn').addEventListener('change', e => { state.sim = e.target.checked; render(); });
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
+  if (D.barcelona) createStintWorkspace(D.barcelona.sets);
   function showWs(ws) {
     state.ws = ws;
     $$('.ws-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ws === ws)));
@@ -445,7 +446,14 @@
     cache = { A: {}, B: {}, ca, cb };
     ['t', 'v', 'thr', 'brk', 'gear', 'rpm'].forEach(k => { cache.A[k] = chan(state.a, k); cache.B[k] = chan(state.b, k); });
     cache.dt = cache.B.t.map((t, i) => t - cache.A.t[i]);
-    const sim = D.sims[D.cars[state.a].team];
+    const sim = D.barcelona ? D.barcelona.replays[state.a]?.[state.lap] : D.sims[D.cars[state.a].team];
+    const note = $('#replayNote');
+    note.hidden = !D.barcelona || !state.sim;
+    if (!note.hidden) {
+      const source = state.lap === 'typical' ? 'Confirmed lap nearest the measured median' : 'Confirmed fastest lap';
+      note.textContent = sim ? `${source} · ${state.a} L${sim.lap}, ${sim.compound.toLowerCase()} tyres aged ${sim.age} laps, ${sim.fuel_kg.toFixed(1)} kg assumed fuel. Revised sim ${sim.time.toFixed(3)} s. Modelled recovery ${sim.harvest_mj.toFixed(2)} MJ, deployment ${sim.deploy_mj.toFixed(2)} MJ.`
+        : 'No revised replay for this selection. A confirmed green lap and known tyre age are required.';
+    }
     cache.S = sim ? Object.fromEntries(Object.entries(sim.ch).map(([k, a]) => [k, k === 't' ? a.map(v => v / 1000) : k === 'soc' ? a.map(v => v / 100) : a])) : null;
     $('#swA').style.background = ca; $('#swB').style.background = cb;
     drawStripe(); buildCharts(); drawMap(); drawSummary(); onCursor(); drawWindow(); syncZoomButtons(); writeHash();
@@ -478,10 +486,14 @@
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   });
 
-  readHash();
-  $('#selA').value = state.a; $('#selB').value = state.b; $('#simOn').checked = state.sim;
-  $$('[data-lap]').forEach(x => x.classList.toggle('on', x.dataset.lap === state.lap));
-  showWs(state.ws);
+  function restoreHash() {
+    readHash();
+    $('#selA').value = state.a; $('#selB').value = state.b; $('#simOn').checked = state.sim;
+    $$('[data-lap]').forEach(x => x.classList.toggle('on', x.dataset.lap === state.lap));
+    showWs(state.ws);
+  }
+  addEventListener('hashchange', restoreHash);
+  restoreHash();
   // the axes are drawn on canvas, so redraw once the web fonts have arrived
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!$('#ws-lap').hidden) render(); });
 })();

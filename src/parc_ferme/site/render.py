@@ -12,10 +12,11 @@ from html import escape
 from pathlib import Path
 
 from ..debrief.build import to_json
+from . import barcelona
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
-ASSETS = ("dash.css", "dash.js", "fuel.js")
+ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
@@ -119,6 +120,7 @@ def lap_workspace(d: dict) -> str:
     cars = d["cars"]
     options = "".join(f'<option value="{e(c)}">{e(cars[c]["last"])} · {e(team(cars[c]["team"]))}</option>'
                       for c in car_order(d))
+    sim_label = "Revised lap sim" if d.get("barcelona") else "Lap sim"
     return f"""<section class="ws" id="ws-lap">
   <div class="toolbar">
     <label class="sel a"><i class="sw" id="swA"></i><span>Car A</span><select id="selA">{options}</select></label>
@@ -127,7 +129,7 @@ def lap_workspace(d: dict) -> str:
     <div class="seg" role="group" aria-label="Lap">
       <button data-lap="fastest" class="on">Fastest lap</button><button data-lap="typical">Typical lap</button>
     </div>
-    <label class="tog"><input type="checkbox" id="simOn"><span>Lap sim</span></label>
+    <label class="tog"><input type="checkbox" id="simOn"><span>{sim_label}</span></label>
     <div class="zoom" id="zoom"></div>
   </div>
   <div class="lap-grid">
@@ -148,6 +150,7 @@ def lap_workspace(d: dict) -> str:
           <span><i class="pp"></i>fastest of the race</span><span><i class="pg"></i>driver's best</span>
         </div>
         <div class="sum-note" id="sumNote" hidden></div>
+        <div class="sum-note" id="replayNote" hidden></div>
       </div>
       <div class="card" id="windowCard">
         <div class="card-h"><span>Selected stretch</span><button class="link" id="clearRef" hidden>clear</button></div>
@@ -170,6 +173,8 @@ def page_data(d: dict) -> str:
     fit = d.get("state_fit")
     if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
         data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
+    if study := d.get("barcelona"):
+        data["barcelona"] = {k: study[k] for k in ("sets", "replays")}
     return to_json(data).replace("<", "\\u003c")
 
 
@@ -598,6 +603,9 @@ def page(d: dict) -> str:
     podium = " · ".join(f'P{p["position"]} {e(cars[p["driver"]]["last"])}' for p in d["podium"])
     state_panel = state_workspace(d)
     workspaces = (*WORKSPACES[:-1], ("state", "Fuel & acceleration"), WORKSPACES[-1]) if state_panel else WORKSPACES
+    stint_panel = barcelona.workspace(d)
+    if stint_panel:
+        workspaces = (workspaces[0], ("stint", "Tyres &amp; brakes"), *workspaces[1:])
     tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == "lap" else "false"}">{name}'
                    '</button>' for k, name in workspaces)
     head = _head(f"{s['name']} · {s['session_name']} · parc-ferme",
@@ -613,6 +621,7 @@ def page(d: dict) -> str:
 </header>
 <main>
 {lap_workspace(d)}
+{stint_panel}
 {pace_workspace(d)}
 {car_workspace(d)}
 {state_panel}
@@ -622,6 +631,7 @@ def page(d: dict) -> str:
 <div class="tip" id="tip" hidden></div>
 <script id="data" type="application/json">{page_data(d)}</script>
 {f'<script src="{_asset("fuel.js", prefix)}"></script>' if state_panel else ""}
+{f'<script src="{_asset("stints.js", prefix)}"></script>' if stint_panel else ""}
 <script src="{_asset('dash.js', prefix)}"></script>
 </body></html>
 """

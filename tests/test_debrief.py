@@ -219,3 +219,22 @@ def test_state_workspace_requires_both_audits_and_embeds_lap_data(debrief):
     assert json.loads(render.page_data(d))["stateFit"]["drivers"] == {"AAA": []}
     fixture["effect_audit"]["passed"] = False
     assert render.state_workspace(d) == "" and "stateFit" not in json.loads(render.page_data(d))
+
+
+def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
+    scores = [dict(metric=metric, split=split, model=model, n=9, mae=0.12345)
+              for metric in ("lap_s", "lap_change_s", "work_mj") for split in ("driver", "stint")
+              for model in ("current", "combined", "fixed")]
+    code = next(iter(debrief["cars"]))
+    dataset = dict(sets={code: {}}, replays={code: {}}, ham44=dict(lap_time=81., current=79., combined=80., fixed=81.1),
+                   tyre_resets=dict(count=4, faster=3, median_s=-.1),
+                   braking_change={f: dict(count=4, median=.01) for f in ("fixed_20", "declining")},
+                   scores=scores, ham_sections=[dict(section="T1–T3", combined=1., fixed=-.3)], tyres=[], green_laps=1,
+                   brakes=dict(pairs=7, a_greater=4, b_greater=2, overlap=1, stints_positive_margin=3, stints=4))
+    html = render.page(debrief | {"barcelona": dataset})
+    parsed = _Checker()
+    parsed.feed(html)
+    assert not parsed.errors and not parsed.stack
+    assert all(s in html for s in ('data-ws="stint"', "Revised lap sim", "81.100 s", "0.123", "T1–T3", "stints.js"))
+    assert _embedded(html)["barcelona"] == {k: dataset[k] for k in ("sets", "replays")}
+    assert 'data-ws="stint"' not in render.page(debrief)
