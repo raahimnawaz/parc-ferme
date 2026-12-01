@@ -1,11 +1,40 @@
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from parc_ferme.bench.grip import rounded_rectangle
+from parc_ferme.sim import barcelona_backtest as backtest
 from parc_ferme.sim.barcelona import BarcelonaCalibration, load_setup, save_setup
 from parc_ferme.sim.lapsim import BrakingModel, simulate
+
+
+def test_test_pace_cannot_change_training_selection(monkeypatch):
+    rows = pd.DataFrame([{"driver_number": driver, "lap_number": lap, "stint_number": 1 + (lap > 4),
+                          "compound": "HARD", "tyre_age": lap % 4, "pit_in": False, "pit_out": False,
+                          "neutralised": False, "lap_time": 85.} for driver in range(10) for lap in range(2, 8)])
+    monkeypatch.setattr(backtest, "tyre_transitions", lambda *args: None)
+    monkeypatch.setattr(backtest, "confirmed_laps", lambda *args: rows)
+    names = {n: f"A{n}" for n in range(10)}
+    session = SimpleNamespace(acronyms=names, teams=names, stints=None, pit=None, laps=None, race_control=None)
+    original = backtest.split_laps(session)
+    fit = original[original.split.eq("train")]
+    held = original[original.split.eq("driver")]
+    assert len(held.driver.unique()) == 6 and set(held.driver).isdisjoint(fit.driver)
+    later = original[original.split.eq("stint")]
+    assert set(later.driver) == set(fit.driver) and (later.stint_number == 2).all()
+    test_keys = original[~original.split.eq("train")].set_index(backtest.LAP).index
+    rows.loc[rows.set_index(backtest.LAP).index.isin(test_keys), "lap_time"] *= 2
+    again = backtest.split_laps(session)
+    pd.testing.assert_frame_equal(fit.reset_index(drop=True), again.reset_index(drop=True))
+
+
+def test_partial_simulated_segments_wrap_through_timing_line():
+    frame = pd.DataFrame({"distance": [1., 3., 5., 7.]})
+    np.testing.assert_allclose(backtest.segment_sums(frame, 8., [1., 2., 3., 4.], [2., 8.], [4., 2.]),
+                               [1.5, 2.5])
 
 
 def test_calibrated_trace_preserves_brake_work_and_roundtrips(tmp_path):
@@ -26,6 +55,18 @@ def test_calibrated_trace_preserves_brake_work_and_roundtrips(tmp_path):
     limit = car.mguk_w / 1000
     np.testing.assert_allclose(slow.trace.regen_kw, np.minimum(car.regen_eff * slow.trace.wheel_brake_kw, limit))
     np.testing.assert_allclose(fast.trace.regen_kw, car.regen_eff * np.minimum(fast.trace.wheel_brake_kw, limit))
+
+
+def test_simulated_phase_requires_a_unique_interior_minimum():
+    model = SimpleNamespace(line=SimpleNamespace(length=12.))
+    trace = pd.DataFrame({"distance": np.arange(12.), "t_step": .5,
+                          "v_kph": [120, 130, 140, 150, 140, 130, 120, 100, 80, 80, 100, 110]})
+    assert backtest.entry_to_minimum(model, trace, 6., 1.) == pytest.approx(1.25)
+    trace.loc[9, "v_kph"] = 100
+    trace.loc[10, "v_kph"] = 80
+    assert np.isnan(backtest.entry_to_minimum(model, trace, 6., 1.))
+    with pytest.raises(ValueError, match="utilisation"):
+        BrakingModel(1.5)
 
 
 def test_measured_path_closes_across_timing_line_and_steps_drive_the_clock():
@@ -51,3 +92,14 @@ def test_gate_clock_rejects_gaps_and_keeps_official_lap_time():
     times = crossing_times(np.array([0., .5, 2., 2.5]), np.array([0., 30., 90., 120.]),
                            np.array([0., 15., 75., 120.]), 2.5)
     np.testing.assert_allclose(times, [0., .25, np.nan, 2.5])
+
+
+def test_blend_is_selected_by_stint_change_and_refuses_test_rows():
+    from parc_ferme.sim.barcelona_fit import fit_path, wear_blend
+
+    rows = pd.DataFrame({"driver_number": 1, "stint_number": 2, "lap_number": np.arange(12),
+                         "lap_time": 83. + .06*np.arange(12), "constant": 80., "full": 80. + .1*np.arange(12)})
+    weight, _ = wear_blend(rows)
+    assert weight == pytest.approx(.6)
+    with pytest.raises(ValueError, match="training stints only"):
+        fit_path(None, None, None, rows.assign(split="driver"))

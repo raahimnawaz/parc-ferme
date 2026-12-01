@@ -64,6 +64,42 @@ def sim(args) -> int:
     return 0
 
 
+def barca_backtest(args) -> int:
+    from .sim.barcelona_backtest import run
+
+    out = REPORTS / "11307" / "lap_backtest"
+    run(Session(11307), out)
+    print(f"Report written to {out}")
+    return 0
+
+
+def barca_lap(args) -> int:
+    from .sim.barcelona import fuel, load_setup
+
+    out = REPORTS / "11307" / "lap_backtest"
+    path = out / "setup.npz"
+    if not path.is_file():
+        raise SystemExit("Run parc-ferme barca-backtest once to fit the Barcelona setup.")
+    session = Session(11307)
+    teams = {name: session.teams[n] for n, name in session.acronyms.items()}
+    if args.driver not in teams:
+        raise SystemExit(f"Unknown Barcelona driver {args.driver}")
+    if args.lap_number < 1 or args.lap_number > session.laps.lap_number.max():
+        raise SystemExit("Race lap is outside the Barcelona race distance.")
+    cal, line, zones = load_setup(path)
+    mass = fuel(args.lap_number) if args.fuel is None else args.fuel
+    if args.model == "fixed" and cal.path is None:
+        raise SystemExit("Run parc-ferme barca-backtest to fit the Barcelona path correction.")
+    lap = cal.lap(line, zones, teams[args.driver], args.tyre_age, mass,
+                  tyres=args.model != "current", braking=args.model != "current",
+                  revision="fixed" if args.model == "fixed" else "original")
+    print(f"{args.driver} race lap {args.lap_number}, tyre age {args.tyre_age}, fuel {mass:.1f} kg: "
+          f"{lap.lap_time:.3f} s")
+    if args.trace:
+        lap.trace.to_csv(args.trace, index=False)
+    return 0
+
+
 def grip(args) -> int:
     import numpy as np
 
@@ -382,6 +418,18 @@ def main(argv=None) -> int:
     ps.add_argument("--driver", default="HAM")
     ps.add_argument("--fuel", type=float, default=20.0, help="fuel load assumed for the compared lap [kg]")
     ps.set_defaults(func=sim)
+
+    backtest = sub.add_parser("barca-backtest", help="fit and score the Barcelona S6/S7 race-lap model")
+    backtest.set_defaults(func=barca_backtest)
+    barca = sub.add_parser("barca-lap", help="simulate a lap with the fitted Barcelona S6/S7 setup")
+    barca.add_argument("--driver", required=True, type=str.upper)
+    barca.add_argument("--lap-number", required=True, type=int)
+    barca.add_argument("--tyre-age", required=True, type=int, help="completed laps on this tyre set")
+    barca.add_argument("--fuel", type=float, help="override the declining fuel assumption [kg]")
+    barca.add_argument("--model", choices=("fixed", "s6-s7", "current"), default="fixed",
+                       help="corrected path, previous tyre/braking model, or original team sim")
+    barca.add_argument("--trace", help="write the simulated distance trace to a CSV file")
+    barca.set_defaults(func=barca_lap)
 
     pg = sub.add_parser("grip", help="S3: each team's mechanical grip and downforce from corner speeds")
     pg.add_argument("session_key", type=int)
