@@ -196,3 +196,29 @@ To reproduce the comparison and its lap-level, stop-level and summary CSVs in `r
 .venv/bin/parc-ferme check 11315
 .venv/bin/parc-ferme tyre-backtest 11315
 ```
+
+## Where lap time changed on Hamilton’s last Barcelona set
+
+`parc-ferme tyre-phases 11307 --driver HAM --stint 4` produced 294 corner passages on 21 confirmed
+green laps. Each corner has fixed timing gates up to 100 m before and after its marker, shortened at the
+midpoint to a neighbouring corner. Positions come from the field’s reconstructed reference line. The
+command interpolates gate crossings and rejects telemetry gaps over 0.8 s, backward progress and
+ambiguous crossings. 260 passages supplied gate-to-gate times. For 162, the driver lifted and the
+speed trace had a distinct interior minimum. Its sample time splits entry from exit. Tied adjacent
+minimum samples use their midpoint. Window times remain available for sequences with no separate minimum.
+
+The change CSV compares medians on the first seven and last seven eligible green laps, with at least
+three readings per group for each metric. The lap-level CSV includes tyre age, measured traffic gap
+at the corner, and a status for every passage. At Turn 10, six early and five late passages supplied
+a split. Median corner time increased by 0.180 s, entry-to-minimum time increased by 0.222 s, minimum
+speed fell 3 km/h, and minimum-to-exit time decreased by 0.013 s. Each column has its own median.
+At Turn 8 the gate-to-gate median increased by 0.060 s, with no supported interior minimum in either group.
+
+All eleven of Hamilton’s measured early and late Turn 10 passages had a recorded gap of at least
+two seconds at that corner. Leclerc’s last Hard set provides a second comparison. His Turn 10 median
+increased by 0.118 s across five early and six late timed passages. Four early and six late passages
+supported the split, with median entry time down 0.107 s and exit time up 0.216 s. The feed samples
+speed about four times a second, so the location of the sampled minimum can shift the split by a sample.
+
+These are retrospective measurements of how the drivers used their sets, with fuel, traffic and track
+conditions changing over the stint. The whole-stint forecast uses only information available at the stop.

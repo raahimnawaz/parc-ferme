@@ -41,7 +41,8 @@ def on_distance(trace: pd.DataFrame, grid: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.DataFrame, ref) -> pd.DataFrame:
+def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.DataFrame, ref, *,
+                   max_location_gap_s: float | None = None) -> pd.DataFrame:
     """Every car-data sample of the given laps, placed on the reference line through the position feed.
 
     The feed snaps positions onto one line, so this gives where a car is around the lap (`s` on `ref`, and `f`
@@ -78,6 +79,12 @@ def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.Data
         a = np.full(len(v), np.nan)
         a[1:-1] = (v[2:] - v[:-2]) / (tc[2:] - tc[:-2])
         s = np.mod(np.interp(tc, tp, sp), ref.length)
+        if max_location_gap_s is not None:
+            left = np.searchsorted(tp, tc, side="right") - 1
+            right = np.searchsorted(tp, tc, side="left")
+            supported = (left >= 0) & (right < len(tp))
+            supported[supported] &= tp[right[supported]] - tp[left[supported]] <= max_location_gap_s
+            s[~supported] = np.nan
         inside = (tc >= 0) & (tc <= w.lap_time)
         part = pd.DataFrame({"driver_number": w.driver_number, "lap_number": w.lap_number, "t": tc, "v": v, "a": a,
                              "throttle": c.throttle.to_numpy(), "brake": c.brake.to_numpy(), "s": s,
@@ -85,4 +92,23 @@ def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.Data
         for col in keep:
             part[col] = getattr(w, col)
         parts.append(part)
+    if not parts:
+        columns = ["driver_number", "lap_number", "t", "v", "a", "throttle", "brake", "s", "f", *keep]
+        return pd.DataFrame(columns=columns)
     return pd.concat(parts, ignore_index=True)
+
+
+def corner_samples(session, green, selected, max_location_gap_s):
+    """Project corner markers and selected lap telemetry onto the session's green-lap reference."""
+    from .core.track import Registration, driven_line
+
+    locations = session.location
+    locations = locations[(locations.x != 0) | (locations.y != 0)]
+    ref, _ = driven_line(session.circuit.name, locations, green)
+    markers = session.circuit.corners
+    positions, _ = Registration.identity().project(ref, markers.x_m.to_numpy(), markers.y_m.to_numpy())
+    drivers = selected.driver_number.unique()
+    locations = locations[locations.driver_number.isin(drivers)]
+    data = session.car_data[session.car_data.driver_number.isin(drivers)]
+    samples = placed_samples(data, locations, selected, ref, max_location_gap_s=max_location_gap_s)
+    return ref, pd.Series(positions, index=markers.number), samples

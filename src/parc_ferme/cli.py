@@ -215,6 +215,26 @@ def tyres(args) -> int:
     return 0
 
 
+def tyre_phases(args) -> int:
+    from .models.corner_phases import analyse, stint_change
+
+    try:
+        rows = analyse(Session(args.session_key), args.driver, args.stint)
+    except ValueError as error:
+        print(f"Corner phases unavailable: {error}", file=sys.stderr)
+        return 1
+    path = REPORTS / str(args.session_key) / f"s6_phases_{args.driver}_stint_{args.stint}.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(path, index=False)
+    summary_path = path.with_stem(path.stem + "_change")
+    stint_change(rows).to_csv(summary_path, index=False)
+    print(summary_path)
+    print(f"{args.driver} stint {args.stint}, {rows.lap_number.nunique()} green laps")
+    print(rows.status.value_counts().to_string())
+    print(path)
+    return 0
+
+
 def tyre_backtest(args) -> int:
     from .bench.stint_field import MODELS, field_test, race_traffic
 
@@ -365,6 +385,12 @@ def main(argv=None) -> int:
     pt.add_argument("--stint", type=int, required=True)
     pt.add_argument("--bench-races", type=int, default=100, help="races per calibration and audit split per layout")
     pt.set_defaults(func=tyres)
+
+    phases = sub.add_parser("tyre-phases", help="measure entry, apex and exit on green laps of a confirmed tyre stint")
+    phases.add_argument("session_key", type=int)
+    phases.add_argument("--driver", required=True, type=str.upper)
+    phases.add_argument("--stint", required=True, type=int)
+    phases.set_defaults(func=tyre_phases)
 
     brakes_parser = sub.add_parser("brakes", help="S7: bound braking work over sampled windows on a green lap")
     brakes_parser.add_argument("session_key", type=int)

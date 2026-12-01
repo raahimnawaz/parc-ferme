@@ -91,6 +91,17 @@ def confirmed_laps(laps, sets, pits, race_control):
     return lap_table(laps, known, pits, race_control, reconcile=False)
 
 
+def green_stint_laps(session, driver, stint):
+    """Retrospective green laps on the selected set with pit-confirmed boundaries."""
+    sets = tyre_transitions(session.stints, session.pit)
+    confirmed = confirmed_laps(session.laps, sets, session.pit, session.race_control)
+    confirmed["driver"] = confirmed.driver_number.map(session.acronyms)
+    selected = confirmed[confirmed.green & confirmed.driver.eq(driver) & confirmed.stint_number.eq(stint)]
+    if selected.empty:
+        raise ValueError(f"no confirmed green laps for {driver} on stint {stint}")
+    return selected
+
+
 def prepare(session, driver, stint):
     number = next((n for n, name in session.acronyms.items() if name == driver), None)
     sets = tyre_transitions(session.stints, session.pit)
