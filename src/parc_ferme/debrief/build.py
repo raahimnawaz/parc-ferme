@@ -23,7 +23,7 @@ from ..core.car import rules
 from ..core.track import FEED_UNITS_PER_M, Track
 from ..models import grip, pace
 from ..session import Session
-from . import channels, energy, state, summary
+from . import barcelona, channels, energy, state, summary
 
 CIRCUIT_NAMES = {15: "Circuit de Barcelona-Catalunya"}
 MAP_STEP_M = 10.0
@@ -229,5 +229,7 @@ def build(s: Session) -> dict:
                 fit["bench"].get("drag_m2"), fit["bench_family"])
         except ValueError as err:
             d["energy_unavailable"] = str(err)
+    if s.key == 11307 and all(c.passed or not c.gating for c in checks):
+        d["barcelona"] = barcelona.study(s, d["telemetry"])
     d["summary"] = summary.findings(d)
     return d

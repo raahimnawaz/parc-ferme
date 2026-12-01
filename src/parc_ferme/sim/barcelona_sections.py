@@ -95,3 +95,26 @@ def section_observations(session, model, laps, gates):
             for name, seconds, dist in zip(gates.section, np.diff(times), lengths, strict=True):
                 rows.append((driver, lap.lap_number, name, seconds, dist))
     return pd.DataFrame(rows, columns=["driver_number", "lap_number", "section", "observed_s", "driven_m"])
+
+
+def section_budget(laps, sections):
+    """Include the residual over unobserved sections so each split adds to its actual mean lap error."""
+    models = ("current", "combined", "blend", "distance", "fixed")
+    tables = []
+    subsets = {"held-out drivers": laps[laps.split.eq("driver")], "held-out stints": laps[laps.split.eq("stint")],
+               "all held-out laps": laps, "HAM 44": laps[laps.driver.eq("HAM") & laps.lap_number.eq(44)]}
+    for label, g in subsets.items():
+        selection = sections.merge(g[LAP], on=LAP, validate="many_to_one")
+        known = selection.dropna(subset=["observed_s"])
+        groups = known.groupby("section", sort=False)
+        table = groups.size().rename("timed_laps").to_frame()
+        for model in models:
+            table[model] = (known.observed_s-known[model]).groupby(known.section).sum()/len(g)
+        unresolved = {}
+        for model in models:
+            unresolved[model] = (g.lap_time-g[model]).mean()-table[model].sum()
+        # Count laps with at least one unsupported gate.
+        unresolved["timed_laps"] = len(g)-int(known.groupby(LAP).size().eq(sections.section.nunique()).sum())
+        table.loc["Unallocated", :] = unresolved
+        tables.append(table.reset_index().assign(sample=label, laps=len(g)))
+    return pd.concat(tables, ignore_index=True)

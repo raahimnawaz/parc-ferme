@@ -7,32 +7,9 @@ import numpy as np
 import pandas as pd
 
 from parc_ferme.paths import REPORTS
-from parc_ferme.sim.barcelona_sections import LAP
+from parc_ferme.sim.barcelona_sections import section_budget
 
 OUT = REPORTS / "11307" / "lap_backtest"
-MODELS = ("current", "combined", "blend", "distance", "fixed")
-
-
-def budget(laps, sections):
-    """Include the residual over unobserved sections so each split adds to its actual mean lap error."""
-    tables = []
-    subsets = {"held-out drivers": laps[laps.split.eq("driver")], "held-out stints": laps[laps.split.eq("stint")],
-               "all held-out laps": laps, "HAM 44": laps[laps.driver.eq("HAM") & laps.lap_number.eq(44)]}
-    for label, g in subsets.items():
-        selection = sections.merge(g[LAP], on=LAP, validate="many_to_one")
-        known = selection.dropna(subset=["observed_s"])
-        groups = known.groupby("section", sort=False)
-        table = groups.size().rename("timed_laps").to_frame()
-        for model in MODELS:
-            table[model] = (known.observed_s-known[model]).groupby(known.section).sum()/len(g)
-        unresolved = {}
-        for model in MODELS:
-            unresolved[model] = (g.lap_time-g[model]).mean()-table[model].sum()
-        # Count laps with at least one unsupported gate.
-        unresolved["timed_laps"] = len(g)-int(known.groupby(LAP).size().eq(sections.section.nunique()).sum())
-        table.loc["Unallocated", :] = unresolved
-        tables.append(table.reset_index().assign(sample=label, laps=len(g)))
-    return pd.concat(tables, ignore_index=True)
 
 
 def plot(data, names):
@@ -64,7 +41,7 @@ def plot(data, names):
 if __name__ == "__main__":
     laps = pd.read_csv(OUT / "lap_predictions.csv")
     sections = pd.read_csv(OUT / "section_predictions.csv")
-    data = budget(laps, sections)
+    data = section_budget(laps, sections)
     data.to_csv(OUT / "time_budget.csv", index=False)
     names = pd.read_csv(OUT / "section_geometry.csv").section.tolist()
     plot(data, names + ["Unallocated"])

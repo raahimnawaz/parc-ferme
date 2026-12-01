@@ -103,3 +103,16 @@ def test_blend_is_selected_by_stint_change_and_refuses_test_rows():
     assert weight == pytest.approx(.6)
     with pytest.raises(ValueError, match="training stints only"):
         fit_path(None, None, None, rows.assign(split="driver"))
+
+
+def test_debrief_replay_uses_driven_distance_and_existing_channel_units():
+    from parc_ferme.debrief.barcelona import replay_trace
+
+    trace = pd.DataFrame(dict(driven_distance_m=[0, 20, 60], path_step_m=[20, 40, 20],
+                              t=[0, 1, 5], v_kph=[100, 120, 60], throttle=[0, 50, 100], brake=[100, 0, 0],
+                              straight_mode=[False, True, False], deploy_kw=[0, 350, 0], regen_kw=[100, 0, 50],
+                              soc_mj=[.5, 1.5, 0]))
+    ch = replay_trace(SimpleNamespace(trace=trace, lap_time=6.), 40., 5.)
+    assert {len(v) for v in ch.values()} == {8}
+    assert ch["t"] == [0, 500, 1000, 2000, 3000, 4000, 5000, 5500]
+    assert ch["v"][2] == 120 and ch["soc"][2] == 150 and ch["reg"][0] == 100

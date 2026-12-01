@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from parc_ferme.models.stint_patterns import pair_summary, tyre_summary
 from parc_ferme.paths import REPORTS
 
 OUT = REPORTS / "11307" / "stint_field"
@@ -14,37 +15,6 @@ OUT = REPORTS / "11307" / "stint_field"
 def read(name):
     data = pd.read_csv(OUT / f"{name}.csv.gz")
     return data[~data.driver.isin(["HAM", "LEC"])]
-
-
-def tyre_summary(changes):
-    records = []
-    metrics = [c for c in changes if c.startswith("change_")]
-    for (traffic, corner), group in changes.groupby(["traffic", "corner"]):
-        for metric in metrics:
-            values = group.set_index("driver")[metric].dropna()
-            drivers = values.groupby(level="driver").median()
-            records.append({"corner": corner, "traffic": traffic, "metric": metric, "stints": len(values),
-                            "up": values.gt(0).sum(), "down": values.lt(0).sum(), "stint_median": values.median(),
-                            "drivers": len(drivers), "drivers_up": drivers.gt(0).sum(),
-                            "drivers_down": drivers.lt(0).sum(), "driver_median": drivers.median(),
-                            "driver_q25": drivers.quantile(.25), "driver_q75": drivers.quantile(.75)})
-    return pd.DataFrame(records)
-
-
-def pair_summary(pairs):
-    records = []
-    for fuel, g in pairs.groupby("fuel_case"):
-        for a, b in [(1, 10), (10, 7), (1, 7)]:
-            margin = g[f"brake_work_low_mj_t{a}"] - g[f"brake_work_high_mj_t{b}"]
-            reverse = g[f"brake_work_low_mj_t{b}"] - g[f"brake_work_high_mj_t{a}"]
-            sample = g.assign(margin=margin).dropna(subset=["margin"])
-            stints = sample.groupby(["driver", "stint"]).margin.median()
-            drivers = stints.groupby("driver").median()
-            records.append({"fuel_case": fuel, "a": a, "b": b, "pairs": len(sample), "a_greater": margin.gt(0).sum(),
-                            "overlap": ((margin <= 0) & (reverse <= 0)).sum(), "b_greater": reverse.gt(0).sum(),
-                            "stints": len(stints), "stints_positive_margin": stints.gt(0).sum(),
-                            "drivers": len(drivers), "drivers_positive_margin": drivers.gt(0).sum()})
-    return pd.DataFrame(records)
 
 
 def driver_summary(changes, windows, pairs):
