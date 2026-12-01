@@ -66,3 +66,5 @@ increase over all 127 windows was 0.110 MJ. Unobserved braking between samples i
 
 The CSV carries both lower bounds for each window. These numbers depend on fuel, road loads, recovery
 efficiency, and negligible engine braking and tyre scrub. The telemetry does not measure hydraulic pressure.
+
+[Barcelona field braking comparisons](../s6-s7-barcelona/README.md#s7-braking-patterns)

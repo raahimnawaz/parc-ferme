@@ -222,3 +222,5 @@ speed about four times a second, so the location of the sampled minimum can shif
 
 These are retrospective measurements of how the drivers used their sets, with fuel, traffic and track
 conditions changing over the stint. The whole-stint forecast uses only information available at the stop.
+
+[Barcelona field study across drivers and stints](s6-s7-barcelona/README.md)
