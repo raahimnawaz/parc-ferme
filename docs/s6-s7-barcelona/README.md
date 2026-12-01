@@ -66,6 +66,8 @@ The median margin between the Turn 10 lower bound and the Turn 7 upper bound was
 
 **Turn 10 braking did not show a consistent change with tyre age.** Among 44 stints with at least three usable windows in each lap group, the sampled wheel-work lower bound increased on 23 and fell on 21 with 20 kg assumed throughout. Its median change was +0.015 MJ. Starting from an assumed 70 kg and subtracting 0.976 kg per completed lap changed the median to −0.023 MJ, with 20 increases and 24 decreases. Actual fuel loads were unavailable.
 
+The Barcelona lap-model test applies these patterns to held-out drivers and entire stints. [First model comparison](lap-model.md) · [Hamilton lap 44 and the revised path](lap-time-budget.md)
+
 ## Reproduction
 
 With session 11307 ingested, run these commands from the repository root.

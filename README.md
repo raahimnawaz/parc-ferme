@@ -26,8 +26,8 @@ Barcelona has a published debrief. Spielberg is used so far to test the tyre for
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
-| S6 | Tyres and whole-stint forecast | Forecast built, not on the page | Tested at two circuits with mixed results (below). Corner phases are not built |
-| S7 | Brakes | Braking work built, not on the page | Work at the wheels and a friction range per braking window. Brake load index not built |
+| S6 | Tyres and whole-stint forecast | Forecast built, not on the page | Tested at two circuits with mixed results (below). Barcelona stint reports measure entry, minimum speed and exit |
+| S7 | Brakes | Braking work built, not on the page | Work at the wheels and a friction range per sampled window, across a lap or stint. Brake load index not built |
 | S9 | Race simulation | Planned | [Roadmap](#roadmap) step 7 |
 | S10 | Anomaly detection | Planned | [Roadmap](#roadmap) step 8 |
 | S12 | Per-corner learned correction | Idea | Only if it wins on circuits it hasn't seen |
@@ -67,7 +67,7 @@ median lap-time error across the field at either circuit, though at Spielberg th
 (0.754 s). Hamilton's is one stint, and its 95% interval is wide: −0.39 to +3.24 s against a measured +1.44 s.
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
-0.33–1.72 MJ. The range is wide because the feed doesn't show how much the MGU-K recovered.
+0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
 
 **Lap sim.** The fitted field car misses corner minimum speeds by 12 km/h rms, with a pattern: too fast in the second
 half of sequences and at the blind Turn 9, too slow in the section rebuilt since the width survey. Roadmap steps 2
@@ -75,6 +75,8 @@ and 4 go after it.
 
 The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
 [the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
+
+Barcelona’s race-lap sim combines tyre age and braking with measured section distances and corner speeds. On 505 held-out laps, its mean absolute error was 0.83 s for unseen drivers and 1.02 s for final stints. [Hamilton lap 44 and the field comparison](docs/s6-s7-barcelona/lap-time-budget.md)
 
 ## Roadmap
 
@@ -95,7 +97,7 @@ flowchart LR
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
-| 1 | **Finish tyres (S6), next** | Split corners into entry, apex and exit. Check the forecast intervals on more real stints | Intervals cover real held-out stints, then it joins the page |
+| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Check the forecast intervals on more real stints | Intervals cover real held-out stints, then it joins the page |
 | 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and cuts the 12 km/h corner misfit |
 | 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
 | 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then cuts the misfit |
@@ -153,8 +155,10 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme bench --energy-only # calibrate and audit the S4 fits on the same blind cars
 .venv/bin/parc-ferme bench --state-only  # S5 fuel-map and acceleration coverage on blind laps
 .venv/bin/parc-ferme tyres 11307 --driver HAM --stint 4  # S6: forecast one stint at the stop and score it
+.venv/bin/parc-ferme tyre-phases 11307 --driver HAM --stint 4  # measured phases and early/late stint comparison
 .venv/bin/parc-ferme tyre-backtest 11315  # S6 against race pace at every stop (Spielberg, ingested first)
 .venv/bin/parc-ferme brakes 11307 --driver HAM --lap 44  # S7 braking work by measured corner window
+.venv/bin/parc-ferme brakes 11307 --driver HAM --stint 4  # S7 windows across a confirmed set
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies
 .venv/bin/parc-ferme debrief 11307    # the session's workstation, built into _site/ (refused if a gating check fails)
 .venv/bin/parc-ferme site             # rebuild _site/ from every debrief already built

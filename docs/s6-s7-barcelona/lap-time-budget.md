@@ -1,0 +1,74 @@
+# Where the Barcelona sim gained two seconds
+
+Hamilton ran lap 44 in **80.122 s**. The team-fitted sim predicted 79.475 s and the previous S6/S7 sim predicted 78.556 s. On the S6/S7 trace, T1–T3 alone supplied **0.962 s** of the spurious gain. T5–T9 supplied another **1.089 s**. Hamilton took 0.568 s back on the opening and back straights combined. All 11 intervals on his lap had supported position crossings and sum to the official lap time.
+
+The revised model ran **80.585 s**, 0.463 s slow. Its absolute error fell by 1.103 s against S6/S7 and by 0.184 s against the team-fitted sim. Across the same 505 held-out laps, the sim's mean speed advantage fell from **2.363 to 0.255 s per lap**.
+
+![Time gained and lost around Hamilton's lap 44 and across the held-out field](lap-time-budget.png)
+
+## Hamilton and the field
+
+Each value below is observed time minus simulated time. Positive values mean the sim was faster. Field values are contributions to the mean over all 505 laps. If a position gap prevents timing a section, its contribution is carried in the unallocated row. This preserves the full-lap total without assigning the missing time to a particular corner.
+
+| Section | HAM 44, S6/S7 | HAM 44, revised | Field, S6/S7 | Field, revised |
+|---|---:|---:|---:|---:|
+| Start to T1 braking | −0.303 | −0.209 | −0.412 | −0.327 |
+| T1–T3 | +0.962 | −0.306 | +1.126 | −0.025 |
+| Approach to T4 | +0.073 | +0.102 | −0.020 | +0.014 |
+| T4 | −0.230 | −0.339 | +0.081 | −0.026 |
+| T5–T6 | +0.379 | −0.014 | +0.467 | +0.056 |
+| T7–T8 | +0.388 | −0.121 | +0.565 | +0.020 |
+| T9 | +0.322 | +0.186 | +0.234 | +0.056 |
+| Back straight | −0.265 | −0.209 | −0.155 | −0.105 |
+| T10–T12 | +0.059 | −0.213 | +0.285 | +0.015 |
+| T13–T14 | +0.225 | +0.653 | +0.113 | +0.597 |
+| Run to finish | −0.043 | +0.007 | −0.054 | +0.002 |
+| Unallocated | 0.000 | 0.000 | +0.133 | −0.022 |
+| **Full lap, seconds** | **+1.566** | **−0.463** | **+2.363** | **+0.255** |
+
+The field had supported timings on all 11 sections for 382 laps. Each section had coverage on 454–492 laps. A gate requires a unique forward crossing between position samples at most 0.8 s apart. The start and finish use the official lap clock. Distance integration uses the feed's car-speed channel and independently rejects gaps over 0.8 s. Two sections on Hamilton's lap, including T1–T3, lacked continuous speed coverage for a path-length estimate. Their elapsed times were still measurable.
+
+## What changed inside the sim
+
+A weighted average of the two previous Hamilton predictions would still have been fast. The training comparison retained **95% of the S6 tyre-age effect**, with the 90% S7 braking utilisation and DC recovery cap. The weight minimised early-to-late lap-change error over training stints, then scaled the log-grip change inside the solver. The shape of the ageing curve helped predict stint pace. Blending alone barely moved the absolute lap.
+
+The speed traces also showed that the simulated path was short. Between each pair of fixed position gates, I integrated car speed over time, took the median within each training set, then the median across sets. That raised the modelled distance from **4,567.5 to 4,622.7 m**. The largest addition was about 26 m through T10–T12. T1–T3 gained 12.5 m. The solver now uses the measured segment distances for acceleration, braking, grade and energy as well as time.
+
+Distance explained part of the gap. I fitted one smoothly interpolated curvature multiplier per corner to the remaining training-section time and corner minimum-speed errors after accounting for team, fuel and tyre age. The largest increases in effective curvature were about 30% at T2 and 31% at T8. These parameters describe the corner demand seen by the point-mass model. Telemetry alone cannot separate a different driving line from grip utilisation or race management.
+
+| Model stage | HAM 44 prediction | Held-out driver lap MAE | Held-out stint lap MAE |
+|---|---:|---:|---:|
+| Original team-fitted sim | 79.475 s | 2.747 s | 2.909 s |
+| Previous S6/S7 | 78.556 s | 2.468 s | 2.230 s |
+| Trained tyre blend with S7 brakes | 78.602 s | 2.483 s | 2.264 s |
+| Blend and measured distances | 79.659 s | 1.408 s | 1.239 s |
+| **Revised, with corner-speed fit** | **80.585 s** | **0.828 s** | **1.025 s** |
+
+Path length added 1.057 s to Hamilton's prediction after blending. The effective curvature fit added another 0.927 s. Those are controlled changes to the simulator. They do not identify how much Hamilton personally changed line or grip in each corner.
+
+## Held-out checks and remaining errors
+
+The rerun used the same 523 training laps, 282 laps from six held-out drivers and 223 laps from 14 held-out final stints. The lap manifest matched the previous run byte for byte. Every previous model's lap, corner, braking-window and stint-change prediction reproduced to numerical precision. The revised model reduced lap MAE for **all six drivers and all 14 final stints** compared with S6/S7. Mean signed error remained 0.345 s fast on the drivers and 0.143 s fast on the final stints. This is a repeat comparison on one Barcelona race. Hamilton’s lap served as a diagnostic example, and all numerical parameters came from the training laps.
+
+| Mean absolute error | Unseen drivers, S6/S7 → revised | Final stints, S6/S7 → revised |
+|---|---:|---:|
+| Early-to-late full-lap change | 0.590 → 0.590 s | 0.662 → 0.693 s |
+| T10 traversal time | 0.116 → 0.095 s | 0.167 → 0.128 s |
+| T5 traversal time | 0.109 → 0.209 s | 0.088 → 0.243 s |
+| T12 traversal time | 0.111 → 0.265 s | 0.148 → 0.338 s |
+| Brake work outside the S7 bounds | 0.138 → 0.152 MJ | 0.130 → 0.137 MJ |
+
+**T13–T14 is the largest remaining source of excess speed.** The revised model gained 0.653 s there on Hamilton and 0.597 s per held-out lap across the field. Errors with opposite signs elsewhere partially cancel it. Whole-lap accuracy also improved more than the individual T5 and T12 gate times. The measured brake-work magnitudes got slightly worse, although the model recovered the decisive T10-versus-T7 work ordering on 185/185 matched driver-holdout laps and 151/153 matched stint-holdout laps.
+
+## Reproduce
+
+With session 11307 ingested, the frozen-model replay and comparison run from the repository root.
+
+```sh
+.venv/bin/parc-ferme barca-backtest
+.venv/bin/parc-ferme barca-lap --driver HAM --lap-number 44 --tyre-age 2
+.venv/bin/parc-ferme barca-lap --driver HAM --lap-number 44 --tyre-age 2 --model s6-s7
+.venv/bin/python docs/s6-s7-barcelona/lap_time_budget.py
+```
+
+The backtest writes the shared predictions, section gate coordinates, fitted lengths and curvature factors to `reports/11307/lap_backtest/`. The budget script writes `time_budget.csv` there and regenerates the figure. In a replay trace, `distance` identifies the original map position for matching telemetry. `driven_distance_m` and `path_step_m` give the corrected travel distance.
