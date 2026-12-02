@@ -113,6 +113,27 @@ Within training, withholding the last available earlier set for one driver at a 
 
 The backtest writes the frozen pace coefficients to `stint_pace.json`, internal grouped checks to `training_pace.csv`, individual pace predictions to `lap_predictions.csv` and matched changes to `stint_changes.csv`. The largest physical section timing errors are T13–T14 (0.503 s MAE) and the start to T1 braking (0.443 s). The largest section change errors are T1–T3 (0.153 s) and T5–T6 (0.122 s). `final_sections.csv` gives both rankings and the recorded speeds and pedal shares for supported gate passages. Timing gates can still be supported when speed or pedals are missing.
 
+## Race-control and straight-line revision
+
+The tables above describe earlier releases. Barcelona race control used “VSC DEPLOYED” twice, on leader
+laps 41 and 63. The current filter intersects each driver's timed lap with deployment through the
+track-wide green or clear signal. “VSC ENDING” leaves the restriction in force. As a result, 3 of the
+previously scored 282 unseen-driver laps and 19 of the 223 final-stint laps drop out. All 523 training
+laps and the driver and stint assignments match release `9bc83a4`. Hamilton's lap 44 is fully green.
+
+The preceding straight solver accelerated and then coasted to meet local speed caps, producing repeated
+zero-drive segments on the main straight. The revised solver applies a smooth kinetic-energy gain over
+each continuous powered section, including a run across the finish line. It reduces the amplitude for
+the whole run until it fits grip and power limits, preserves the endpoint speeds and avoids reversing
+an existing acceleration. The drag fit and whole-lap pace correction use only training laps.
+The accelerator chart displays the recorded pedal. A separate simulated series reports wheel demand
+as a percentage of available power. That quantity can fall while the recorded pedal stays fully open.
+
+The previous release's held-out physics and pace clocks are frozen in `bench/barcelona_9bc83a4.csv`.
+The backtest joins them by driver number, lap, stint and assignment, then recomputes all four clocks
+on the surviving 279 driver laps and 204 final-stint laps, including early-to-late thirds. Open
+**Tyres & brakes → Previous release on the same green laps** in the debrief for the comparison.
+
 ## Reproduce
 
 With session 11307 ingested, the frozen-model replay and comparison run from the repository root.

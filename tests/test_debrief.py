@@ -240,3 +240,17 @@ def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     assert all(s in html for s in ('data-ws="stint"', "Revised lap sim", "81.100 s", "0.123", "T1–T3", "stints.js"))
     assert _embedded(html)["barcelona"] == {k: dataset[k] for k in ("sets", "replays")}
     assert 'data-ws="stint"' not in render.page(debrief)
+
+
+def test_race_timeline_lands_on_driver_and_writes_maps_outside_page(debrief, tmp_path):
+    code = debrief["podium"][0]["driver"]
+    trace = {"ms": [500, 1500], "x": [3, 6], "y": [4, 9], "speed": [160, 170], "breaks": []}
+    rows = [{"lap": 7, "time": 82.0}]
+    d = debrief | {"timeline": {"drivers": {code: rows}, "traces": {code: {7: trace}}}}
+    path, = render.write(tmp_path, [d])
+    html = path.read_text()
+    assert 'data-ws="timeline" aria-selected="true"' in html and 'id="ws-lap" hidden' in html
+    assert _embedded(html)["timeline"] == {code: rows}
+    assert json.loads((path.parent / "laps" / f"{code}.json").read_text()) == {"7": trace}
+    assert 'http-equiv="refresh"' in (tmp_path / "index.html").read_text()
+    assert render.slug(d) in (tmp_path / "sessions.html").read_text()

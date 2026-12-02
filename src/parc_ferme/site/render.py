@@ -16,7 +16,7 @@ from . import barcelona
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
-ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js")
+ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
@@ -116,6 +116,34 @@ def car_order(d: dict) -> list[str]:
     return ranked + sorted((c for c in laps if c not in ranked), key=lambda c: laps[c]["fastest"]["time"])
 
 
+def timeline_workspace(d: dict) -> str:
+    if not d.get("timeline"):
+        return ""
+    order = sorted(d["timeline"]["drivers"], key=lambda c: d["cars"][c]["last"])
+    options = "".join(f'<option value="{e(c)}">{e(d["cars"][c]["name"])}</option>' for c in order)
+    return f"""<section class="ws race-timeline" id="ws-timeline">
+      <div class="toolbar"><label class="sel"><span>Driver</span><select id="timelineDriver">{options}</select></label>
+        <label class="sel"><span>Track map</span><select id="timelineLap" aria-label="Pick a race lap"></select>
+        </label></div>
+      <div class="race-overview" id="raceOverview">
+        <h1 id="raceDriverName"></h1><p id="raceStats"></p>
+        <div class="card-h"><span>Lap time</span><span class="dim">Recorded · seconds</span></div>
+        <div id="raceChart"></div><div id="raceSets" aria-label="Tyre stints"></div>
+        <div class="race-legend"><span><i class="green-lap"></i>Race lap</span>
+          <span><i class="pit-lap"></i>Pit in / out</span><span><i class="flag-lap"></i>Neutralised</span></div>
+        <p class="dim">Pick a lap on the chart to open its track map.</p>
+        <details class="more"><summary>Pit stops and race control</summary><div id="raceEvents"></div></details>
+      </div>
+      <div id="raceLapDetail" class="race-detail" hidden>
+        <button class="link" id="raceBack">← Driver timeline</button>
+        <h1 id="raceLapTitle" tabindex="-1"></h1><p id="raceLapMeta"></p>
+        <div class="race-map-grid"><div><svg id="raceLapMap" role="img" aria-label="Recorded lap positions"></svg>
+          <div id="raceMapLegend" class="race-legend"></div></div><div>
+          <div class="card-h">Recorded timing</div><div id="raceLapTimes"></div><p id="raceMapStatus" role="status"></p>
+          <a id="raceReplayLink" hidden>Compare this lap with the simulation →</a></div></div>
+      </div></section>"""
+
+
 def lap_workspace(d: dict) -> str:
     cars = d["cars"]
     options = "".join(f'<option value="{e(c)}">{e(cars[c]["last"])} · {e(team(cars[c]["team"]))}</option>'
@@ -126,7 +154,7 @@ def lap_workspace(d: dict) -> str:
     selector = ('<label class="sel" id="simModelControl" hidden><span>Replay</span><select id="simModel">'
                 f'{race_options}<option value="path">Revised path only</option>'
                 '</select></label>') if d.get("barcelona") else ""
-    return f"""<section class="ws" id="ws-lap">
+    return f"""<section class="ws" id="ws-lap"{" hidden" if d.get("timeline") else ""}>
   <div class="toolbar">
     <label class="sel a"><i class="sw" id="swA"></i><span>Car A</span><select id="selA">{options}</select></label>
     <span class="vs">vs</span>
@@ -176,6 +204,10 @@ def page_data(d: dict) -> str:
             "cars": {c: {**d["cars"][c], **t["laps"][c]} for c in car_order(d)},
             "best": t["best"], "sims": t["sims"],
             "adjusted": {r["driver"]: [r["lap"], r["lap_se"]] for r in d["pace"]["cars"]}}
+    if tline := d.get("timeline"):
+        data["timeline"] = tline["drivers"]
+        data["raceWinner"] = next((r["driver"] for r in d["podium"] if r["position"] == 1), None)
+        data["version"] = d["code"]["commit"]
     fit = d.get("state_fit")
     if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
         data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
@@ -612,7 +644,11 @@ def page(d: dict) -> str:
     stint_panel = barcelona.workspace(d)
     if stint_panel:
         workspaces = (workspaces[0], ("stint", "Tyres &amp; brakes"), *workspaces[1:])
-    tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == "lap" else "false"}">{name}'
+    timeline = timeline_workspace(d)
+    if timeline:
+        workspaces = (("timeline", "Driver timeline"), *workspaces)
+    default_tab = workspaces[0][0]
+    tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == default_tab else "false"}">{name}'
                    '</button>' for k, name in workspaces)
     head = _head(f"{s['name']} · {s['session_name']} · parc-ferme",
                  f"Telemetry and engineering debrief of the {s['year']} {s['name']} ({s['session_name'].lower()}): "
@@ -620,12 +656,13 @@ def page(d: dict) -> str:
                  prefix, plots=True)
     return f"""{head}<body>
 <header class="top">
-  <a class="logo" href="{prefix}"><i></i>Parc fermé</a>
+  <a class="logo" href="{prefix}sessions.html" aria-label="Parc fermé · session index"><i></i>Parc fermé</a>
   <div class="sess"><b>{rnd}{e(place(s))} · {e(s['session_name'])}</b>
     <span>{e(date_text(s['date']))} · {s['laps']} laps · {weather} · {podium}</span></div>
   <nav class="ws-tabs" role="tablist">{tabs}</nav>
 </header>
 <main>
+{timeline}
 {lap_workspace(d)}
 {stint_panel}
 {pace_workspace(d)}
@@ -638,6 +675,7 @@ def page(d: dict) -> str:
 <script id="data" type="application/json">{page_data(d)}</script>
 {f'<script src="{_asset("fuel.js", prefix)}"></script>' if state_panel else ""}
 {f'<script src="{_asset("stints.js", prefix)}"></script>' if stint_panel else ""}
+{f'<script src="{_asset("timeline.js", prefix)}"></script>' if timeline else ""}
 <script src="{_asset('dash.js', prefix)}"></script>
 </body></html>
 """
@@ -703,7 +741,22 @@ def write(out: Path, debriefs: list[dict]) -> list[Path]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(page(d))
         (path.parent / "debrief.json").write_text(to_json(d))
+        if timeline := d.get("timeline"):
+            maps = path.parent / "laps"
+            maps.mkdir()
+            for driver, traces in timeline["traces"].items():
+                (maps / f"{driver}.json").write_text(to_json(traces))
         written.append(path)
-    (out / "index.html").write_text(index(debriefs))
+    directory = index(debriefs)
+    (out / "sessions.html").write_text(directory)
+    latest = max(debriefs, key=lambda d: (d["session"]["date"], d["session"]["key"]), default=None)
+    if latest and latest.get("timeline"):
+        target = e(slug(latest)) + "/"
+        (out / "index.html").write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Parc fermé · driver timeline</title>
+<meta http-equiv="refresh" content="0;url={target}"></head>
+<body><a href="{target}">Open the driver timeline</a> · <a href="sessions.html">All sessions</a></body></html>''')
+    else:
+        (out / "index.html").write_text(directory)
     (out / ".nojekyll").write_text("")
     return written

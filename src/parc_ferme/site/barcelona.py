@@ -31,9 +31,9 @@ def conditions_card(study):
       <p>Each row switches on one change from the revised path. Positive time change means a slower Hamilton lap.
       “All together” reproduces the previous race replay, including interactions.</p>{effects}
       <p>Limiting recovery to the rear axle leaves less energy for the next acceleration.
-      The corrected replay fits effective drag on powered straight-mode runs to 523 training laps.
-      The fit selected {fit["cda"]:.2f} m². Each run rejoins the original entry speed for the next braking
-      or cornering segment. The per-segment wheel braking work is preserved.</p>
+      The corrected replay fits effective drag on powered straight-mode runs to {int(fit["laps"])} training laps.
+      The fit selected {fit["cda"]:.2f} m². A continuous speed correction extends along each powered run,
+      constrained by grip, power and the required speed at the next braking zone. Wheel braking work is preserved.</p>
       <details class="more"><summary>Braking error for each condition</summary>{brakes}</details></div>"""
 
 
@@ -58,9 +58,8 @@ def final_stints_card(study):
                   [[r["fold"], r["model"], f'{r["lap_mae_s"]:.3f}', f'{r["change_mae_s"]:.3f}']
                    for r in study["pace_validation"]])
     return f"""<div class="card span2" id="final-stint-pace"><div class="card-h">Final-stint pace by driver</div>
-      <p>The corrected race replay adds a median {study["median_final_time_added_s"]:.3f} s per final-stint lap
-      over the revised path. It closes some of the path model’s shortfall in the last two turns and adds time
-      on an already slow back straight. Those section errors partly cancel on the lap clock.</p>
+      <p>The median difference between the physical race replay and the revised path on a final-stint lap is
+      {study["median_final_time_added_s"]:+.3f} s. The table below ranks the physical timing errors by section.</p>
       <p>The physical replay uses one tyre-age response across compounds. On their earlier hard sets, Lawson and
       Colapinto slowed less than that response predicted. The expected lap time adds a correction fitted to 523
       training laps using compound, tyre age, opening versus post-stop running, race lap and driver.
@@ -69,8 +68,8 @@ def final_stints_card(study):
       {summary["calibrated"]:.3f} s for the corrected race replay and <strong>{summary["pace"]:.3f} s</strong>
       for expected pace. The correction brings {study["final_changes_improved"]} of {len(study["final_changes"])}
       individual stint changes closer to observation.</p>
-      <p>Last-third minus first-third median lap time in seconds. Nine of 14 final sets have at least three green
-      laps in each third. Positive values mean the driver slowed as the stint progressed.</p>{changes}
+      <p>Last-third minus first-third median lap time in seconds. {len(study["final_changes"])} final sets have at least
+      three green laps in each third. Positive values mean the driver slowed as the stint progressed.</p>{changes}
       <details class="more"><summary>How the pace fit held up within training</summary>
       <p>Each check refits the pace correction while using the same training physics. Withholding every driver's
       last training set at once leaves fewer late-race examples and gives a worse result than the physical replay.</p>
@@ -105,6 +104,20 @@ def workspace(d):
             rows.append([label, results[0]["n"], *[f'{r["mae"]:.3f}' for r in results]])
         return table(["Held out", "Count", *labels, *(["Expected pace"] if forecast else [])], rows)
 
+    same_laps = ""
+    if ("lap_s", "driver", "published_pace") in scores:
+        rows = []
+        for metric, unit in (("lap_s", "lap time"), ("lap_change_s", "early-to-late change")):
+            for split, group in (("driver", "Drivers"), ("stint", "Final stints")):
+                values = [scores[metric, split, m] for m in
+                          ("published_physics", "calibrated", "published_pace", "pace")]
+                rows.append([f"{group} · {unit}", values[0]["n"], *[f'{r["mae"]:.3f}' for r in values]])
+        matched = table(["Test", "Count", "Prior physics", "New physics", "Prior pace", "New pace"], rows)
+        same_laps = f"""<details class="more" id="matched-release"><summary>Previous release on the same green laps
+          </summary><p>Mean absolute error in seconds. Both releases use the same drivers, tyre sets and timed laps.
+          The filter checks each car from lap start to finish against the race-control clock.
+          Both sides use the first and last thirds of the remaining laps.</p>{matched}</details>"""
+
     ham = study["ham44"]
     ham_pace = f'The stint pace fit predicts {ham["pace"]:.3f} s.' if "pace" in ham else ""
     section_rows = [[r["section"], *[f'{r[m]:+.3f}' for m in models[1:]]]
@@ -129,7 +142,7 @@ def workspace(d):
     <div class="card"><div class="card-h">Held-out lap accuracy</div>
       <p>Mean absolute lap-time error in seconds. Each column uses the same test laps from
       six held-out drivers or 14 held-out final stints.</p>
-      {accuracy("lap_s")}
+      {accuracy("lap_s")}{same_laps}
       <p>The revised path uses measured section distances and corner speeds. The race replay adds observed weather,
       corner traffic, changing mass and rear-axle energy recovery.</p>
       <details class="more"><summary>Brake-work and stint-change errors</summary>

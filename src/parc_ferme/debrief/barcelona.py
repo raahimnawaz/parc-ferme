@@ -105,7 +105,8 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
                    PaceModel.load(out / "stint_pace.json"))
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
-                    scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace"])]
+                    scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace",
+                                        "published_physics", "published_pace"])]
     pred = pd.read_csv(out / "lap_predictions.csv")
     ham = pred[pred.driver.eq("HAM") & pred.lap_number.eq(44)].iloc[0]
     replay = sims["HAM"]["fastest"]
