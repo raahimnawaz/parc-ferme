@@ -14,12 +14,19 @@
   // width of a stripe label as CSS draws it (.stripe-lab: 11px light, spaced capitals)
   const labelWidth = text => { textCtx.font = `300 11px ${uiFont()}`; return textCtx.measureText(text.toUpperCase()).width + 1.1 * text.length; };
   const order = [...$('#selA').options].map(o => o.value);
-  const state = { ws: 'lap', a: order[0], b: order[1], lap: 'fastest', sim: false, model: 'race', x0: 0, x1: L, cur: null, ref: null, map: 'gain' };
+  const landing = D.timeline ? 'timeline' : 'lap';
+  const initialDriver = D.timeline && (D.timeline[D.raceWinner] ? D.raceWinner : Object.keys(D.timeline)[0]);
+  const state = { ws: landing, driver: initialDriver, raceLap: null, a: order[0], b: order[1], lap: 'fastest', sim: false, model: 'race', x0: 0, x1: L, cur: null, ref: null, map: 'gain' };
 
   // ---------- state in the URL ----------
   function readHash() {
     const p = new URLSearchParams(location.hash.slice(1));
-    if (document.getElementById('ws-' + p.get('ws'))) state.ws = p.get('ws');
+    state.ws = document.getElementById('ws-' + p.get('ws')) ? p.get('ws') : landing;
+    if (D.timeline && state.ws === 'timeline') {
+      state.driver = Object.hasOwn(D.timeline, p.get('driver')) ? p.get('driver') : initialDriver;
+      const n = Number(p.get('raceLap'));
+      state.raceLap = D.timeline[state.driver].some(r => r.lap === n) ? n : null;
+    }
     if (D.cars[p.get('a')]) state.a = p.get('a');
     if (D.cars[p.get('b')]) state.b = p.get('b');
     if (['fastest', 'typical'].includes(p.get('lap'))) state.lap = p.get('lap');
@@ -27,6 +34,12 @@
     state.model = [...($('#simModel')?.options || [])].some(o => o.value === p.get('model')) ? p.get('model') : 'race';
   }
   function writeHash() {
+    if (state.ws === 'timeline') {
+      const route = new URLSearchParams({ws: 'timeline', driver: state.driver});
+      if (state.raceLap) route.set('raceLap', state.raceLap);
+      history.replaceState(null, '', '#' + route);
+      return;
+    }
     const p = new URLSearchParams({ ws: state.ws, a: state.a, b: state.b, lap: state.lap, sim: state.sim ? '1' : '0' });
     if (D.barcelona && state.model !== 'race') p.set('model', state.model);
     history.replaceState(null, '', '#' + p.toString());
@@ -61,7 +74,8 @@
   const PANELS = [
     { id: 'v', name: 'Speed', unit: 'km/h', h: 150, key: 'v', sim: 'v', fmt: v => v.toFixed(0) },
     { id: 'dt', name: 'Time gap', unit: 's', h: 104, delta: true },
-    { id: 'thr', name: 'Throttle', unit: '%', h: 64, key: 'thr', sim: 'thr', fmt: v => v.toFixed(0) },
+    { id: 'thr', name: 'Accelerator pedal', unit: '%, recorded', h: 64, key: 'thr', fmt: v => v.toFixed(0) },
+    { id: 'drive', name: 'Wheel-power demand', unit: '%, sim', h: 64, simOnly: true },
     { id: 'brk', name: 'Brake', unit: '', h: 42, key: 'brk' },
     { id: 'gear', name: 'Gear', unit: '', h: 64, key: 'gear', fmt: v => v.toFixed(0) },
     { id: 'rpm', name: 'Engine speed', unit: 'rpm', h: 64, key: 'rpm', fmt: v => (v / 1000).toFixed(1) + 'k' },
@@ -153,6 +167,7 @@
         y: { range: [0, 1] }, axis: { values: u => [], grid: { show: false } },
       };
     }
+    if (p.id === 'drive') return { data: [X, S.thr], series: [{}, line('#bec5d5')], y: { range: [-4, 104] } };
     if (p.id === 'ers') {
       return {
         data: [X, S.dep, S.reg.map(v => -v)],
@@ -238,6 +253,7 @@
     let v;
     if (p.delta) v = `<div class="lg-v"><b data-v="D">—</b></div><div class="lg-note">${esc(D.cars[state.b].last)} behind ${esc(D.cars[state.a].last)} if positive</div>`;
     else if (p.id === 'ers') v = `<div class="lg-v"><span><b data-v="E">—</b></span></div><div class="lg-note">model estimate, ${esc(D.cars[state.a].team)}</div>`;
+    else if (p.id === 'drive') v = '<div class="lg-v"><b data-v="Q">—</b></div><div class="lg-note">share of available wheel power</div>';
     else if (p.id === 'heat') v = '<div class="lg-v"><b data-v="Q">—</b></div><div class="lg-note">front pair, above ambient</div>';
     else if (p.id === 'soc') v = `<div class="lg-v"><span><b data-v="Q">—</b></span></div><div class="lg-note">model estimate, above the lap's low</div>`;
     else {
@@ -270,6 +286,7 @@
       if (p.delta) { const d = at(cache.dt, x); put(lg, 'D', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(3)} s`); }
       else if (p.id === 'brk') { const f = v => state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
       else if (p.id === 'ers') { const dep = at(cache.S.dep, x), reg = at(cache.S.reg, x); put(lg, 'E', dep > 1 ? `+${dep.toFixed(0)} deploy` : reg > 1 ? `−${reg.toFixed(0)} harvest` : '0'); }
+      else if (p.id === 'drive') put(lg, 'Q', at(cache.S.thr, x).toFixed(0));
       else if (p.id === 'soc' || p.id === 'heat') put(lg, 'Q', at(cache.S[p.id], x).toFixed(2));
       else {
         const i = Math.round(x / DX);
@@ -434,14 +451,27 @@
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
   if (D.barcelona) createStintWorkspace(D.barcelona.sets);
+  function selectRaceLap(driver, lap) {
+    const route = new URLSearchParams({ws:'timeline', driver});
+    if (lap) route.set('raceLap', lap);
+    history.pushState(null, '', '#'+route);
+    restoreHash();
+    if (lap) $('#raceLapTitle').focus();
+  }
+  const drawTimeline = D.timeline ? createRaceTimeline(D, {select:selectRaceLap, escape:esc,
+    viewBox:mapEl.getAttribute('viewBox'), outline:fullPath}) : null;
   function showWs(ws) {
     state.ws = ws;
     $$('.ws-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ws === ws)));
     $$('.ws').forEach(s => { s.hidden = s.id !== 'ws-' + ws; });
+    if (ws === 'timeline') drawTimeline(state.driver, state.raceLap);
     if (ws === 'state') drawState();
     if (ws === 'lap') render(); else writeHash();
   }
-  $$('.ws-tabs button').forEach(b => b.addEventListener('click', () => showWs(b.dataset.ws)));
+  $$('.ws-tabs button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.ws === 'timeline') state.raceLap = null;
+    showWs(b.dataset.ws);
+  }));
 
   // ---------- render ----------
   function render() {
