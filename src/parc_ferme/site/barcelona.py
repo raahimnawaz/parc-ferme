@@ -37,6 +37,54 @@ def conditions_card(study):
       <details class="more"><summary>Braking error for each condition</summary>{brakes}</details></div>"""
 
 
+def final_stints_card(study):
+    if "final_sections" not in study:
+        return ""
+    sections = study["final_sections"]
+    errors = table(["Section", "Timed laps", "Path MAE (s)", "Race MAE (s)", "Race bias (s)",
+                    "Change MAE (s)", "Timed stints"],
+                   [[r["section"], r["laps"], f'{r["path_mae_s"]:.3f}', f'{r["mae_s"]:.3f}', f'{r["bias_s"]:+.3f}',
+                     f'{r["change_mae_s"]:.3f}', r["stints"]] for r in sections])
+    driving = table(["Section", "Speed laps", "Entry / min / exit (km/h)", "Pedal laps", "≥95% throttle", "Brake on"],
+                    [[r["section"], r["speed_laps"], " / ".join(f"{r[k]:.0f}" for k in ("entry_kph", "min_kph",
+                      "exit_kph")), r["pedal_laps"], f'{r["full_throttle_pct"]:.0f}%', f'{r["brake_on_pct"]:.0f}%']
+                     for r in sections])
+    clocks = ("measured", "fixed", "calibrated", "pace")
+    changes = table(["Driver", "Compound", "Observed (s)", "Revised path", "Corrected race", "Expected pace"],
+                    [[r["driver"], r["compound"], *[f'{r[k]:+.3f}' for k in clocks]]
+                     for r in study["final_changes"]])
+    summary = {r["model"]: r["mae"] for r in study["scores"] if r["metric"] == "lap_change_s" and r["split"] == "stint"}
+    audit = table(["Training split", "Fit", "Lap MAE (s)", "Change MAE (s)"],
+                  [[r["fold"], r["model"], f'{r["lap_mae_s"]:.3f}', f'{r["change_mae_s"]:.3f}']
+                   for r in study["pace_validation"]])
+    return f"""<div class="card span2" id="final-stint-pace"><div class="card-h">Final-stint pace by driver</div>
+      <p>The corrected race replay adds a median {study["median_final_time_added_s"]:.3f} s per final-stint lap
+      over the revised path. It closes some of the path model’s shortfall in the last two turns and adds time
+      on an already slow back straight. Those section errors partly cancel on the lap clock.</p>
+      <p>The physical replay uses one tyre-age response across compounds. On their earlier hard sets, Lawson and
+      Colapinto slowed less than that response predicted. The expected lap time adds a correction fitted to 523
+      training laps using compound, tyre age, opening versus post-stop running, race lap and driver.
+      New drivers use the shared fit. The speed, braking and energy charts show the physical replay.</p>
+      <p>Mean error in the early-to-late change was {summary["fixed"]:.3f} s for the revised path,
+      {summary["calibrated"]:.3f} s for the corrected race replay and <strong>{summary["pace"]:.3f} s</strong>
+      for expected pace. The correction brings {study["final_changes_improved"]} of {len(study["final_changes"])}
+      individual stint changes closer to observation.</p>
+      <p>Last-third minus first-third median lap time in seconds. Nine of 14 final sets have at least three green
+      laps in each third. Positive values mean the driver slowed as the stint progressed.</p>{changes}
+      <details class="more"><summary>How the pace fit held up within training</summary>
+      <p>Each check refits the pace correction while using the same training physics. Withholding every driver's
+      last training set at once leaves fewer late-race examples and gives a worse result than the physical replay.</p>
+      {audit}</details></div>
+      <div class="card span2" id="final-stint-sections"><div class="card-h">Where the physical replay misses</div>
+      <p>Physical section times on the same final stints, ranked by mean absolute error. Positive bias means
+      the replay took longer than the cars. Change error compares the first and last thirds on matched gate crossings.
+      The pace correction estimates a whole lap.</p>{errors}
+      <details class="more"><summary>What the cars did in each section</summary>
+      <p>Median recorded speeds at the entry gate, slowest point and exit gate. Pedal percentages give median
+      time shares within each section. Speed requires continuous car data. Pedal shares require valid readings
+      for at least 80% of the passage and use the valid duration as their denominator.</p>{driving}</details></div>"""
+
+
 def workspace(d):
     study = d.get("barcelona")
     if not study:
@@ -49,13 +97,16 @@ def workspace(d):
         labels[-1:] = ["Previous race", "Corrected race"]
 
     def accuracy(metric):
+        forecast = "final_changes" in study and metric in ("lap_s", "lap_change_s")
+        row_models = models + (["pace"] if forecast else [])
         rows = []
         for split, label in (("driver", "Drivers"), ("stint", "Final stints")):
-            results = [scores[metric, split, model] for model in models]
+            results = [scores[metric, split, model] for model in row_models]
             rows.append([label, results[0]["n"], *[f'{r["mae"]:.3f}' for r in results]])
-        return table(["Held out", "Count", *labels], rows)
+        return table(["Held out", "Count", *labels, *(["Expected pace"] if forecast else [])], rows)
 
     ham = study["ham44"]
+    ham_pace = f'The stint pace fit predicts {ham["pace"]:.3f} s.' if "pace" in ham else ""
     section_rows = [[r["section"], *[f'{r[m]:+.3f}' for m in models[1:]]]
                     for r in study["ham_sections"]]
     sections = table(["Section", *[f"{label} (s)" for label in labels[1:]]], section_rows)
@@ -89,11 +140,12 @@ def workspace(d):
     <div class="card"><div class="card-h">Hamilton · lap 44</div>
       {table(["Timing", *labels],
              [[f'{ham[k]:.3f} s' for k in ("lap_time", *models)]])}
-      <p><a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
+      <p>{ham_pace} <a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
       <details class="more"><summary>Where the sim gained and lost time</summary>
         <p>Official elapsed time minus simulated time. Positive values mean the sim was faster.</p>{sections}
       </details>
     </div>
+    {final_stints_card(study)}
     {conditions_card(study)}
     <div class="card"><div class="card-h">S6 · tyre patterns outside Ferrari</div>
       <p>Last third minus first third of the same tyre set. Positive time means the corner took longer on older tyres.

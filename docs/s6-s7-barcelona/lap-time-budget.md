@@ -94,6 +94,25 @@ The 523 training laps selected 0.56 m² from nine effective powered-straight dra
 
 The backtest writes every isolated prediction to `condition_laps.csv`, the comparison to `condition_summary.csv`, and the training selection to `training_race_fit.csv`. The default `barca-lap` runs the corrected replay. Use `--model race` for the previous race replay or `--model fixed` for the revised path.
 
+## Held-out final-stint pace
+
+The corrected physical replay adds a median 0.143 s over the revised path on the 223 final-stint laps. Some section errors cancel on the lap clock. The corrected replay is 0.503 s fast through T13–T14 and 0.178 s slow down the back straight on average. The revised path was 0.638 s fast and 0.129 s slow in those sections. The path model won on whole-lap MAE, while the corrected replay already tracked early-to-late changes more closely.
+
+The new expected lap time adds a training-fitted correction to the corrected replay. The regularised regression fits the difference between official and physical lap time on 523 training laps, using tyre age, compound, opening versus post-stop running, race progress and driver. For a new driver the individual terms are zero. Age and race-progress adjustments stop growing at their training limits. Inputs to the base replay still include observed corner traffic, so the estimate is conditional on those gaps. Individual tyre temperatures, tyre management and deployment commands are unobserved. The clock correction describes how cars paced these laps. The physical trace supplies section times, speed, energy and braking.
+
+| Mean absolute error | Revised path | Corrected race | Expected pace |
+|---|---:|---:|---:|
+| 282 laps of six held-out drivers | 0.828 s | 0.824 s | 0.691 s |
+| Early-to-late change on 17 of their sets | 0.590 s | 0.728 s | 0.433 s |
+| 223 laps on 14 held-out final sets | 1.025 s | 1.081 s | 0.819 s |
+| Early-to-late change on nine final sets | 0.693 s | 0.655 s | 0.569 s |
+
+Four of nine final-set changes improved versus the corrected race replay. Lawson’s hard-set change moved from 2.016 to 1.165 s against 0.683 s measured. Colapinto moved from 2.018 to 1.136 s against 0.439 s. Leclerc went the other way, from 1.453 to 0.889 s against 1.926 s. Final-set change uses the last-third median minus the first-third median, with at least three green laps in each. The shared physical brake-work error was 0.1448 MJ on 708 driver windows and 0.1274 MJ on 570 final-stint windows.
+
+Within training, withholding the last available earlier set for one driver at a time reduced change error from 0.859 to 0.475 s. Withholding all those sets simultaneously increased it from 0.859 to 1.119 s. The latter leaves fewer examples of post-stop running. These checks refit the pace layer conditional on the full training physics. The published external holdouts are the original development benchmark from this race.
+
+The backtest writes the frozen pace coefficients to `stint_pace.json`, internal grouped checks to `training_pace.csv`, individual pace predictions to `lap_predictions.csv` and matched changes to `stint_changes.csv`. The largest physical section timing errors are T13–T14 (0.503 s MAE) and the start to T1 braking (0.443 s). The largest section change errors are T1–T3 (0.153 s) and T5–T6 (0.122 s). `final_sections.csv` gives both rankings and the recorded speeds and pedal shares for supported gate passages. Timing gates can still be supported when speed or pedals are missing.
+
 ## Reproduce
 
 With session 11307 ingested, the frozen-model replay and comparison run from the repository root.

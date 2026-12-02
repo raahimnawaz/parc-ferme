@@ -7,6 +7,7 @@ from ..models import stint_patterns as patterns
 from ..paths import REPORTS
 from ..sim import barcelona_backtest
 from ..sim.barcelona import fuel, load_setup
+from ..sim.barcelona_pace import PaceModel
 from ..sim.barcelona_sections import section_budget
 from ..sim.race_conditions import corner_inputs, load_inputs
 from .channels import _pack, grid
@@ -45,7 +46,7 @@ def race_channels(lap, telemetry):
             "ch": replay_trace(lap, telemetry["L"], telemetry["dx"])}
 
 
-def replays(session, telemetry, setup, conditions):
+def replays(session, telemetry, setup, conditions, pace):
     cal, line, zones = setup
     if cal.path is None:
         raise ValueError("Barcelona replay requires the revised path calibration")
@@ -69,7 +70,8 @@ def replays(session, telemetry, setup, conditions):
             baseline = cal.lap(line, zones, r.team, r.tyre_age, kg)
             gaps = corner_inputs(weather, len(cal.path.corner_m))
             result[code][mode] = {"lap": int(r.lap_number), "age": int(r.tyre_age), "compound": r.compound,
-                                  "fuel_kg": kg, **race_channels(lap, telemetry),
+                                  "fuel_kg": kg, "pace": lap.lap_time + pace.seconds(match)[0],
+                                  **race_channels(lap, telemetry),
                                   "previous": race_channels(previous, telemetry),
                                   "air_c": weather.air_temperature, "hpa": weather.pressure,
                                   "humidity": weather.humidity,
@@ -99,15 +101,16 @@ def stint_data(phase, changes, windows):
 
 
 def assemble(session, telemetry, out, phase, changes, windows, roster):
-    sims = replays(session, telemetry, load_setup(out / "setup.npz"), load_inputs(out))
+    sims = replays(session, telemetry, load_setup(out / "setup.npz"), load_inputs(out),
+                   PaceModel.load(out / "stint_pace.json"))
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
-                    scores.model.isin(["current", "combined", "fixed", "race", "calibrated"])]
+                    scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace"])]
     pred = pd.read_csv(out / "lap_predictions.csv")
     ham = pred[pred.driver.eq("HAM") & pred.lap_number.eq(44)].iloc[0]
     replay = sims["HAM"]["fastest"]
-    actual = [replay["time"], replay["previous"]["time"], replay["path"]["time"]]
-    if not np.allclose(actual, [ham.calibrated, ham.race, ham.fixed], rtol=0, atol=1e-6):
+    actual = [replay["time"], replay["previous"]["time"], replay["path"]["time"], replay["pace"]]
+    if not np.allclose(actual, [ham.calibrated, ham.race, ham.fixed, ham.pace], rtol=0, atol=1e-6):
         raise ValueError("Hamilton's replay and held-out model prediction disagree")
     others = changes[~changes.driver.isin(["HAM", "LEC"])]
     tyres = patterns.tyre_summary(others)
@@ -122,11 +125,21 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
     budget = section_budget(pred, pd.read_csv(out / "section_predictions.csv"))
     budget = budget.loc[budget["sample"].eq("HAM 44"), ["section", "combined", "fixed", "race", "calibrated"]]
     training = pd.read_csv(out / "training_race_fit.csv")
-    return {"race_fit": training[training.selected].iloc[0].to_dict(),
+    stints = pd.read_csv(out / "stint_changes.csv")
+    final = stints[stints.split.eq("stint") & stints.metric.eq("lap")]
+    final_laps = pred[pred.split.eq("stint")]
+    path_gap = (final_laps.calibrated - final_laps.fixed).median()
+    closer = ((final.pace - final.measured).abs() < (final.calibrated - final.measured).abs()).sum()
+    change_cols = ["driver", "compound", "measured", "fixed", "calibrated", "pace"]
+    return {"median_final_time_added_s": path_gap, "final_changes_improved": int(closer),
+            "final_sections": pd.read_csv(out / "final_sections.csv").to_dict("records"),
+            "final_changes": final[change_cols].to_dict("records"),
+            "pace_validation": pd.read_csv(out / "training_pace.csv").to_dict("records"),
+            "race_fit": training[training.selected].iloc[0].to_dict(),
             "conditions": pd.read_csv(out / "condition_summary.csv").to_dict("records"),
             "ham_sections": budget.to_dict("records"), "replays": sims, "sets": stint_data(phase, changes, windows),
             "scores": scores.to_dict("records"),
-            "ham44": ham[["lap_time", "current", "combined", "fixed", "race", "calibrated"]].to_dict(),
+            "ham44": ham[["lap_time", "current", "combined", "fixed", "race", "calibrated", "pace"]].to_dict(),
             "tyres": tyres.to_dict("records"), "brakes": brake.to_dict(),
             "tyre_resets": {"count": len(resets), "faster": resets.lt(0).sum(), "median_s": resets.median()},
             "braking_change": fuel_change.to_dict("index"),

@@ -464,6 +464,7 @@
       } else note.textContent = sim ? [
         `${source} · ${state.a} L${sim.lap}, ${sim.compound.toLowerCase()} tyres aged ${sim.age} laps.`,
         `${$('#simModel').selectedOptions[0].textContent} replay ${sim.time.toFixed(3)} s. Fuel ${sim.fuel_kg.toFixed(1)} → ${sim.finish_fuel_kg.toFixed(1)} kg.`,
+        ...(state.model === 'race' && Number.isFinite(sim.pace) ? [`Expected lap time with stint pace ${sim.pace.toFixed(3)} s.`] : []),
         `Air ${sim.air_c.toFixed(1)} °C, ${sim.hpa.toFixed(1)} hPa, ${sim.humidity.toFixed(0)}% humidity.`,
         `Gap below 2 s at ${sim.close_corners} of ${sim.covered_corners} observed turns.`,
         `Modelled recovery ${sim.harvest_mj.toFixed(2)} MJ, deployment ${sim.deploy_mj.toFixed(2)} MJ.`,
