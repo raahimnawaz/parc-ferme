@@ -99,7 +99,7 @@ def section_observations(session, model, laps, gates):
 
 def section_budget(laps, sections):
     """Include the residual over unobserved sections so each split adds to its actual mean lap error."""
-    models = [m for m in ("current", "combined", "blend", "distance", "fixed", "race") if m in laps]
+    models = [m for m in ("current", "combined", "blend", "distance", "fixed", "race", "calibrated") if m in laps]
     tables = []
     subsets = {"held-out drivers": laps[laps.split.eq("driver")], "held-out stints": laps[laps.split.eq("stint")],
                "all held-out laps": laps, "HAM 44": laps[laps.driver.eq("HAM") & laps.lap_number.eq(44)]}

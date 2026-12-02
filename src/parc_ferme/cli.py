@@ -89,10 +89,12 @@ def barca_lap(args) -> int:
         raise SystemExit("Race lap is outside the Barcelona race distance.")
     cal, line, zones = load_setup(path)
     mass = fuel(args.lap_number) if args.fuel is None else args.fuel
-    if args.model in ("race", "fixed") and cal.path is None:
+    if args.model in ("race", "calibrated", "fixed") and cal.path is None:
         raise SystemExit("Run parc-ferme barca-backtest to fit the Barcelona path correction.")
     row = None
-    if args.model == "race":
+    if args.model == "calibrated" and cal.race_drag_m2 is None:
+        raise SystemExit("Run parc-ferme barca-backtest to fit the revised race model.")
+    if args.model in ("race", "calibrated"):
         if not (out / "race_conditions.csv").is_file() or cal.traffic_loss is None:
             raise SystemExit("Run parc-ferme barca-backtest to fit the traffic response and save lap weather.")
         inputs = load_inputs(out)
@@ -102,7 +104,7 @@ def barca_lap(args) -> int:
         row = inputs.loc[number, args.lap_number]
     lap = cal.lap(line, zones, teams[args.driver], args.tyre_age, mass,
                   tyres=args.model != "current", braking=args.model != "current",
-                  revision=args.model if args.model in ("race", "fixed") else "original", conditions=row)
+                  revision=args.model if args.model in ("race", "calibrated", "fixed") else "original", conditions=row)
     print(f"{args.driver} race lap {args.lap_number}, tyre age {args.tyre_age}, fuel {mass:.1f} kg: "
           f"{lap.lap_time:.3f} s")
     if row is not None:
@@ -440,8 +442,8 @@ def main(argv=None) -> int:
     barca.add_argument("--lap-number", required=True, type=int)
     barca.add_argument("--tyre-age", required=True, type=int, help="completed laps on this tyre set")
     barca.add_argument("--fuel", type=float, help="override the declining fuel assumption [kg]")
-    barca.add_argument("--model", choices=("race", "fixed", "s6-s7", "current"), default="race",
-                       help="race conditions, path correction alone, previous tyre/braking model, or original team sim")
+    barca.add_argument("--model", choices=("calibrated", "race", "fixed", "s6-s7", "current"), default="calibrated",
+                       help="calibrated or previous race conditions, path only, previous S6/S7, or original team sim")
     barca.add_argument("--trace", help="write the simulated distance trace to a CSV file")
     barca.set_defaults(func=barca_lap)
 

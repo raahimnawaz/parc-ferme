@@ -51,6 +51,9 @@ class RaceLoads:
     mass_kg: np.ndarray
     front_share: float = .55
     cooling_half_distance_m: float = 500.
+    rear_recovery: bool = True
+    limit_deploy: bool = True
+    cool_discs: bool = True
 
 
 @dataclass
@@ -139,8 +142,9 @@ def _trace(line, car, zones, v, v_star, braking_model, ds, grade, loads=None):
     p_avail = car.driveline_eff * (car.ice_w + np.where(v_mid < v_star, car.mguk_limit_w(v_mid), 0.0))
     deploy = np.maximum(p_wheel / car.driveline_eff - car.ice_w, 0.0)
     braking = np.maximum(-f_req, 0.0) * v_mid
-    if loads is not None:
+    if loads is not None and loads.limit_deploy:
         deploy = np.minimum(deploy, car.mguk_limit_w(v_mid))
+    if loads is not None and loads.rear_recovery:
         regen = np.minimum(car.regen_eff * (1 - loads.front_share) * braking, car.mguk_w)
     elif braking_model.dc_cap:
         regen = np.minimum(car.regen_eff * braking, car.mguk_w)
@@ -190,8 +194,9 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
     tr = _trace(line, car, zones, speed, v_star, braking_model, ds, grade, loads)
     if loads is not None:
         tr["fuel_kg"] = loads.mass_kg - car.rules["mass"]["minimum_kg"]
-        tr["front_brake_kw"] = tr.wheel_brake_kw * loads.front_share
-        tr["rear_friction_kw"] = tr.wheel_brake_kw * (1-loads.front_share) - tr.regen_kw/car.regen_eff
+        friction = np.maximum(0., tr.wheel_brake_kw - tr.regen_kw/car.regen_eff)
+        tr["front_brake_kw"] = np.minimum(tr.wheel_brake_kw * loads.front_share, friction)
+        tr["rear_friction_kw"] = friction - tr.front_brake_kw
     tr = tr.iloc[np.argsort(tr.distance.to_numpy(), kind="stable")].reset_index(drop=True)
     tr["t"] = np.r_[0.0, np.cumsum(tr.t_step.to_numpy())[:-1]]
     tr["driven_distance_m"] = np.r_[0., np.cumsum(tr.path_step_m.to_numpy())[:-1]]
@@ -202,6 +207,7 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
         tr["soc_mj"] = soc[:-1] - soc.min()
         if np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
             raise ValueError("race replay exceeds the usable battery window")
+    if loads is not None and loads.cool_discs:
         heat, cooling = disc_heat(tr.front_brake_kw.to_numpy(), tr.t_step.to_numpy(),
                                   tr.path_step_m.to_numpy(), loads.cooling_half_distance_m)
         tr["front_heat_mj"], tr["front_cooling_kw"] = heat, cooling

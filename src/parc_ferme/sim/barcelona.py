@@ -5,8 +5,11 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from ..core.car import Car, air_density
+from . import powered_straights
 from .lapsim import BrakingModel, RaceLoads, simulate
 from .race_conditions import corner_inputs, exposure
+
+RACE_FACTORS = frozenset(("weather", "traffic", "fuel_burn", "rear_recovery", "limit_deploy", "cool_discs"))
 
 
 def fuel(lap_number):
@@ -50,6 +53,7 @@ class BarcelonaCalibration:
 
     traffic_loss: float | None = None
     traffic_reference: list[float | None] | None = None
+    race_drag_m2: float | None = None
 
     def car(self, team, age, fuel_kg, *, tyres=True, age_weight=1.):
         """Predict on a known tyre age and assumed fuel load, using field grip for an unseen team."""
@@ -60,37 +64,54 @@ class BarcelonaCalibration:
         return Car(fuel_kg=fuel_kg, rho=self.rho, mu=self.field_mu*np.exp(mech/100 + adjustment),
                    cla_corner=self.field_cla*np.exp(downforce/100))
 
-    def lap(self, line, zones, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None):
-        if revision not in {"original", "blend", "distance", "fixed", "race"}:
+    def setup(self, line, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
+              factors=RACE_FACTORS):
+        if revision not in {"original", "blend", "distance", "fixed", "race", "calibrated"}:
             raise ValueError(f"unknown Barcelona lap model {revision}")
         weight = self.path.age_weight if self.path is not None and revision != "original" else 1.
         car = self.car(team, age, fuel_kg, tyres=tyres, age_weight=weight)
         steps = None
-        if self.path is not None and revision in {"distance", "fixed", "race"}:
+        if self.path is not None and revision in {"distance", "fixed", "race", "calibrated"}:
             line, steps = self.path.apply(line, curvature=revision != "distance")
         model = BrakingModel(self.brake_utilisation, dc_cap=True) if braking else BrakingModel()
         loads = None
-        if revision == "race":
+        if revision in {"race", "calibrated"}:
             if conditions is None or self.path is None or self.traffic_loss is None:
                 raise ValueError("race replay requires fitted traffic, a revised path and observed lap conditions")
-            rho = air_density(conditions["pressure"], conditions["air_temperature"], conditions["humidity"])
-            car = replace(car, rho=rho)
-            ref = np.array(self.traffic_reference, float)
-            gaps = corner_inputs(conditions, len(ref))
-            change = np.nan_to_num(exposure(gaps)-ref)
+            if not factors <= RACE_FACTORS:
+                raise ValueError(f"unknown race conditions: {factors-RACE_FACTORS}")
+            if "weather" in factors:
+                rho = air_density(conditions["pressure"], conditions["air_temperature"], conditions["humidity"])
+                car = replace(car, rho=rho)
             s = line.lap_distance(line.s)
-            # Convert the empirical log-speed response into an equivalent lateral demand.
-            # k = mu*g/v^2 + aero term, so adjust only the mechanical component at the corner limit.
-            offset = car.mu*.5*rho*car.cla_corner/car.mass
-            factor = np.exp(2*self.traffic_loss*np.interp(s, self.path.corner_m, change, period=line.length))
-            k = abs(line.kappa)
-            line = replace(line, kappa=np.sign(line.kappa)*(k + np.maximum(k-offset, 0.)*(factor-1)))
-            order = np.argsort(s)
-            mid_distance = np.cumsum(steps[order]) - .5*steps[order]
-            mass = np.empty_like(steps)
-            mass[order] = car.mass - min(fuel_kg, .976)*mid_distance/steps.sum()
-            loads = RaceLoads(mass)
-        return simulate(line, car, zones, braking_model=model, step_m=steps, loads=loads)
+            if "traffic" in factors:
+                ref = np.array(self.traffic_reference, float)
+                gaps = corner_inputs(conditions, len(ref))
+                change = np.nan_to_num(exposure(gaps)-ref)
+                # Adjust the mechanical component of lateral demand at the corner limit.
+                offset = car.mu*.5*car.rho*car.cla_corner/car.mass
+                factor = np.exp(2*self.traffic_loss*np.interp(s, self.path.corner_m, change, period=line.length))
+                k = abs(line.kappa)
+                line = replace(line, kappa=np.sign(line.kappa)*(k + np.maximum(k-offset, 0.)*(factor-1)))
+            mass = np.full_like(steps, car.mass)
+            if "fuel_burn" in factors:
+                order = np.argsort(s)
+                mid_distance = np.cumsum(steps[order]) - .5*steps[order]
+                mass[order] -= min(fuel_kg, .976)*mid_distance/steps.sum()
+            loads = RaceLoads(mass, rear_recovery="rear_recovery" in factors, limit_deploy="limit_deploy" in factors,
+                              cool_discs="cool_discs" in factors)
+        return line, car, model, steps, loads
+
+    def lap(self, line, zones, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
+            factors=RACE_FACTORS):
+        line, car, model, steps, loads = self.setup(line, team, age, fuel_kg, tyres=tyres, braking=braking,
+                                                    revision=revision, conditions=conditions, factors=factors)
+        lap = simulate(line, car, zones, braking_model=model, step_m=steps, loads=loads)
+        if revision == "calibrated":
+            if self.race_drag_m2 is None:
+                raise ValueError("run the Barcelona backtest to calibrate the race replay")
+            return powered_straights.replay(lap, line, car, self.race_drag_m2, loads.cooling_half_distance_m)
+        return lap
 
 
 def save_setup(path, calibration, line, zones):

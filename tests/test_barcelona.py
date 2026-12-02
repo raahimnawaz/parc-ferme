@@ -152,3 +152,30 @@ def test_traffic_response_uses_within_set_changes_and_only_training_rows():
     assert loss == pytest.approx(.03, abs=.0001) and np.isnan(ref[1])
     with pytest.raises(ValueError, match="training"):
         fit_traffic(rows, rows, rows.assign(split="driver"), [1])
+
+
+def test_straight_replay_keeps_brake_entry_exit_work_and_battery_budget():
+    from parc_ferme.sim.barcelona import BarcelonaPath
+    from parc_ferme.sim.barcelona_conditions import fit_race_model
+
+    line, _ = rounded_rectangle()
+    path = BarcelonaPath([line.length], [line.length], [0., line.length/2], [0., 0.], 1.)
+    cal = BarcelonaCalibration(1.55, 3.7, 1.15, {}, 6., .002, .9, path, .02, [.2, .2], .6)
+    weather = dict(air_temperature=30., pressure=1000., humidity=40., gap_t1=5., gap_t2=.8)
+    args = (line, np.ones(len(line.s), bool), "field", 6., 28.)
+    raw = cal.lap(*args, revision="race", conditions=weather)
+    new = cal.lap(*args, revision="calibrated", conditions=weather)
+    assert new.lap_time < raw.lap_time
+    stops = raw.trace.wheel_brake_kw.to_numpy() > 0
+    assert stops.any()
+    np.testing.assert_allclose(new.trace.v_kph[stops | np.roll(stops, 1)], raw.trace.v_kph[stops | np.roll(stops, 1)])
+    np.testing.assert_allclose(new.trace.t_step*new.trace.wheel_brake_kw, raw.trace.t_step*raw.trace.wheel_brake_kw)
+    assert new.harvest_mj <= raw.harvest_mj + 1e-9
+    assert new.harvest_mj-new.deploy_mj == pytest.approx(raw.harvest_mj-raw.deploy_mj, abs=1e-6)
+    assert new.trace.t.iloc[-1]+new.trace.t_step.iloc[-1] == pytest.approx(new.lap_time)
+    fixed = cal.lap(*args, revision="fixed")
+    for factors in (set(), {"cool_discs"}):
+        single = cal.lap(*args, revision="race", conditions=weather, factors=factors)
+        assert single.lap_time == pytest.approx(fixed.lap_time, abs=1e-10)
+    with pytest.raises(ValueError, match="training stints"):
+        fit_race_model(None, None, pd.DataFrame({"split": ["driver"]}), None)

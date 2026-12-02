@@ -197,7 +197,7 @@ def predict(model, calibration, test, phases, windows, sections, nominal_time, c
         phase_pred, work_pred = np.full(len(phases), np.nan), np.full(len(windows), np.nan)
         for r in laps.itertuples():
             key = (r.driver_number, r.lap_number)
-            row = conditions.loc[key] if variant == "race" else None
+            row = conditions.loc[key] if revision in {"race", "calibrated"} else None
             lap = calibration.lap(model.line, model.zones, r.team, r.tyre_age, fuel(r.lap_number),
                                   tyres=tyres, braking=brakes_on, revision=revision, conditions=row)
             times.append(lap.lap_time)
@@ -253,7 +253,7 @@ def stint_changes(laps, phases):
 VARIANTS = {"current": (False, False, "original"), "tyres": (True, False, "original"),
             "braking": (False, True, "original"), "combined": (True, True, "original"),
             "blend": (True, True, "blend"), "distance": (True, True, "distance"), "fixed": (True, True, "fixed"),
-            "race": (True, True, "race")}
+            "race": (True, True, "race"), "calibrated": (True, True, "calibrated")}
 
 
 def scores(laps, phases, windows, changes):
@@ -287,6 +287,8 @@ def paired_results(laps, windows):
             gain = (h.current - h.lap_time).abs() - (h.combined - h.lap_time).abs()
             group_rows.append({"split": split, **dict(zip(keys, key, strict=True)), "laps": len(h),
                                "mae_reduction_s": gain.mean(),
+                               "calibrated_vs_race_s": ((h.race-h.lap_time).abs() -
+                                                        (h.calibrated-h.lap_time).abs()).mean(),
                                "fixed_vs_combined_s": ((h.combined-h.lap_time).abs()-(h.fixed-h.lap_time).abs()).mean(),
                                "fixed_vs_current_s": ((h.current-h.lap_time).abs()-(h.fixed-h.lap_time).abs()).mean()})
         work = windows[windows.split.eq(split)]
@@ -306,6 +308,7 @@ def run(session, out):
     from ..core.car import Car
     from ..models import grip
     from .barcelona import save_setup
+    from .barcelona_conditions import factor_summary, fit_race_model, single_factor_runs
     from .barcelona_fit import fit_path
     from .model import circuit_model
 
@@ -336,6 +339,9 @@ def run(session, out):
     conditions, traffic_loss, reference = race_conditions.prepare(session, g, laps)
     conditions.to_csv(out / "race_conditions.csv")
     cal = replace(cal, traffic_loss=traffic_loss, traffic_reference=reference)
+    print("Fitting powered-straight drag on training laps with fixed braking boundaries", flush=True)
+    cal, race_fit = fit_race_model(g.model, cal, train, conditions)
+    race_fit.to_csv(out / "training_race_fit.csv", index=False)
     save_setup(out / "setup.npz", cal, g.model.line, g.model.zones)
     slopes.to_csv(out / "training_wear.csv", index=False)
     pd.Series(losses, name="interval_mae_mj").rename_axis("brake_utilisation").to_csv(out / "training_braking.csv")
@@ -345,6 +351,16 @@ def run(session, out):
     sections = section_observations(session, g.model, test, gates)
     pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections,
                                                   nominal_time, conditions)
+    print("Isolating race conditions on the same held-out laps and braking windows", flush=True)
+    factors = single_factor_runs(g.model, cal, test, conditions, session.weather, windows)
+    reproduced = factors.pivot(index=["driver", "lap_number"], columns="factor", values="prediction_s")
+    original = pred.set_index(["driver", "lap_number"]).reindex(reproduced.index)
+    if not np.allclose(reproduced[["baseline", "all"]], original[["fixed", "race"]], atol=1e-8, rtol=0):
+        raise ValueError("one-condition controls do not reproduce both reference laps")
+    if not np.allclose(windows.race, windows.calibrated, atol=1e-8, rtol=0):
+        raise ValueError("powered-straight calibration changed a measured brake window")
+    factors.to_csv(out / "condition_laps.csv", index=False)
+    factor_summary(factors).to_csv(out / "condition_summary.csv", index=False)
     changes = stint_changes(pred, phases)
     results = scores(pred, phases, windows, changes)
     groups, pairs = paired_results(pred, windows)
