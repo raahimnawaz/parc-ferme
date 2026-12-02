@@ -10,9 +10,17 @@ from ..laps import OUTLIER_FACTOR
 from ..models import brakes, corner_phases
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
-from . import race_conditions
+from . import barcelona_pace, race_conditions
 from .barcelona import BarcelonaCalibration, fuel
-from .barcelona_sections import LAP, SET, gate_times, section_gates, section_observations, segment_sums
+from .barcelona_sections import (
+    LAP,
+    SET,
+    final_section_errors,
+    gate_times,
+    section_gates,
+    section_observations,
+    segment_sums,
+)
 from .lapsim import BrakingModel, simulate
 from .stint import confirmed_laps, tyre_transitions
 
@@ -243,7 +251,8 @@ def stint_changes(laps, phases):
         for metric, g in rows.groupby("metric"):
             early, late = g[g.lap_number.isin(numbers[:third])], g[g.lap_number.isin(numbers[-third:])]
             if min(len(early), len(late)) >= 3:
-                changes = late[metrics].median() - early[metrics].median()
+                columns = [*metrics, "pace"] if metric == "lap" and "pace" in laps else metrics
+                changes = late[columns].median() - early[columns].median()
                 data.append({"driver_number": d, "driver": g.driver.iloc[0], "stint_number": stint,
                              "split": g.split.iloc[0], "compound": g.compound.iloc[0], "metric": metric,
                              "early_count": len(early), "late_count": len(late), **changes.to_dict()})
@@ -266,6 +275,10 @@ def scores(laps, phases, windows, changes):
 
         for name in ("nominal", *VARIANTS):
             record("lap_s", name, test[name] - test.lap_time)
+        if "pace" in test:
+            record("lap_s", "pace", test.pace - test.lap_time)
+            delta = changes[changes.split.eq(split) & changes.metric.eq("lap")]
+            record("lap_change_s", "pace", delta.pace - delta.measured)
         for name in VARIANTS:
             for corner, g in phases[phases.split.eq(split)].groupby("corner"):
                 record(f"T{corner}_s", name, g[name] - g.time_s)
@@ -342,15 +355,20 @@ def run(session, out):
     print("Fitting powered-straight drag on training laps with fixed braking boundaries", flush=True)
     cal, race_fit = fit_race_model(g.model, cal, train, conditions)
     race_fit.to_csv(out / "training_race_fit.csv", index=False)
+    pace, audit = barcelona_pace.fit_replay_pace(train, cal, g.model.line, g.model.zones, conditions)
+    pace.save(out / "stint_pace.json")
+    audit.to_csv(out / "training_pace.csv", index=False)
     save_setup(out / "setup.npz", cal, g.model.line, g.model.zones)
     slopes.to_csv(out / "training_wear.csv", index=False)
     pd.Series(losses, name="interval_mae_mj").rename_axis("brake_utilisation").to_csv(out / "training_braking.csv")
     print(f"Frozen fit: grip loss {cal.wear_per_lap:.5f}/lap, brake utilisation {cal.brake_utilisation:.2f}. "
           f"Scoring {len(test)} held-out laps", flush=True)
     phases, windows = observations(session, g.model, test, g.field.car)
-    sections = section_observations(session, g.model, test, gates)
+    sections = section_observations(session, g.model, test, gates, controls=True)
     pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections,
                                                   nominal_time, conditions)
+    pred["pace"] = pred.calibrated + pace.seconds(pred)
+    final_section_errors(pred, sections).to_csv(out / "final_sections.csv", index=False)
     print("Isolating race conditions on the same held-out laps and braking windows", flush=True)
     factors = single_factor_runs(g.model, cal, test, conditions, session.weather, windows)
     reproduced = factors.pivot(index=["driver", "lap_number"], columns="factor", values="prediction_s")

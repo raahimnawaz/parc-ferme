@@ -74,7 +74,10 @@ def barca_backtest(args) -> int:
 
 
 def barca_lap(args) -> int:
+    import pandas as pd
+
     from .sim.barcelona import fuel, load_setup
+    from .sim.barcelona_pace import PaceModel
     from .sim.race_conditions import load_inputs
 
     out = REPORTS / "11307" / "lap_backtest"
@@ -107,6 +110,13 @@ def barca_lap(args) -> int:
                   revision=args.model if args.model in ("race", "calibrated", "fixed") else "original", conditions=row)
     print(f"{args.driver} race lap {args.lap_number}, tyre age {args.tyre_age}, fuel {mass:.1f} kg: "
           f"{lap.lap_time:.3f} s")
+    pace_fit = out / "stint_pace.json"
+    if args.model == "calibrated" and pace_fit.is_file():
+        roster = pd.read_csv(out / "split.csv")
+        forecast = roster[roster.driver.eq(args.driver) & roster.lap_number.eq(args.lap_number)].assign(
+            tyre_age=args.tyre_age)
+        estimate = lap.lap_time + PaceModel.load(pace_fit).seconds(forecast)[0]
+        print(f"Expected lap time with stint pace {estimate:.3f} s on {forecast.compound.iloc[0].lower()} tyres.")
     if row is not None:
         print(f"Air {row.air_temperature:.1f} C, {row.pressure:.1f} hPa. "
               f"Recovered {lap.harvest_mj:.3f} MJ, deployed {lap.deploy_mj:.3f} MJ. "

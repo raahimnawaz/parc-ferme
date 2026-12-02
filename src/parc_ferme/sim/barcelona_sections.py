@@ -54,7 +54,33 @@ def crossing_times(t, distance, gates, duration):
     return times
 
 
-def section_observations(session, model, laps, gates):
+CONTROL_FIELDS = ["entry_kph", "min_kph", "exit_kph", "full_throttle_pct", "brake_on_pct"]
+
+
+def driving_controls(tc, speed, throttle, brake, lo, hi):
+    """Interpolate gate speeds and time-weight nearest pedal samples inside supported sections."""
+    missing = (np.nan,) * len(CONTROL_FIELDS)
+    if not lo < hi or len(tc) < 2 or lo < tc[0] or hi > tc[-1]:
+        return missing
+    a = max(0, tc.searchsorted(lo, side="right") - 1)
+    b = tc.searchsorted(hi, side="left") + 1
+    tc, speed, throttle, brake = (v[a:b] for v in (tc, speed, throttle, brake))
+    if np.any((np.diff(tc) <= 0) | (np.diff(tc) > MAX_GAP_S)) or not np.isfinite(speed).all() or (speed <= 0).any():
+        return missing
+    ends = np.interp([lo, hi], tc, speed)
+    minimum = np.min(np.r_[ends, speed[(tc > lo) & (tc < hi)]])
+    nearest = np.clip((tc[1:] + tc[:-1]) / 2., lo, hi)
+    weights = np.diff(np.r_[lo, nearest, hi])
+    valid = (throttle >= 0) & (throttle <= 100) & np.isin(brake, [0, 100])
+    support = weights[valid].sum()
+    full = on = np.nan
+    if support >= .8 * (hi - lo):
+        full = 100 * weights[valid & (throttle >= 95)].sum() / support
+        on = 100 * weights[valid & (brake == 100)].sum() / support
+    return ends[0], minimum, ends[1], full, on
+
+
+def section_observations(session, model, laps, gates, *, controls=False):
     """Interpolate position gate crossings and integrate the independent speed channel between them."""
     line = model.line
     tree = cKDTree(np.c_[line.x, line.y])
@@ -92,9 +118,17 @@ def section_observations(session, model, laps, gates):
                     inside = (tc[:-1] < hi) & (tc[1:] > lo)
                     if lo < tc[0] or hi > tc[-1] or np.any(np.diff(tc)[inside] > MAX_GAP_S):
                         lengths[j] = np.nan
-            for name, seconds, dist in zip(gates.section, np.diff(times), lengths, strict=True):
-                rows.append((driver, lap.lap_number, name, seconds, dist))
-    return pd.DataFrame(rows, columns=["driver_number", "lap_number", "section", "observed_s", "driven_m"])
+            if controls:
+                pedals = cd.iloc[a:b]
+                throttle, brake = pedals.throttle.to_numpy(), pedals.brake.to_numpy()
+            for j, name in enumerate(gates.section):
+                lo, hi = times[j:j+2]
+                row = (driver, lap.lap_number, name, hi-lo, lengths[j])
+                if controls:
+                    row += driving_controls(tc, v * 3.6, throttle, brake, lo, hi)
+                rows.append(row)
+    columns = [*LAP, "section", "observed_s", "driven_m"]
+    return pd.DataFrame(rows, columns=columns + (CONTROL_FIELDS if controls else []))
 
 
 def section_budget(laps, sections):
@@ -118,3 +152,31 @@ def section_budget(laps, sections):
         table.loc["Unallocated", :] = unresolved
         tables.append(table.reset_index().assign(sample=label, laps=len(g)))
     return pd.concat(tables, ignore_index=True)
+
+
+def final_section_errors(laps, sections):
+    """Score supported gates and use the official green-lap thirds for each tyre set."""
+    laps = laps[laps.split.eq("stint")].sort_values("lap_number")
+    timed = sections[sections.split.eq("stint")].dropna(subset=["observed_s"]).copy()
+    timed["bias_s"] = timed.calibrated - timed.observed_s
+    timed["abs_s"] = timed.bias_s.abs()
+    timed["path_abs_s"] = (timed.fixed - timed.observed_s).abs()
+    changes = []
+    for key, group in laps.groupby(SET):
+        k = len(group) // 3
+        if k < 3:
+            continue
+        same_set = timed[timed.driver_number.eq(key[0]) & timed.stint_number.eq(key[1])]
+        for section, samples in same_set.groupby("section"):
+            early = samples[samples.lap_number.isin(group.lap_number.iloc[:k])]
+            late = samples[samples.lap_number.isin(group.lap_number.iloc[-k:])]
+            if min(len(early), len(late)) >= 3:
+                delta = late[["calibrated", "observed_s"]].median() - early[["calibrated", "observed_s"]].median()
+                changes.append((section, abs(delta.calibrated - delta.observed_s)))
+    drift = pd.DataFrame(changes, columns=["section", "change_mae_s"]).groupby("section").change_mae_s
+    summary = timed.groupby("section").agg(laps=("observed_s", "size"), mae_s=("abs_s", "mean"),
+                                           bias_s=("bias_s", "mean"), path_mae_s=("path_abs_s", "mean"),
+                                           speed_laps=("min_kph", "count"), pedal_laps=("brake_on_pct", "count"))
+    summary = summary.join(timed.groupby("section")[CONTROL_FIELDS].median())
+    return summary.join(drift.agg(["count", "mean"]).rename(columns={"count": "stints", "mean": "change_mae_s"})) \
+                  .sort_values("mae_s", ascending=False).reset_index()

@@ -179,3 +179,33 @@ def test_straight_replay_keeps_brake_entry_exit_work_and_battery_budget():
         assert single.lap_time == pytest.approx(fixed.lap_time, abs=1e-10)
     with pytest.raises(ValueError, match="training stints"):
         fit_race_model(None, None, pd.DataFrame({"split": ["driver"]}), None)
+
+
+def test_stint_pace_uses_training_support_and_transfers_to_unseen_drivers(tmp_path):
+    from parc_ferme.sim.barcelona_pace import PaceModel, fit
+
+    age = np.arange(1, 15)
+    train = pd.DataFrame(dict(driver="A", compound="HARD", lap_number=30+age, stint_number=2, tyre_age=age,
+                              lap_time=81.+.05*age, calibrated=81., split="train"))
+    with pytest.raises(ValueError, match="training"):
+        fit(train.assign(split="stint"))
+    fit(train).save(tmp_path / "pace.json")
+    model = PaceModel.load(tmp_path / "pace.json")
+    scenario = train.tail(1).drop(columns=["calibrated", "lap_time", "split"])
+    pred = model.seconds(scenario.assign(driver="unseen"))
+    assert np.isfinite(pred).all()
+    np.testing.assert_allclose(pred, model.seconds(scenario.assign(driver="other", tyre_age=40, lap_number=99)))
+    assert model.seconds(scenario)[0] > model.seconds(scenario.assign(tyre_age=1))[0]
+
+
+def test_driving_controls_use_supported_time_and_reject_unknown_pedals():
+    from parc_ferme.sim.barcelona_sections import driving_controls
+
+    tc = np.array([0., .25, .5])
+    v = np.array([150., 130., 140.])
+    thr, brake = np.array([100, 0, 0]), np.array([0, 100, 100])
+    np.testing.assert_allclose(driving_controls(tc, v, thr, brake, .1, .4), [142., 130., 136., 100/12, 1100/12])
+    speeds = driving_controls(tc, v, thr, np.array([0, 104, 0]), .1, .4)
+    assert speeds[1] == 130. and np.isnan(speeds[3:]).all()
+    assert np.isnan(driving_controls(tc*10, v, thr, brake, .1, .4)).all()
+    assert np.isnan(driving_controls(tc, v, thr, brake, -.1, .4)).all()
