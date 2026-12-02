@@ -6,28 +6,52 @@ import pandas as pd
 OUTLIER_FACTOR = 1.07
 
 
-def neutralised_laps(race_control: pd.DataFrame) -> set[int]:
-    """Laps run under a safety car, VSC or red flag, from race control messages."""
+def neutralisation_periods(race_control: pd.DataFrame) -> list[tuple]:
+    """Half-open UTC intervals. An ending announcement leaves the restriction in force until release."""
+    periods = []
     if race_control.empty:
-        return set()
-    rc = race_control.dropna(subset=["lap_number"]).sort_values("date")
-    msg = rc["message"].fillna("").str.upper()
-    laps: set[int] = set()
-    start: dict[str, int] = {}
-    for lap, m, flag in zip(rc["lap_number"].astype(int), msg, rc.get("flag", pd.Series(index=rc.index)), strict=True):
-        if "VIRTUAL SAFETY CAR DEPLOYED" in m:
-            start["vsc"] = lap
-        elif "VIRTUAL SAFETY CAR ENDING" in m and "vsc" in start:
-            laps.update(range(start.pop("vsc"), lap + 1))
-        elif "SAFETY CAR DEPLOYED" in m:
-            start["sc"] = lap
-        elif "SAFETY CAR IN THIS LAP" in m and "sc" in start:
-            laps.update(range(start.pop("sc"), lap + 2))
-        elif flag == "RED" or m.startswith("RED FLAG"):
-            laps.update({lap, lap + 1})
-    for lap in start.values():
-        laps.update(range(lap, int(rc["lap_number"].max()) + 1))
-    return laps
+        return periods
+    active, start = None, None
+    for row in race_control.dropna(subset=["date"]).sort_values("date", kind="stable").itertuples():
+        msg = str(row.message).strip().upper()
+        track = str(getattr(row, "scope", "")).upper() not in {"SECTOR", "DRIVER"}
+        flag = str(getattr(row, "flag", "")).upper()
+        at = pd.to_datetime(row.date, utc=True)
+        if msg in {"VSC DEPLOYED", "VIRTUAL SAFETY CAR DEPLOYED"}:
+            kind = "VSC"
+        elif msg in {"SC DEPLOYED", "SAFETY CAR DEPLOYED"}:
+            kind = "SC"
+        elif track and (flag == "RED" or msg.startswith("RED FLAG")):
+            kind = "Red flag"
+        elif track and (msg in {"TRACK CLEAR", "GREEN FLAG", "GREEN LIGHT", "RACE RESUMED"}
+                        or (flag == "GREEN" and "PIT" not in msg)):
+            kind = None
+        else:
+            continue
+        if kind != active:
+            if active is not None:
+                periods.append((start, at, active))
+            active, start = kind, at
+    if active is not None:
+        periods.append((start, None, active))
+    return periods
+
+
+def lap_neutralisations(table, periods):
+    """Intersect each car's own timed lap with race control, including partial and lapped-car laps."""
+    starts = pd.to_datetime(table.date_start, utc=True)
+    ends = starts + pd.to_timedelta(table.lap_time, unit="s")
+    seconds = pd.Series(0., index=table.index)
+    phases = pd.Series("", index=table.index)
+    for start, end, phase in periods:
+        left = starts.clip(lower=start)
+        right = ends.clip(upper=end) if end is not None else ends
+        seconds_in_phase = (right-left).dt.total_seconds().clip(lower=0).fillna(0.)
+        hit = seconds_in_phase.gt(0)
+        seconds += seconds_in_phase
+        previous = phases.loc[hit]
+        phases.loc[hit] = np.where(previous.eq(""), phase, previous + " / " + phase)
+    return phases, seconds
 
 
 def reconcile_stints(stints: pd.DataFrame, pit: pd.DataFrame, laps: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
@@ -70,7 +94,8 @@ def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
     pit_in = set(zip(pit.driver_number, pit.lap_number, strict=True)) if not pit.empty else set()
     t["pit_in"] = [(d, n) in pit_in for d, n in zip(t.driver_number, t.lap_number, strict=True)]
     t["pit_out"] = t.is_pit_out_lap.fillna(False).astype(bool)
-    t["neutralised"] = t.lap_number.isin(neutralised_laps(race_control))
+    t["neutralisation"], t["neutralised_s"] = lap_neutralisations(t, neutralisation_periods(race_control))
+    t["neutralised"] = t.neutralised_s.gt(0)
 
     clean = (t.lap_number > 1) & ~t.pit_in & ~t.pit_out & ~t.neutralised & t.lap_time.notna()
     median = t[clean].groupby("driver_number").lap_time.transform("median")
@@ -78,7 +103,7 @@ def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
     t["green"] = t["green"].fillna(False).astype(bool)
     cols = ["driver_number", "lap_number", "stint_number", "compound", "tyre_age", "lap_time",
             "s1", "s2", "s3", "i1_speed", "i2_speed", "st_speed", "date_start",
-            "pit_in", "pit_out", "neutralised", "green"]
+            "pit_in", "pit_out", "neutralised", "neutralisation", "neutralised_s", "green"]
     return t[cols].sort_values(["driver_number", "lap_number"]).reset_index(drop=True)
 
 

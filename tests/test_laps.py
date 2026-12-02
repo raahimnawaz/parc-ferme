@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from parc_ferme.laps import lap_table, neutralised_laps, reconcile_stints, within_stint_slope
+from parc_ferme.laps import lap_neutralisations, lap_table, neutralisation_periods, reconcile_stints, within_stint_slope
 from parc_ferme.openf1 import _split_gap
 from parc_ferme.telemetry import lap_trace
 
@@ -29,15 +29,21 @@ def _race(n_laps=30, pit_lap=15):
     return laps, stints, pit
 
 
-def test_neutralised_laps_cover_sc_and_vsc():
-    rc = pd.DataFrame({
-        "date": pd.date_range("2026-06-14", periods=4, freq="min"),
-        "lap_number": [5, 7, 20, 21],
-        "message": ["SAFETY CAR DEPLOYED", "SAFETY CAR IN THIS LAP",
-                    "VIRTUAL SAFETY CAR DEPLOYED", "VIRTUAL SAFETY CAR ENDING"],
-        "flag": [None, None, None, None],
-    })
-    assert neutralised_laps(rc) == {5, 6, 7, 8, 20, 21}
+def test_neutralisation_uses_driver_clocks_and_waits_for_track_release():
+    start = pd.Timestamp("2026-06-14T13:00:00Z")
+    rc = pd.DataFrame({"date": start + pd.to_timedelta([10, 12, 15, 20, 35, 42, 45, 50, 55], unit="s"),
+                       "message": ["VSC DEPLOYED", "VSC ENDING", "GREEN FLAG", "TRACK CLEAR",
+                                   "SAFETY CAR DEPLOYED", "SAFETY CAR IN THIS LAP", "TRACK CLEAR",
+                                   "RED FLAG", "GREEN LIGHT - PIT EXIT OPEN"],
+                       "scope": ["Track", None, "Sector", "Track", None, None, "Track", "Track", "Track"],
+                       "flag": [None, None, "GREEN", "CLEAR", None, None, "CLEAR", "RED", "GREEN"]})
+    laps = pd.DataFrame({"date_start": start + pd.to_timedelta([0, 5, 17, 20, 42, 54], unit="s"),
+                         "lap_time": [10, 10, 10, 15, 10, 5]})
+    phases, seconds = lap_neutralisations(laps, neutralisation_periods(rc))
+    assert phases.tolist() == ["", "VSC", "VSC", "", "SC / Red flag", "Red flag"]
+    assert seconds.tolist() == [0, 5, 3, 0, 5, 5]
+    rc.loc[0, "message"] = "VIRTUAL SAFETY CAR DEPLOYED"
+    assert neutralisation_periods(rc)[0] == (start+pd.Timedelta(seconds=10), start+pd.Timedelta(seconds=20), "VSC")
 
 
 def test_green_mask_drops_lap_one_and_pit_laps():
