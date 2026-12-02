@@ -14,24 +14,51 @@ def table(headers, rows=(), body_id=None):
            '</tbody></table></div>'
 
 
+def conditions_card(study):
+    if "conditions" not in study:
+        return ""
+    factors = study["conditions"]
+    baseline = next(r for r in factors if r["factor"] == "baseline")
+    rows = [[r["label"], f'{r["ham_s"]:.3f}', f'{r["ham_s"] - baseline["ham_s"]:+.3f}',
+             f'{r["ham_harvest_mj"]:.3f}', f'{r["driver_mae_s"]:.3f}', f'{r["stint_mae_s"]:.3f}'] for r in factors]
+    effects = table(["Input", "HAM 44 (s)", "Change (s)", "HAM recovery (MJ)", "Driver MAE (s)", "Stint MAE (s)"],
+                    rows)
+    brakes = table(["Input", "Driver work error (MJ)", "Stint work error (MJ)"],
+                   [[r["label"], f'{r["driver_work_mj"]:.3f}', f'{r["stint_work_mj"]:.3f}'] for r in factors])
+    fit = study["race_fit"]
+    return f"""<div class="card span2" id="race-conditions">
+      <div class="card-h">Race conditions · one at a time</div>
+      <p>Each row switches on one change from the revised path. Positive time change means a slower Hamilton lap.
+      “All together” reproduces the previous race replay, including interactions.</p>{effects}
+      <p>Limiting recovery to the rear axle leaves less energy for the next acceleration.
+      The corrected replay fits effective drag on powered straight-mode runs to 523 training laps.
+      The fit selected {fit["cda"]:.2f} m². Each run rejoins the original entry speed for the next braking
+      or cornering segment. The per-segment wheel braking work is preserved.</p>
+      <details class="more"><summary>Braking error for each condition</summary>{brakes}</details></div>"""
+
+
 def workspace(d):
     study = d.get("barcelona")
     if not study:
         return ""
     scores = {(r["metric"], r["split"], r["model"]): r for r in study["scores"]}
-    models = ("current", "combined", "fixed", "race")
+    models = ["current", "combined", "fixed", "race"]
+    labels = ["Team sim", "S6/S7", "Revised path", "Race conditions"]
+    if "race_fit" in study:
+        models.append("calibrated")
+        labels[-1:] = ["Previous race", "Corrected race"]
 
     def accuracy(metric):
         rows = []
         for split, label in (("driver", "Drivers"), ("stint", "Final stints")):
             results = [scores[metric, split, model] for model in models]
             rows.append([label, results[0]["n"], *[f'{r["mae"]:.3f}' for r in results]])
-        return table(["Held out", "Count", "Team sim", "S6/S7", "Revised path", "Race conditions"], rows)
+        return table(["Held out", "Count", *labels], rows)
 
     ham = study["ham44"]
-    section_rows = [[r["section"], f'{r["combined"]:+.3f}', f'{r["fixed"]:+.3f}', f'{r["race"]:+.3f}']
+    section_rows = [[r["section"], *[f'{r[m]:+.3f}' for m in models[1:]]]
                     for r in study["ham_sections"]]
-    sections = table(["Section", "S6/S7 (s)", "Revised path (s)", "Race conditions (s)"], section_rows)
+    sections = table(["Section", *[f"{label} (s)" for label in labels[1:]]], section_rows)
     tyres = {(r["corner"], r["traffic"]): r for r in study["tyres"]}
     field = []
     for corner in sorted({n for n, _ in tyres}):
@@ -60,13 +87,14 @@ def workspace(d):
       </details>
     </div>
     <div class="card"><div class="card-h">Hamilton · lap 44</div>
-      {table(["Timing", "Team sim", "S6/S7", "Revised path", "Race conditions"],
+      {table(["Timing", *labels],
              [[f'{ham[k]:.3f} s' for k in ("lap_time", *models)]])}
       <p><a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
       <details class="more"><summary>Where the sim gained and lost time</summary>
         <p>Official elapsed time minus simulated time. Positive values mean the sim was faster.</p>{sections}
       </details>
     </div>
+    {conditions_card(study)}
     <div class="card"><div class="card-h">S6 · tyre patterns outside Ferrari</div>
       <p>Last third minus first third of the same tyre set. Positive time means the corner took longer on older tyres.
       The gap filter uses the car ahead at that corner.</p>{field_table}

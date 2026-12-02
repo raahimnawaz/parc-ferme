@@ -37,6 +37,14 @@ def replay_trace(lap, length_m, dx):
     return _pack(ch)
 
 
+def race_channels(lap, telemetry):
+    tr = lap.trace
+    return {"time": lap.lap_time, "harvest_mj": lap.harvest_mj, "deploy_mj": lap.deploy_mj,
+            "front_brake_mj": (tr.front_brake_kw * tr.t_step).sum()/1000,
+            "cooling_mj": (tr.front_cooling_kw * tr.t_step).sum()/1000,
+            "ch": replay_trace(lap, telemetry["L"], telemetry["dx"])}
+
+
 def replays(session, telemetry, setup, conditions):
     cal, line, zones = setup
     if cal.path is None:
@@ -56,21 +64,19 @@ def replays(session, telemetry, setup, conditions):
             r = match.iloc[0]
             kg = float(fuel(r.lap_number))
             weather = conditions.loc[r.driver_number, r.lap_number]
-            lap = cal.lap(line, zones, r.team, r.tyre_age, kg, revision="race", conditions=weather)
+            previous = cal.lap(line, zones, r.team, r.tyre_age, kg, revision="race", conditions=weather)
+            lap = cal.lap(line, zones, r.team, r.tyre_age, kg, revision="calibrated", conditions=weather)
             baseline = cal.lap(line, zones, r.team, r.tyre_age, kg)
-            tr = lap.trace
             gaps = corner_inputs(weather, len(cal.path.corner_m))
             result[code][mode] = {"lap": int(r.lap_number), "age": int(r.tyre_age), "compound": r.compound,
-                                  "fuel_kg": kg, "time": lap.lap_time, "harvest_mj": lap.harvest_mj,
+                                  "fuel_kg": kg, **race_channels(lap, telemetry),
+                                  "previous": race_channels(previous, telemetry),
                                   "air_c": weather.air_temperature, "hpa": weather.pressure,
                                   "humidity": weather.humidity,
                                   "close_corners": (gaps < 2).sum(), "covered_corners": np.isfinite(gaps).sum(),
                                   "finish_fuel_kg": float(fuel(r.lap_number+1)),
                                   "path": {"time": baseline.lap_time, "ch": replay_trace(baseline, telemetry["L"],
-                                                                                       telemetry["dx"])},
-                                  "front_brake_mj": (tr.front_brake_kw * tr.t_step).sum()/1000,
-                                  "cooling_mj": (tr.front_cooling_kw * tr.t_step).sum()/1000,
-                                  "deploy_mj": lap.deploy_mj, "ch": replay_trace(lap, telemetry["L"], telemetry["dx"])}
+                                                                                       telemetry["dx"])}}
     return result
 
 
@@ -96,11 +102,12 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
     sims = replays(session, telemetry, load_setup(out / "setup.npz"), load_inputs(out))
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
-                    scores.model.isin(["current", "combined", "fixed", "race"])]
+                    scores.model.isin(["current", "combined", "fixed", "race", "calibrated"])]
     pred = pd.read_csv(out / "lap_predictions.csv")
     ham = pred[pred.driver.eq("HAM") & pred.lap_number.eq(44)].iloc[0]
     replay = sims["HAM"]["fastest"]
-    if not np.allclose([replay["time"], replay["path"]["time"]], [ham.race, ham.fixed], rtol=0, atol=1e-6):
+    actual = [replay["time"], replay["previous"]["time"], replay["path"]["time"]]
+    if not np.allclose(actual, [ham.calibrated, ham.race, ham.fixed], rtol=0, atol=1e-6):
         raise ValueError("Hamilton's replay and held-out model prediction disagree")
     others = changes[~changes.driver.isin(["HAM", "LEC"])]
     tyres = patterns.tyre_summary(others)
@@ -113,10 +120,13 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
     work_change = patterns.braking_changes(windows, non_ferrari)
     fuel_change = work_change.groupby("fuel_case").change_brake_work_low_mj.agg(["count", "median"])
     budget = section_budget(pred, pd.read_csv(out / "section_predictions.csv"))
-    budget = budget.loc[budget["sample"].eq("HAM 44"), ["section", "combined", "fixed", "race"]]
-    return {"ham_sections": budget.to_dict("records"), "replays": sims, "sets": stint_data(phase, changes, windows),
+    budget = budget.loc[budget["sample"].eq("HAM 44"), ["section", "combined", "fixed", "race", "calibrated"]]
+    training = pd.read_csv(out / "training_race_fit.csv")
+    return {"race_fit": training[training.selected].iloc[0].to_dict(),
+            "conditions": pd.read_csv(out / "condition_summary.csv").to_dict("records"),
+            "ham_sections": budget.to_dict("records"), "replays": sims, "sets": stint_data(phase, changes, windows),
             "scores": scores.to_dict("records"),
-            "ham44": ham[["lap_time", "current", "combined", "fixed", "race"]].to_dict(),
+            "ham44": ham[["lap_time", "current", "combined", "fixed", "race", "calibrated"]].to_dict(),
             "tyres": tyres.to_dict("records"), "brakes": brake.to_dict(),
             "tyre_resets": {"count": len(resets), "faster": resets.lt(0).sum(), "median_s": resets.median()},
             "braking_change": fuel_change.to_dict("index"),

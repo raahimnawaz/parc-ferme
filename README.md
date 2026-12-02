@@ -78,7 +78,7 @@ The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits a
 
 Barcelona’s revised path combines tyre age and braking with measured section distances and corner speeds. On 505 held-out laps, its mean absolute error was 0.83 s for unseen drivers and 1.02 s for final stints. [Hamilton lap 44 and the field comparison](docs/s6-s7-barcelona/lap-time-budget.md)
 
-The race-conditions replay adds corner gaps, lap-start air temperature, pressure and humidity, fuel burn within the lap and a rear-axle recovery limit. It also tracks front-disc heat. On the same 282 held-out driver laps and 223 held-out final-stint laps, lap-time error was 0.889 s and 1.262 s. Brake-work error fell from 0.152 to 0.145 MJ and from 0.137 to 0.127 MJ. The replay assumes a 55% front braking share and a 500 m cooling half-distance. The front-disc trace shows a repeated lap in thermal equilibrium. Both replays are selectable in Lap analysis.
+The race-conditions replay adds corner gaps, lap-start air temperature, pressure and humidity, fuel burn within the lap and a rear-axle recovery limit. It also tracks front-disc heat. On the same 282 held-out driver laps and 223 held-out final-stint laps, lap-time error was 0.889 s and 1.262 s. Brake-work error fell from 0.152 to 0.145 MJ and from 0.137 to 0.127 MJ. The replay assumes a 55% front braking share and a 500 m cooling half-distance. The front-disc trace shows a repeated lap in thermal equilibrium. The corrected race replay fits effective drag only on powered straights and holds the braking boundaries fixed. Lap-time error fell to 0.824 s and 1.081 s, with the same braking-work estimates. All three replays and the one-condition-at-a-time results are available in the Barcelona debrief.
 
 ## Roadmap
 

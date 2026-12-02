@@ -24,11 +24,11 @@
     if (D.cars[p.get('b')]) state.b = p.get('b');
     if (['fastest', 'typical'].includes(p.get('lap'))) state.lap = p.get('lap');
     state.sim = p.get('sim') === '1';
-    state.model = p.get('model') === 'path' ? 'path' : 'race';
+    state.model = [...($('#simModel')?.options || [])].some(o => o.value === p.get('model')) ? p.get('model') : 'race';
   }
   function writeHash() {
     const p = new URLSearchParams({ ws: state.ws, a: state.a, b: state.b, lap: state.lap, sim: state.sim ? '1' : '0' });
-    if (D.barcelona && state.model === 'path') p.set('model', 'path');
+    if (D.barcelona && state.model !== 'race') p.set('model', state.model);
     history.replaceState(null, '', '#' + p.toString());
   }
 
@@ -452,7 +452,8 @@
     ['t', 'v', 'thr', 'brk', 'gear', 'rpm'].forEach(k => { cache.A[k] = chan(state.a, k); cache.B[k] = chan(state.b, k); });
     cache.dt = cache.B.t.map((t, i) => t - cache.A.t[i]);
     const race = D.barcelona?.replays[state.a]?.[state.lap];
-    const sim = D.barcelona ? (state.model === 'path' ? race?.path : race) : D.sims[D.cars[state.a].team];
+    const selected = state.model === 'previous' && race?.previous ? { ...race, ...race.previous } : race;
+    const sim = D.barcelona ? (state.model === 'path' ? race?.path : selected) : D.sims[D.cars[state.a].team];
     if (D.barcelona) $('#simModelControl').hidden = !state.sim;
     const note = $('#replayNote');
     note.hidden = !D.barcelona || !state.sim;
@@ -462,7 +463,7 @@
         note.textContent = `${source} · ${state.a} L${race.lap}. Revised path only ${sim.time.toFixed(3)} s. Session-median air density and ${race.fuel_kg.toFixed(1)} kg fuel throughout the lap.`;
       } else note.textContent = sim ? [
         `${source} · ${state.a} L${sim.lap}, ${sim.compound.toLowerCase()} tyres aged ${sim.age} laps.`,
-        `Race replay ${sim.time.toFixed(3)} s. Fuel ${sim.fuel_kg.toFixed(1)} → ${sim.finish_fuel_kg.toFixed(1)} kg.`,
+        `${$('#simModel').selectedOptions[0].textContent} replay ${sim.time.toFixed(3)} s. Fuel ${sim.fuel_kg.toFixed(1)} → ${sim.finish_fuel_kg.toFixed(1)} kg.`,
         `Air ${sim.air_c.toFixed(1)} °C, ${sim.hpa.toFixed(1)} hPa, ${sim.humidity.toFixed(0)}% humidity.`,
         `Gap below 2 s at ${sim.close_corners} of ${sim.covered_corners} observed turns.`,
         `Modelled recovery ${sim.harvest_mj.toFixed(2)} MJ, deployment ${sim.deploy_mj.toFixed(2)} MJ.`,

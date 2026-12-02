@@ -60,6 +60,40 @@ The rerun used the same 523 training laps, 282 laps from six held-out drivers an
 
 **T13–T14 is the largest remaining source of excess speed.** The revised model gained 0.653 s there on Hamilton and 0.597 s per held-out lap across the field. Errors with opposite signs elsewhere partially cancel it. Whole-lap accuracy also improved more than the individual T5 and T12 gate times. The measured brake-work magnitudes got slightly worse, although the model recovered the decisive T10-versus-T7 work ordering on 185/185 matched driver-holdout laps and 151/153 matched stint-holdout laps.
 
+## Which race conditions changed the result?
+
+Each run starts from the same revised path. For the weather checks, the other weather inputs stay at their session medians. A positive time change means the simulated Hamilton lap got slower.
+
+| Single change | HAM 44 change (s) | Unseen driver lap error (s) | Final stint lap error (s) |
+|---|---:|---:|---:|
+| Revised path baseline | 0.000 | 0.828 | 1.025 |
+| Air temperature | −0.044 | 0.819 | 1.012 |
+| Air pressure | 0.000 | 0.829 | 1.026 |
+| Humidity | −0.003 | 0.829 | 1.024 |
+| All weather inputs | −0.041 | 0.820 | 1.012 |
+| Corner traffic | −0.195 | 0.823 | 0.967 |
+| Within-lap fuel burn | −0.024 | 0.833 | 1.018 |
+| Deployment power limit | −0.027 | 0.832 | 1.021 |
+| Rear-axle recovery limit | +0.705 | 0.888 | 1.402 |
+| Front-disc cooling | 0.000 | 0.828 | 1.025 |
+| All changes together | +0.432 | 0.889 | 1.262 |
+
+Restricting regeneration to the rear share cut Hamilton’s modelled harvest from 5.490 to 3.648 MJ in isolation. The lap-neutral deployment strategy consequently supplied less electrical acceleration. Hamilton was clear at all 14 corners, so traffic made his lap quicker relative to the original calibration’s training reference. Cooling tracks disc heat without a fitted fade law, which accounts for its zero timing effect.
+
+The training laps put the previous race sim roughly 0.50 s slow from the timing line to T1 braking and 0.23 s slow on the back straight (median section errors). A first fit varied straight-mode drag and braking utilisation together. It reduced timing error but increased final-stint brake-work error to 0.146 MJ and was discarded. The published fit retains every braking segment's entry speed, exit speed and wheel work. Within powered straight-mode runs it solves forward under traction, existing drive power and electrical limits, then limits speed to what can coast back to the required boundary. Surplus recovery can be curtailed to preserve the original lap-end battery balance.
+
+The 523 training laps selected 0.56 m² from nine effective powered-straight drag areas between 0.48 and 0.80 m². It is a shared calibration parameter. Actual team drag, engine maps and deployment schedules remain unresolved. This is a repeated development comparison on the same Barcelona race.
+
+| Outcome | Previous race | Corrected race |
+|---|---:|---:|
+| Hamilton lap 44, observed 80.122 s | 81.017 s | 80.645 s |
+| Lap MAE, 282 driver holdout laps | 0.889 s | 0.824 s |
+| Lap MAE, 223 final-stint holdout laps | 1.262 s | 1.081 s |
+| Brake-work interval error, 708 driver windows | 0.1448 MJ | 0.1448 MJ |
+| Brake-work interval error, 570 final-stint windows | 0.1274 MJ | 0.1274 MJ |
+
+The backtest writes every isolated prediction to `condition_laps.csv`, the comparison to `condition_summary.csv`, and the training selection to `training_race_fit.csv`. The default `barca-lap` runs the corrected replay. Use `--model race` for the previous race replay or `--model fixed` for the revised path.
+
 ## Reproduce
 
 With session 11307 ingested, the frozen-model replay and comparison run from the repository root.
