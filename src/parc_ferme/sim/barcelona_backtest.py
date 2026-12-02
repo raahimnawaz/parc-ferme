@@ -1,6 +1,7 @@
 """Grouped Barcelona lap-model comparison on pit-confirmed tyre sets."""
 
 from dataclasses import replace
+from importlib.resources import files
 
 import numpy as np
 import pandas as pd
@@ -31,7 +32,7 @@ BRAKE_CORNERS = (1, 7, 10)
 def split_laps(session):
     sets = tyre_transitions(session.stints, session.pit)
     rows = confirmed_laps(session.laps, sets, session.pit, session.race_control)
-    rows = rows[(rows.lap_number > 1) & ~rows.pit_in & ~rows.pit_out & ~rows.neutralised].dropna(
+    rows = rows[(rows.lap_number > 1) & ~rows.pit_in & ~rows.pit_out].dropna(
         subset=["lap_time", "tyre_age", "compound"]).copy()
     rows["driver"] = rows.driver_number.map(session.acronyms)
     rows["team"] = rows.driver_number.map(session.teams)
@@ -40,6 +41,8 @@ def split_laps(session):
     groups = rows.groupby("driver").stint_number
     last = rows.stint_number.eq(groups.transform("max")) & groups.transform("nunique").ge(2)
     rows["split"] = np.select([rows.driver.isin(unseen), last], ["driver", "stint"], default="train")
+    # Assign whole drivers and sets before applying race-control exclusions.
+    rows = rows.loc[~rows.neutralised].copy()
     training = rows[rows.split.eq("train")]
     typical = training.groupby("driver").lap_time.median()
     threshold = rows.driver.map(typical).fillna(training.lap_time.median()) * OUTLIER_FACTOR
@@ -251,7 +254,8 @@ def stint_changes(laps, phases):
         for metric, g in rows.groupby("metric"):
             early, late = g[g.lap_number.isin(numbers[:third])], g[g.lap_number.isin(numbers[-third:])]
             if min(len(early), len(late)) >= 3:
-                columns = [*metrics, "pace"] if metric == "lap" and "pace" in laps else metrics
+                extra = [k for k in ("pace", "published_physics", "published_pace") if k in laps]
+                columns = [*metrics, *extra] if metric == "lap" else metrics
                 changes = late[columns].median() - early[columns].median()
                 data.append({"driver_number": d, "driver": g.driver.iloc[0], "stint_number": stint,
                              "split": g.split.iloc[0], "compound": g.compound.iloc[0], "metric": metric,
@@ -275,10 +279,11 @@ def scores(laps, phases, windows, changes):
 
         for name in ("nominal", *VARIANTS):
             record("lap_s", name, test[name] - test.lap_time)
-        if "pace" in test:
-            record("lap_s", "pace", test.pace - test.lap_time)
-            delta = changes[changes.split.eq(split) & changes.metric.eq("lap")]
-            record("lap_change_s", "pace", delta.pace - delta.measured)
+        delta = changes[changes.split.eq(split) & changes.metric.eq("lap")]
+        for clock in ("pace", "published_physics", "published_pace"):
+            if clock in test:
+                record("lap_s", clock, test[clock] - test.lap_time)
+                record("lap_change_s", clock, delta[clock] - delta.measured)
         for name in VARIANTS:
             for corner, g in phases[phases.split.eq(split)].groupby("corner"):
                 record(f"T{corner}_s", name, g[name] - g.time_s)
@@ -368,6 +373,11 @@ def run(session, out):
     pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections,
                                                   nominal_time, conditions)
     pred["pace"] = pred.calibrated + pace.seconds(pred)
+    # Score the preceding release on precisely the surviving laps and recomputed stint thirds.
+    archived = pd.read_csv(files("parc_ferme.bench").joinpath("barcelona_9bc83a4.csv"))
+    pred = pred.merge(archived, on=[*LAP, "split", "stint_number"], how="left", validate="one_to_one")
+    if pred[["published_physics", "published_pace"]].isna().any().any():
+        raise ValueError("the Barcelona benchmark driver or stint assignments changed")
     final_section_errors(pred, sections).to_csv(out / "final_sections.csv", index=False)
     print("Isolating race conditions on the same held-out laps and braking windows", flush=True)
     factors = single_factor_runs(g.model, cal, test, conditions, session.weather, windows)

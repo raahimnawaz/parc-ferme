@@ -209,3 +209,27 @@ def test_driving_controls_use_supported_time_and_reject_unknown_pedals():
     assert speeds[1] == 130. and np.isnan(speeds[3:]).all()
     assert np.isnan(driving_controls(tc*10, v, thr, brake, .1, .4)).all()
     assert np.isnan(driving_controls(tc, v, thr, brake, -.1, .4)).all()
+
+
+def test_straight_correction_is_continuous_across_timing_line_and_keeps_acceleration():
+    from parc_ferme.sim.powered_straights import _speeds
+
+    n = 100
+    idx = (np.arange(1, 81)+60) % n
+    active = np.zeros(n, dtype=bool)
+    active[idx] = True
+    v = np.full(n, 70.)
+    v[idx] += .1*np.arange(len(idx))
+    v[(idx[-1]+1) % n] = 78.
+    ds, mass = np.full(n, 8.), np.full(n, 800.)
+    mid = (v+np.roll(v, -1))/2
+    reference = (mass*(np.roll(v, -1)**2-v**2)/(2*ds) + .25*mid**2)*mid
+    power = reference + .12*mid**3
+    new = _speeds(v, active, ds, mass, np.zeros(n), .25, np.zeros(n), 2., 1.5,
+                  power, reference, np.zeros(n), 1e6, 0., 1.)
+    drive = (mass*(np.roll(new, -1)**2-new**2)/(2*ds) + .25*((new+np.roll(new,-1))/2)**2)*(new+np.roll(new,-1))/2
+    assert new[0] > v[0]
+    np.testing.assert_equal(new[~active], v[~active])
+    assert np.all(np.roll(new, -1)[idx] >= new[idx])
+    assert np.min(drive[idx]/power[idx]) > .5
+    assert np.max(np.abs(np.diff(drive[idx]/power[idx]))) < .05
