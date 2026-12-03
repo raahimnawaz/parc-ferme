@@ -5,7 +5,7 @@ import pandas as pd
 
 from ..models import stint_patterns as patterns
 from ..paths import REPORTS
-from ..sim import barcelona_backtest
+from ..sim import barcelona_backtest, compound_grip
 from ..sim.barcelona import fuel, load_setup
 from ..sim.barcelona_pace import PaceModel
 from ..sim.barcelona_sections import section_budget
@@ -171,7 +171,8 @@ def assemble(session, telemetry, timeline, out, phase, changes, windows, roster)
     path_gap = (final_laps.calibrated - final_laps.fixed).median()
     closer = ((final.pace - final.measured).abs() < (final.calibrated - final.measured).abs()).sum()
     change_cols = ["driver", "compound", "measured", "fixed", "calibrated", "pace"]
-    return {"median_final_time_added_s": path_gap, "final_changes_improved": int(closer),
+    return {"compound_grip": compound_grip.study(selected, setup, conditions, out),
+            "median_final_time_added_s": path_gap, "final_changes_improved": int(closer),
             "final_sections": pd.read_csv(out / "final_sections.csv").to_dict("records"),
             "final_changes": final[change_cols].to_dict("records"),
             "pace_validation": pd.read_csv(out / "training_pace.csv").to_dict("records"),

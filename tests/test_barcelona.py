@@ -267,3 +267,15 @@ def test_stint_heat_carries_over_green_laps_and_restarts_after_gaps():
     assert points[2]["finish_mj"] == pytest.approx(end, abs=1e-5)
     restarted, _ = disc_heat(fronts[4], dt, ds, half)
     assert points[4]["finish_mj"] == pytest.approx(restarted[0], abs=1e-5)
+
+
+def test_compound_grip_response_recovers_offset_and_age_slope():
+    from parc_ferme.sim.compound_grip import fit_response
+
+    response = np.tile([-1., -5., -3.], 15)
+    age = np.repeat(np.arange(1, 16), 3)
+    design = np.column_stack([response, response*(age - 8)/10])
+    target = design @ np.array([.02, -.035])
+    np.testing.assert_allclose(fit_response(design, target), [.02, -.035], atol=1e-7)
+    with pytest.raises(ValueError, match="age variation"):
+        fit_response(design[age == 8], target[age == 8])
