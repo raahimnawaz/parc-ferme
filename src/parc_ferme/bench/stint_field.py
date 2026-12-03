@@ -1,5 +1,7 @@
 """Walk forward, forecasting each new set of tyres at its own pit timestamp."""
 
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +12,7 @@ from ..core import track
 from ..models import grip, pace, track_traffic, tyres
 from ..sim import stint
 from ..telemetry import placed_samples
+from .tyres import audit
 
 MODELS = ("s6", "pace", "combined", "standings_pace", "position_s6", "position_pace")
 
@@ -142,10 +145,21 @@ def stop_list(session, exclude_driver):
     return stops.loc[stops.driver != exclude_driver, ["driver", "stint_number", "first_lap", "date"]]
 
 
-def fit_stop(session, driver, number):
-    train, future, actual, cutoff, _ = stint.prepare(session, driver, number)
-    panel, dirty, _, response, circuit, car, corners = stint.prepare_panel(session, train, cutoff)
-    return compare(session, panel, dirty, response, circuit, car, corners, future, actual, cutoff)
+def interval_stats(bench):
+    """The backtest's S6 column is the full solver on the two-slope track model, at the stops as they happened."""
+    check = bench["checks"]["clustered"]["two_slope"]["simulated_change_s"]
+    return {"s6_radius95_s": check["radius95"], "s6_bench_covered": check["covered"],
+            "bench_races": bench["races_per_split"]}
+
+
+def fit_stop(session, driver, number, bench_races=0):
+    """With bench races, also calibrate the 95% interval that `parc-ferme tyres` would issue at this stop."""
+    train, future, actual, cutoff, starts = stint.prepare(session, driver, number)
+    panel, dirty, shares, response, circuit, car, corners = stint.prepare_panel(session, train, cutoff)
+    pred, stats = compare(session, panel, dirty, response, circuit, car, corners, future, actual, cutoff)
+    if bench_races:
+        stats.update(interval_stats(audit(panel, future, starts, response, shares, circuit, car, bench_races)))
+    return pred, stats
 
 
 def model_summary(stints, scored):
@@ -191,7 +205,8 @@ def write_scores(stops, predictions, path: Path):
         forecast, observed, span = stint.change_scores(pred, MODELS)
         row = {"driver": driver, "stint_number": number, "scored_laps": len(g), "observed_span_laps": span,
                "reached_lap20": bool(g.lap_number.max() == pred.lap_number.max()),
-               "full_horizon": forecast["actual_s"] is not None}
+               "full_horizon": forecast["actual_s"] is not None,
+               "s6_20lap_change_s": forecast["s6"], "actual_20lap_change_s": forecast["actual_s"]}
         for model in MODELS:
             error = g[model] - g.actual_s
             row[model + "_lap_error_s"] = error.abs().median()
@@ -202,6 +217,13 @@ def write_scores(stops, predictions, path: Path):
         by_stint.append(row)
     if by_stint:
         stints = stints.merge(pd.DataFrame(by_stint), how="left", on=["driver", "stint_number"], validate="one_to_one")
+    if {"s6_radius95_s", "s6_20lap_change_s"} <= set(stints):
+        # The interval is fixed at the stop. Only a stint observed across the whole horizon can test it.
+        stints["s6_20lap_low_s"] = stints.s6_20lap_change_s - stints.s6_radius95_s
+        stints["s6_20lap_high_s"] = stints.s6_20lap_change_s + stints.s6_radius95_s
+        inside = stints.actual_20lap_change_s.between(stints.s6_20lap_low_s, stints.s6_20lap_high_s)
+        stints["s6_interval_covers"] = inside.where(stints.actual_20lap_change_s.notna()
+                                                    & stints.s6_radius95_s.notna())
     stints.to_csv(path.with_name(path.name + "_stops.csv"), index=False)
     laps.to_csv(path.with_name(path.name + "_laps.csv"), index=False)
     if not scored.empty:
@@ -209,10 +231,28 @@ def write_scores(stops, predictions, path: Path):
     return stints, scored
 
 
-def field_test(session, exclude_driver, output_dir, evaluate=fit_stop):
+def attempt(evaluate, session, driver, number):
+    """Return a stop's failure reason instead of raising it, so a worker process can report it."""
+    try:
+        return evaluate(session, driver, number), None
+    except ValueError as error:
+        return None, str(error)
+
+
+def field_test(session, exclude_driver, output_dir, evaluate=fit_stop, workers=1):
     stops, predictions = [], []
     numbers = {name: number for number, name in session.acronyms.items()}
-    for stop in stop_list(session, exclude_driver).itertuples():
+    listed = stop_list(session, exclude_driver)
+    timed = listed.dropna(subset=["date"])
+    args = (timed.driver.tolist(), timed.stint_number.tolist())
+    run = partial(attempt, evaluate, session)
+    if workers > 1:
+        with ProcessPoolExecutor(workers) as pool:
+            outcomes = list(pool.map(run, *args))
+    else:
+        outcomes = list(map(run, *args))
+    outcome = dict(zip(zip(*args, strict=True), outcomes, strict=True))
+    for stop in listed.itertuples():
         record = {"driver": stop.driver, "stint_number": stop.stint_number, "first_lap": stop.first_lap,
                   "cutoff": stop.date, "status": "scored"}
         if pd.isna(stop.date):
@@ -220,11 +260,11 @@ def field_test(session, exclude_driver, output_dir, evaluate=fit_stop):
             stops.append(record)
             continue
         record["rank_at_stop"] = position_at(session.position, numbers[stop.driver], [stop.date])[0]
-        try:
-            pred, stats = evaluate(session, stop.driver, stop.stint_number)
-        except ValueError as error:
-            record.update(status="unavailable", reason=str(error))
+        result, reason = outcome[stop.driver, stop.stint_number]
+        if reason is not None:
+            record.update(status="unavailable", reason=reason)
         else:
+            pred, stats = result
             record.update(stats)
             if pred.actual_s.isna().all():
                 record["status"] = "no eligible laps"

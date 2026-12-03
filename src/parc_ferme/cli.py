@@ -308,12 +308,18 @@ def tyre_phases(args) -> int:
 
 
 def tyre_backtest(args) -> int:
-    from .bench.stint_field import MODELS, field_test, race_traffic
+    from functools import partial
 
+    from .bench.stint_field import MODELS, field_test, fit_stop, race_traffic
+
+    if 0 < args.bench_races < 20:
+        print("at least 20 races per calibration and audit split are required", file=sys.stderr)
+        return 1
     out = REPORTS / str(args.session_key)
     try:
         session = Session(args.session_key)
-        stops, scored = field_test(session, args.exclude_driver, out)
+        stops, scored = field_test(session, args.exclude_driver, out,
+                                   evaluate=partial(fit_stop, bench_races=args.bench_races), workers=args.workers)
         race_traffic(session).to_csv(out / "traffic_by_position.csv", index=False)
     except ValueError as error:
         print(f"Field comparison unavailable: {error}", file=sys.stderr)
@@ -321,6 +327,9 @@ def tyre_backtest(args) -> int:
     print(f"{stops.status.eq('scored').sum()}/{len(stops)} stops scored, {len(scored)} matched laps")
     for model in MODELS:
         print(f"{model}: {(scored[model] - scored.actual_s).abs().median():.3f} s median absolute lap error")
+    if "s6_interval_covers" in stops:
+        tested = stops.s6_interval_covers.dropna()
+        print(f"S6 95% interval covered {int(tested.sum())}/{len(tested)} stints observed across all 20 laps")
     print(out)
     return 0
 
@@ -490,6 +499,9 @@ def main(argv=None) -> int:
     pf = sub.add_parser("tyre-backtest", help="compare S6 with race pace at every recorded tyre change")
     pf.add_argument("session_key", type=int)
     pf.add_argument("--exclude-driver", type=str.upper, help="omit a driver previously used to develop the forecast")
+    pf.add_argument("--bench-races", type=int, default=0,
+                    help="races per calibration and audit split for each stop's 95%% interval (0 skips intervals)")
+    pf.add_argument("--workers", type=int, default=1, help="stops evaluated in parallel processes")
     pf.set_defaults(func=tyre_backtest)
 
     pe = sub.add_parser("energy", help="S4: conditional wheel power on each driver's fastest green lap")

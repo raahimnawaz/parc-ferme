@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace
 
 import numpy as np
@@ -86,3 +87,74 @@ def test_field_test_records_unavailable_stops_and_excludes_reference_driver(tmp_
     assert stops.set_index("driver").loc["NOR", "reason"] == "insufficient pre-stop laps"
     summary = pd.read_csv(tmp_path / "s6_field_without_HAM_summary.csv")
     assert (summary.full_horizon_stints == 1).all() and (summary.full_stints_closer_on_change_than_pace == 0).all()
+
+
+def test_interval_issued_at_the_stop_is_scored_only_on_full_horizon_stints(tmp_path):
+    preds = []
+    for driver, number, actual in (("NOR", 2, np.r_[np.nan, 80 + .2*np.arange(1, 20)]),
+                                   ("LEC", 3, np.r_[np.nan, 80 + .2*np.arange(1, 20)]),
+                                   ("PIA", 2, np.r_[np.nan, [80.]*5, [np.nan]*14])):
+        pred = pd.DataFrame({"driver": driver, "stint_number": number, "lap_number": np.arange(21, 41),
+                             "actual_s": actual})
+        for model in field.MODELS:
+            pred[model] = 80 + .1*np.arange(20)
+        preds.append(pred)
+    stops = [{"driver": "NOR", "stint_number": 2, "status": "scored", "s6_radius95_s": 1.5},
+             {"driver": "LEC", "stint_number": 3, "status": "scored", "s6_radius95_s": 2.0},
+             {"driver": "PIA", "stint_number": 2, "status": "scored", "s6_radius95_s": 2.0}]
+    stints, _ = field.write_scores(stops, preds, tmp_path / "field")
+    got = stints.set_index("driver")
+    # Forecast 0.1 s/lap and observed 0.2 s/lap, each over 19 lap intervals.
+    assert got.loc["NOR", "s6_20lap_change_s"] == pytest.approx(1.9)
+    assert got.loc["NOR", "actual_20lap_change_s"] == pytest.approx(3.8)
+    assert got.loc["NOR", ["s6_20lap_low_s", "s6_20lap_high_s"]].tolist() == pytest.approx([.4, 3.4])
+    assert got.loc["LEC", ["s6_20lap_low_s", "s6_20lap_high_s"]].tolist() == pytest.approx([-.1, 3.9])
+    assert got.loc["NOR", "s6_interval_covers"] is False and got.loc["LEC", "s6_interval_covers"] is True
+    assert pd.isna(got.loc["PIA", "s6_interval_covers"]) and pd.isna(got.loc["PIA", "actual_20lap_change_s"])
+
+
+def stop_at_lap_20(session, driver, number):
+    """Module level, so a worker process can import it."""
+    if driver == "NOR":
+        raise ValueError("insufficient pre-stop laps")
+    pred = pd.DataFrame({"driver": driver, "stint_number": number, "lap_number": np.arange(21, 41),
+                         "actual_s": 80 + .1*np.arange(20)})
+    for model in field.MODELS:
+        pred[model] = pred.actual_s + .01*number
+    return pred, {"training_laps": 100 + number, "pid": os.getpid()}
+
+
+def test_worker_processes_return_the_same_stops_in_the_same_order(tmp_path):
+    t0 = pd.Timestamp("2026-06-14T13:00Z")
+    numbers = [1, 16, 44, 63]
+    update = pd.DataFrame({"date": [t0]*4, "driver_number": numbers, "position": [3, 2, 1, 4]})
+    pits = update.assign(lap_number=20, date=t0 + pd.to_timedelta([100, 101, 102, 103], unit="s"))
+    sets = pits[["driver_number"]].assign(lap_start=21, stint_number=2)
+    session = SimpleNamespace(acronyms={1: "NOR", 16: "LEC", 44: "HAM", 63: "RUS"}, position=update, pit=pits,
+                              stints=sets)
+    serial, serial_laps = field.field_test(session, None, tmp_path / "serial", evaluate=stop_at_lap_20)
+    parallel, parallel_laps = field.field_test(session, None, tmp_path / "parallel", evaluate=stop_at_lap_20,
+                                               workers=2)
+    assert (serial.pid.dropna() == os.getpid()).all() and not (parallel.pid.dropna() == os.getpid()).any()
+    assert serial.driver.tolist() == ["NOR", "LEC", "HAM", "RUS"]
+    assert serial.set_index("driver").loc["NOR", "reason"] == "insufficient pre-stop laps"
+    pd.testing.assert_frame_equal(serial.drop(columns="pid"), parallel.drop(columns="pid"))
+    pd.testing.assert_frame_equal(serial_laps, parallel_laps)
+
+
+def test_backtest_interval_is_the_full_solver_radius_at_the_observed_stops():
+    bench = {"races_per_split": 100, "checks": {
+        "clustered": {"two_slope": {"pace_change_s": {"radius95": 9., "covered": 1},
+                                    "simulated_change_s": {"radius95": 1.8, "covered": 98}},
+                      "linear": {"pace_change_s": {"radius95": 7., "covered": 2}}},
+        "staggered": {"two_slope": {"pace_change_s": {"radius95": 6., "covered": 3},
+                                    "simulated_change_s": {"radius95": 5., "covered": 4}}}}}
+    assert field.interval_stats(bench) == {"s6_radius95_s": 1.8, "s6_bench_covered": 98, "bench_races": 100}
+
+
+def test_too_few_bench_races_are_refused_before_any_stop_is_prepared(capsys):
+    from parc_ferme import cli
+
+    # The session is not ingested in CI. Refusing first means the command never reaches it.
+    assert cli.main(["tyre-backtest", "11307", "--bench-races", "5"]) == 1
+    assert "at least 20" in capsys.readouterr().err
