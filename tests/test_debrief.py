@@ -238,6 +238,11 @@ def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     parsed.feed(html)
     assert not parsed.errors and not parsed.stack
     assert all(s in html for s in ('data-ws="stint"', "Revised lap sim", "81.100 s", "0.123", "T1–T3", "stints.js"))
+    workspace = render.barcelona.workspace(debrief | {"barcelona": dataset})
+    overview, analytics = workspace.split('<div class="stint-details">')
+    assert all(marker in overview for marker in ("tyreStrip", "stintPacePlot", "stintBrakeMap", "brakeRanges"))
+    assert "<table" not in overview
+    assert all(marker in analytics for marker in ("<details><summary>", "brakeRows", "phaseRows", "0.123"))
     assert _embedded(html)["barcelona"] == {k: dataset[k] for k in ("sets", "replays")}
     assert 'data-ws="stint"' not in render.page(debrief)
 

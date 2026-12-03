@@ -137,78 +137,94 @@ def workspace(d):
     phases = table(["Turn", "Timed early/late", "Split early/late", "Total (s)", "Entry (s)", "Exit (s)",
                     "Minimum (km/h)"], body_id="phaseRows")
     windows = table(["Turn", "Wheel work (MJ)", "Friction (MJ)", "Window edges"], body_id="brakeRows")
+    field_bar = "".join(
+        f'<span class="{cls}" style="flex:{count}" title="{text} · {count} laps"></span>'
+        for cls, text, count in (("t10", "T10 higher", b["a_greater"]), ("t7", "T7 higher", b["b_greater"]),
+                                 ("overlap", "Ranges overlap", b["overlap"])) if count)
     return f"""<section class="ws" id="ws-stint" hidden>
-  <div class="ws-grid">
-    <div class="card"><div class="card-h">Held-out lap accuracy</div>
-      <p>Mean absolute lap-time error in seconds. Each column uses the same test laps from
-      six held-out drivers or 14 held-out final stints.</p>
-      {accuracy("lap_s")}{same_laps}
-      <p>The revised path uses measured section distances and corner speeds. The race replay adds observed weather,
-      corner traffic, changing mass and rear-axle energy recovery.</p>
-      <details class="more"><summary>Brake-work and stint-change errors</summary>
-        <p>Mean distance outside the S7 work interval (MJ per sampled brake window).</p>{accuracy("work_mj")}
-        <p>Mean absolute error in early-to-late lap-time change (s per qualifying stint).</p>{accuracy("lap_change_s")}
-      </details>
+  <div class="stint-board">
+    <header class="stint-head"><div><h1>Tyres &amp; brakes</h1>
+      <p id="stintSubtitle"></p></div>
+      <div class="stint-pickers">
+        <label>Driver<select id="stintDriver">{drivers}</select></label>
+        <label>Tyre set<select id="stintSet"></select></label>
+        <label>Race lap<select id="brakeLap"></select></label>
+      </div>
+    </header>
+    <section class="strategy-band" aria-label="Race tyre strategy">
+      <div class="stint-heading"><h2>Tyre strategy</h2><span id="stintSpan"></span></div>
+      <div id="tyreStrip" role="group" aria-label="Select a tyre stint"></div>
+      <div class="stint-axis" id="tyreAxis"></div>
+    </section>
+    <div class="stint-charts">
+      <section class="stint-panel pace-panel">
+        <div class="stint-heading"><h2>Stint pace</h2><span>Recorded · seconds</span></div>
+        <p class="stint-figure" id="paceFigure"></p>
+        <p class="stint-caption" id="paceCaption"></p>
+        <div id="stintPacePlot"></div>
+        <div class="plot-key"><span class="median-key">Early / late median</span>
+          <span class="period-key">Neutralised laps</span></div>
+        <p class="stint-caption" id="paceSelection"></p>
+        <div class="stint-heading subchart"><h3>Time change by corner</h3>
+          <label class="stint-filter">Traffic<select id="phaseTraffic"><option value="all">All gaps</option>
+            <option value="clear">Gap ≥2 s</option></select></label></div>
+        <div id="phaseBars"></div>
+        <p class="stint-caption">Last third versus first third of the set. Bars to the right show slower corners.</p>
+      </section>
+      <section class="stint-panel brake-panel">
+        <div class="stint-heading"><h2>Brake work</h2><span>Estimated from telemetry</span></div>
+        <p class="stint-figure" id="brakeVerdict"></p><p class="stint-caption" id="brakeContext"></p>
+        <svg id="stintBrakeMap" role="img" aria-label="Barcelona circuit with turns 7 and 10 marked"></svg>
+        <div class="stint-heading subchart"><h3>Energy under braking</h3>
+          <label class="stint-filter">Fuel<select id="brakeFuel"><option value="declining">Race estimate</option>
+            <option value="fixed_20">Fixed 20 kg</option></select></label></div>
+        <div id="brakeRanges"></div>
+        <p class="stint-caption">Bands show the estimated range. Circle area on the map shows the lower bound.</p>
+      </section>
     </div>
-    <div class="card"><div class="card-h">Hamilton · lap 44</div>
-      {table(["Timing", *labels],
-             [[f'{ham[k]:.3f} s' for k in ("lap_time", *models)]])}
-      <p>{ham_pace} <a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
-      <details class="more"><summary>Where the sim gained and lost time</summary>
-        <p>Official elapsed time minus simulated time. Positive values mean the sim was faster.</p>{sections}
-      </details>
-    </div>
-    {final_stints_card(study)}
-    {conditions_card(study)}
-    <div class="card"><div class="card-h">S6 · tyre patterns outside Ferrari</div>
-      <p>Last third minus first third of the same tyre set. Positive time means the corner took longer on older tyres.
-      The gap filter uses the car ahead at that corner.</p>{field_table}
-      <p>At Turn 10, {resets["faster"]} of {resets["count"]} qualifying changes to younger tyres of the same
-      compound were faster after the stop. The median time change was {resets["median_s"]:+.3f} s.</p>
-    </div>
-    <div class="card"><div class="card-h">S7 · braking patterns outside Ferrari</div>
-      <p>Turn 10 took more wheel braking work than Turn 7 on <strong>{b['a_greater']} of {b['pairs']}</strong>
-      matched driver-laps at 20 kg fuel. The ranges overlapped on {b['overlap']} laps.
-      Turn 7 was higher on {b['b_greater']}.</p>
-      <p>The median margin favoured Turn 10 in {b['stints_positive_margin']} of {b['stints']} stints.
-      Each pair uses two uninterrupted windows on the same lap. A corner wins when its lower bound exceeds
-      the other corner’s upper bound.</p>
-      <p>Across {fixed["count"]} qualifying stints, the median late-minus-early change in Turn 10’s lower
-      wheel-work bound was {fixed["median"]:+.3f} MJ at fixed fuel and {declining["median"]:+.3f} MJ with declining
-      fuel. The direction of this stint trend depends on the fuel assumption.</p>
-    </div>
-  </div>
-  <div class="toolbar">
-    <label class="sel"><span>Inspect driver</span><select id="stintDriver">{drivers}</select></label>
-    <label class="sel"><span>Tyre set</span><select id="stintSet"></select></label>
-    <span class="stint-coverage">{len(study["sets"])} drivers · {study["green_laps"]:,} green laps</span>
-  </div>
-  <div class="ws-grid">
-    <div class="card"><div class="card-h">S6 · change through this stint</div>
-      <label class="sel"><span>Traffic</span><select id="phaseTraffic"><option value="all">All gaps</option>
-      <option value="clear">Gap ahead ≥2 s</option></select></label>
-      <p>Entry ends and exit begins at the sampled speed minimum. Each change needs three passages in each third.
-      Counts show how many passages support the total time and the split.</p>{phases}
-    </div>
-    <div class="card"><div class="card-h">S7 · sampled braking windows</div>
-      <label class="sel"><span>Race lap</span><select id="brakeLap"></select></label>
-      <label class="sel"><span>Fuel</span><select id="brakeFuel"><option value="declining">Race fuel estimate</option>
-      <option value="fixed_20">Fixed 20 kg</option></select></label>
-      <p id="brakeContext"></p>{windows}
-      <p>These measured-window estimates use session-median air density. Wheel work includes electrical recovery
-      and friction. The friction range allows up to 350 kW into the
-      electrical system at 85% wheel-to-DC efficiency and assumes negligible engine braking and tyre scrub.
-      A dash marks an unsupported estimate.</p>
-    </div>
-    <div class="card span2"><div class="card-h">What the replay accounts for</div>
-      <p>The race replay uses the latest weather observation available at lap start for air density.
-      It starts the race with an assumed 70 kg of fuel and burns 0.976 kg per lap, distributed by driven distance.
-      Corner speeds respond to the observed gap to the car ahead. The response was fitted on training stints.
-      Missing gaps use the training reference. This is a replay conditional on observed traffic.</p>
-      <p>The model assumes the front axle takes 55% of wheel braking work. The rear MGU-K can send up to
-      350 kW to the electrical system at 85% efficiency. Front discs shed heat to ambient air using an illustrative
-      500 m cooling half-distance. The heat trace assumes a repeated lap and reports energy above ambient.
-      Actual brake balance, disc temperatures, thermal fade and team battery strategy are unmeasured.</p>
+    <section class="stint-field"><div><h2>Across the field</h2>
+      <p>Turn 10 took more braking work on <strong>{b["a_greater"]} of {b["pairs"]}</strong> matched laps
+        outside Ferrari, at fixed 20 kg fuel.</p></div>
+      <div><div class="field-strip" aria-hidden="true">{field_bar}</div><div class="field-key">
+        <span class="t10">T10 higher · {b["a_greater"]}</span><span class="t7">T7 higher · {b["b_greater"]}</span>
+        <span class="overlap">Overlap · {b["overlap"]}</span></div></div>
+    </section>
+    <div class="stint-details"><h2>Detailed analytics</h2>
+      <details><summary>Corner timing and braking windows</summary>
+        <div class="stint-fold"><h3>Corner changes on this set</h3>
+          <p>Each third needs three timed passages. Entry and exit meet at the sampled speed minimum.</p>{phases}
+          <h3>Brake windows on the selected lap</h3>{windows}
+          <p>Wheel work includes friction and electrical recovery. The friction range allows up to 350 kW
+          of recovery at 85% efficiency. The comparison above requires one continuous window per corner
+          with compatible bounds. These are energy estimates. Disc temperature and tread depth are unmeasured.</p>
+        </div></details>
+      <details><summary>Tyre and brake patterns across drivers</summary><div class="stint-fold">
+        <p>{len(study["sets"])} drivers contributed {study["green_laps"]:,} green laps to the study.
+        Field comparisons below exclude Ferrari.</p>{field_table}
+        <p>At Turn 10, {resets["faster"]} of {resets["count"]} qualifying changes to younger tyres of the same
+        compound were faster after the stop. Median change {resets["median_s"]:+.3f} s.</p>
+        <p>Turn 10’s median braking margin over Turn 7 was positive in {b['stints_positive_margin']} of
+        {b['stints']} stints. Across {fixed["count"]} qualifying stints, the late-minus-early change in Turn 10’s
+        lower work bound was {fixed["median"]:+.3f} MJ at fixed fuel and {declining["median"]:+.3f} MJ
+        with declining fuel.</p></div></details>
+      <details><summary>Model accuracy and held-out comparisons</summary><div class="stint-fold">
+        <h3>Mean absolute lap-time error</h3><p>Seconds per lap on six held-out drivers or 14 held-out final sets.</p>
+        {accuracy("lap_s")}{same_laps}
+        <h3>Braking and pace change</h3><p>Mean error outside the S7 work interval in MJ per window.</p>
+        {accuracy("work_mj")}<p>Mean absolute early-to-late change error in seconds per stint.</p>
+        {accuracy("lap_change_s")}{final_stints_card(study)}</div></details>
+      <details><summary>Hamilton lap 44 and race-model assumptions</summary><div class="stint-fold">
+        {table(["Timing", *labels], [[f'{ham[k]:.3f} s' for k in ("lap_time", *models)]])}
+        <p>{ham_pace} <a href="{HAM_REPLAY}">Open Hamilton’s lap 44 with the revised sim</a></p>
+        <p>Official elapsed time minus simulated time in each section. Positive values mean the sim was faster.</p>
+        {sections}{conditions_card(study)}
+        <p>The revised path uses measured section distances and corner speeds. The race replay adds lap-start
+        weather, corner gaps and a 70 kg starting fuel load with 0.976 kg burned per lap by distance.
+        Missing gaps use the training reference.</p>
+        <p>The front axle takes an assumed 55% of braking work. The rear MGU-K can send up to 350 kW to the
+        battery at 85% efficiency. The front discs cool with an illustrative 500 m half-distance.
+        The heat trace reports excess energy above ambient on a repeated lap.</p>
+      </div></details>
     </div>
   </div>
 </section>"""
