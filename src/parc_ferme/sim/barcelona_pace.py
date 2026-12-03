@@ -49,6 +49,8 @@ class PaceModel:
                     add(match * age, 40.)
         if "race_progress" in self.features:
             add((laps.lap_number.clip(upper=self.max_lap) - 20.) / 20., 12.)
+        if "corner_exposure" in self.features:
+            add(laps.corner_exposure, 1.)
         return np.column_stack(columns), np.asarray(penalties)
 
     def seconds(self, laps):

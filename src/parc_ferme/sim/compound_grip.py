@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
+from . import compound_pace
 from .barcelona import fuel
 from .barcelona_sections import LAP, SET, segment_sums
 
@@ -32,15 +33,17 @@ def study(selected, setup, conditions, out):
         return model.lap(line, zones, r.team, r.tyre_age, fuel(r.lap_number), revision="calibrated",
                          conditions=conditions.loc[r.driver_number, r.lap_number])
 
-    def seconds(r, offset):
-        trace = replay(r, offset).trace
-        return segment_sums(trace, line.length, trace.t_step, gates.start, gates.end)
+    def seconds(lap):
+        return segment_sums(lap.trace, line.length, lap.trace.t_step, gates.start, gates.end)
 
     residuals, responses = [], []
+    shared = []
     for r in train.itertuples():
-        base = seconds(r, 0.)
+        lap = replay(r, 0.)
+        shared.append(lap.lap_time)
+        base = seconds(lap)
         residuals.append(observed.loc[(r.driver_number, r.lap_number), list(CORNERS)].to_numpy()-base)
-        responses.append((seconds(r, .01)-base)/.01)
+        responses.append((seconds(replay(r, .01))-base)/.01)
     # Remove persistent section timing bias before attributing differences to tyre grip.
     residual = np.asarray(residuals)
     residual -= np.nanmedian(residual, axis=0)
@@ -69,15 +72,22 @@ def study(selected, setup, conditions, out):
         curves[compound] = dict(age=ages.tolist(), mu=mu, pivot=pivot, offset=intercept, slope=slope/10,
                                 sets=len(used[SET].drop_duplicates()), laps=len(used), loss_pct=loss_pct,
                                 loss_range=[sensitivity.min(), sensitivity.max()])
+
+    def compound_lap(r):
+        curve = curves[r.compound]
+        a = np.clip(r.tyre_age, curve["age"][0], curve["age"][-1])
+        return replay(r, curve["offset"]+curve["slope"]*(a-curve["pivot"]))
+
+    train["shared"] = shared
+    train["compound_s"] = [compound_lap(r).lap_time for r in train.itertuples()]
     test = selected[~selected.split.eq("train")].copy()
     windows = pd.read_csv(out / "brake_predictions.csv")
     window_groups = windows.groupby(LAP).indices
     work = np.full(len(windows), np.nan)
-    results = []
+    results, levels = [], []
     for r in test.itertuples():
-        curve = curves[r.compound]
-        a = np.clip(r.tyre_age, curve["age"][0], curve["age"][-1])
-        lap = replay(r, curve["offset"]+curve["slope"]*(a-curve["pivot"]))
+        lap = compound_lap(r)
+        levels.append(replay(r, curves[r.compound]["offset"]).lap_time if r.split == "stint" else np.nan)
         results.append(lap.lap_time)
         indices = window_groups.get((r.driver_number, r.lap_number))
         if indices is not None:
@@ -87,30 +97,44 @@ def study(selected, setup, conditions, out):
     if not np.isfinite(work).all():
         raise ValueError("missing held-out brake window predictions")
     windows["candidate"] = work
-    test["compound_s"] = results
+    test["compound_s"], test["level"] = results, levels
     keys = LAP + ["split", "stint_number", "compound"]
-    baseline = pd.read_csv(out / "lap_predictions.csv")[keys+["calibrated"]]
+    baseline = pd.read_csv(out / "lap_predictions.csv")[keys+["calibrated", "pace"]]
     test = test.merge(baseline, on=keys, how="outer", validate="one_to_one")
-    if test[["calibrated", "compound_s"]].isna().any().any():
+    if test[["calibrated", "compound_s", "pace"]].isna().any().any():
         raise ValueError("missing frozen baseline laps")
-    scores = []
+    all_laps = pd.concat([train, test.rename(columns={"calibrated": "shared"})], ignore_index=True)
+    all_laps["forecast"], latest = compound_pace.forecast(all_laps, conditions)
+    predictions = {code: dict(zip(g.lap_number, g.forecast.round(4), strict=True))
+                   for code, g in all_laps.groupby("driver")}
+    test = all_laps.loc[~all_laps.split.eq("train")].rename(columns={"shared": "calibrated"})
+    scores, final_sets = [], []
     for split, group in test.groupby("split"):
-        metrics = ["lap_time", "calibrated", "compound_s"]
+        metrics = ["lap_time", "calibrated", "compound_s", "forecast", "level", "pace"]
         changes = []
         for _, g in group.sort_values("lap_number").groupby(SET):
             n = len(g)//3
             if n >= 3:
-                changes.append(g[metrics].tail(n).median()-g[metrics].head(n).median())
+                delta = g[metrics].tail(n).median()-g[metrics].head(n).median()
+                changes.append(delta)
+                if split == "stint":
+                    first = g.iloc[0]
+                    final_sets.append(dict(driver=first.driver, tyre=first.compound, start=first.lap_number,
+                                           n=len(g), **delta.to_dict()))
         for metric, sample in [("Lap time", group), ("Early-to-late change", pd.DataFrame(changes))]:
             scores.append(dict(split=split, metric=metric, n=len(sample),
                                shared=(sample.calibrated-sample.lap_time).abs().mean(),
-                               compound=(sample.compound_s-sample.lap_time).abs().mean()))
+                               compound=(sample.compound_s-sample.lap_time).abs().mean(),
+                               corrected=(sample.forecast-sample.lap_time).abs().mean(),
+                               shared_pace=(sample.pace-sample.lap_time).abs().mean()))
         w = windows[windows.split.eq(split)]
         scores.append(dict(split=split, metric="Brake work", n=len(w), shared=brake_error(w.calibrated, w),
-                           compound=brake_error(w.candidate, w)))
+                           compound=brake_error(w.candidate, w), corrected=brake_error(w.candidate, w)))
     by_compound = []
     for (split, compound), group in test.groupby(["split", "compound"]):
         by_compound.append(dict(split=split, tyre=compound, n=len(group),
                                 shared=(group.calibrated-group.lap_time).abs().mean(),
-                                compound=(group.compound_s-group.lap_time).abs().mean()))
-    return dict(curves=curves, scores=scores, by_compound=by_compound)
+                                compound=(group.compound_s-group.lap_time).abs().mean(),
+                                corrected=(group.forecast-group.lap_time).abs().mean()))
+    return dict(curves=curves, scores=scores, by_compound=by_compound, final_sets=final_sets,
+                predictions=predictions, latest_training_start=latest.to_dict())

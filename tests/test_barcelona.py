@@ -279,3 +279,16 @@ def test_compound_grip_response_recovers_offset_and_age_slope():
     np.testing.assert_allclose(fit_response(design, target), [.02, -.035], atol=1e-7)
     with pytest.raises(ValueError, match="age variation"):
         fit_response(design[age == 8], target[age == 8])
+
+
+def test_late_start_clock_uses_only_predictions_and_the_first_supported_anchor():
+    from parc_ferme.sim.compound_pace import blend_late_starts
+
+    # The first set starts within support, the second beyond it. Inputs deliberately interleave.
+    laps = pd.DataFrame({"lap_number": [44, 12, 41, 10], "compound": "MEDIUM", "driver_number": [2, 1, 2, 1],
+                         "stint_number": 2, "shared": [83., 80., 81., 78.]}, index=[4, 2, 3, 1])
+    raw = pd.Series([81., 83., 80., 81.], index=laps.index)
+    result = blend_late_starts(laps, raw, {"MEDIUM": 36})
+    assert result.to_dict() == {4: 81.5, 2: 83., 3: 80., 1: 81.}
+    first = blend_late_starts(laps.loc[[3]], raw.loc[[3]], {"MEDIUM": 36})
+    assert first.loc[3] == result.loc[3]
