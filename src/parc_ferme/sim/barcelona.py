@@ -1,20 +1,35 @@
 """Barcelona race-lap setup for the QSS solver."""
 
-from dataclasses import dataclass, replace
+import json
+from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
 from ..core.car import Car, air_density
+from ..core.track import Track
+from ..models.state import race_fuel
+from ..paths import REPORTS
 from . import powered_straights
 from .lapsim import BrakingModel, RaceLoads, simulate
 from .race_conditions import corner_inputs, exposure
 
+RACE = 11307
+BACKTEST_DIR = REPORTS / str(RACE) / "lap_backtest"
+FIELD_DIR = REPORTS / str(RACE) / "stint_field"
+BURN_KG_PER_LAP = .976
+SHOWCASE = ("HAM", 44)
 RACE_FACTORS = frozenset(("weather", "traffic", "fuel_burn", "rear_recovery", "limit_deploy", "cool_discs"))
+REVISIONS = ("original", "blend", "distance", "fixed", "race", "calibrated")
+CONDITIONED = frozenset(("race", "calibrated"))
+# Backtest models as (tyre wear, braking limit, revision).
+VARIANTS = {"current": (False, False, "original"), "tyres": (True, False, "original"),
+            "braking": (False, True, "original"), "combined": (True, True, "original"),
+            **{revision: (True, True, revision) for revision in REVISIONS[1:]}}
 
 
 def fuel(lap_number):
     """Shared S7 declining-load scenario, kg at the start of the lap."""
-    return np.maximum(0., 70. - .976 * (lap_number - 1))
+    return race_fuel(lap_number, BURN_KG_PER_LAP)
 
 
 @dataclass(frozen=True)
@@ -66,16 +81,16 @@ class BarcelonaCalibration:
 
     def setup(self, line, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
               factors=RACE_FACTORS):
-        if revision not in {"original", "blend", "distance", "fixed", "race", "calibrated"}:
+        if revision not in REVISIONS:
             raise ValueError(f"unknown Barcelona lap model {revision}")
         weight = self.path.age_weight if self.path is not None and revision != "original" else 1.
         car = self.car(team, age, fuel_kg, tyres=tyres, age_weight=weight)
         steps = None
-        if self.path is not None and revision in {"distance", "fixed", "race", "calibrated"}:
+        if self.path is not None and revision in {"distance", "fixed", *CONDITIONED}:
             line, steps = self.path.apply(line, curvature=revision != "distance")
         model = BrakingModel(self.brake_utilisation, dc_cap=True) if braking else BrakingModel()
         loads = None
-        if revision in {"race", "calibrated"}:
+        if revision in CONDITIONED:
             if conditions is None or self.path is None or self.traffic_loss is None:
                 raise ValueError("race replay requires fitted traffic, a revised path and observed lap conditions")
             if not factors <= RACE_FACTORS:
@@ -97,7 +112,7 @@ class BarcelonaCalibration:
             if "fuel_burn" in factors:
                 order = np.argsort(s)
                 mid_distance = np.cumsum(steps[order]) - .5*steps[order]
-                mass[order] -= min(fuel_kg, .976)*mid_distance/steps.sum()
+                mass[order] -= min(fuel_kg, BURN_KG_PER_LAP)*mid_distance/steps.sum()
             loads = RaceLoads(mass, rear_recovery="rear_recovery" in factors, limit_deploy="limit_deploy" in factors,
                               cool_discs="cool_discs" in factors)
         return line, car, model, steps, loads
@@ -116,17 +131,10 @@ class BarcelonaCalibration:
 
 def save_setup(path, calibration, line, zones):
     """Save the exact training racing line and calibrations for deterministic scenario replays."""
-    import json
-    from dataclasses import asdict
-
     np.savez_compressed(path, calibration=json.dumps(asdict(calibration)), zones=zones, **asdict(line))
 
 
 def load_setup(path):
-    import json
-
-    from ..core.track import Track
-
     with np.load(path, allow_pickle=False) as data:
         params = json.loads(str(data["calibration"]))
         if params.get("path") is not None:

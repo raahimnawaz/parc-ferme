@@ -123,12 +123,10 @@ def _path_steps(line, step_m):
     return ds, line.grade() * (line.ds / ds)
 
 
-def _speed_profile(line, car, zones, v_star, braking_model, ds, grade, loads=None):
-    return qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads), v_star,
-                     brake_utilisation=braking_model.utilisation)
-
-
-def _trace(line, car, zones, v, v_star, braking_model, ds, grade, loads=None):
+def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> dict:
+    """Speed profile and segment power flows at one deployment threshold, as trace columns."""
+    v = qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads), v_star,
+                  brake_utilisation=braking_model.utilisation)
     m = car.mass if loads is None else loads.mass_kg
     v_next = np.roll(v, -1)
     v_mid = 0.5 * (v + v_next)
@@ -151,7 +149,7 @@ def _trace(line, car, zones, v, v_star, braking_model, ds, grade, loads=None):
     else:
         regen = car.regen_eff * np.minimum(braking, car.mguk_w)
     soc = np.cumsum((regen - deploy) * dt) / 1e6
-    return pd.DataFrame({
+    return {
         "s": line.s,
         "distance": line.lap_distance(line.s),
         "x": line.x, "y": line.y,
@@ -165,7 +163,7 @@ def _trace(line, car, zones, v, v_star, braking_model, ds, grade, loads=None):
         "wheel_brake_kw": braking / 1e3,
         "regen_kw": regen / 1e3,
         "soc_mj": soc - soc.min(),
-    })
+    }
 
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
@@ -176,10 +174,9 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
     lo, hi = 0.0, VMAX
     for _ in range(iterations):
         v_star = 0.5 * (lo + hi)
-        speed = _speed_profile(line, car, zones, v_star, braking_model, ds, grade, loads)
-        tr = _trace(line, car, zones, speed, v_star, braking_model, ds, grade, loads)
-        spent = float((tr.deploy_kw * tr.t_step).sum() / 1e3)
-        budget = min(float((tr.regen_kw * tr.t_step).sum() / 1e3), cap)
+        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads)
+        spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
+        budget = min(float((tr["regen_kw"] * tr["t_step"]).sum() / 1e3), cap)
         lo, hi = (v_star, hi) if spent < budget else (lo, v_star)
     return lo
 
@@ -190,8 +187,7 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
     if v_star is None:
         v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads)
     ds, grade = _path_steps(line, step_m)
-    speed = _speed_profile(line, car, zones, v_star, braking_model, ds, grade, loads)
-    tr = _trace(line, car, zones, speed, v_star, braking_model, ds, grade, loads)
+    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads))
     if loads is not None:
         tr["fuel_kg"] = loads.mass_kg - car.rules["mass"]["minimum_kg"]
         friction = np.maximum(0., tr.wheel_brake_kw - tr.regen_kw/car.regen_eff)
@@ -229,11 +225,18 @@ def disc_heat(front_kw, dt, ds, half_distance_m):
     retain = np.exp(-exponent)
     deposited = front_kw * dt / 1000
     retained_input = deposited * -np.expm1(-exponent) / exponent
-    carry = 0.
-    for r, q in zip(retain, retained_input, strict=True):
-        carry = r*carry + q
-    heat = np.empty(len(dt) + 1)
-    heat[0] = carry / -np.expm1(-exponent.sum())
-    for i in range(len(dt)):
-        heat[i+1] = retain[i]*heat[i] + retained_input[i]
+    heat = _periodic_heat(retain, retained_input, -np.expm1(-exponent.sum()))
     return heat[:-1], (deposited - np.diff(heat))*1000/dt
+
+
+@njit(cache=True)
+def _periodic_heat(retain, retained_input, lap_loss):
+    """Heat at each segment entry. One lap from cold, divided by the lap's loss fraction, gives the periodic start."""
+    carry = 0.
+    for i in range(len(retain)):
+        carry = retain[i]*carry + retained_input[i]
+    heat = np.empty(len(retain) + 1)
+    heat[0] = carry / lap_loss
+    for i in range(len(retain)):
+        heat[i+1] = retain[i]*heat[i] + retained_input[i]
+    return heat

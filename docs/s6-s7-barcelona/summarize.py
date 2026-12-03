@@ -6,15 +6,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from parc_ferme.models.stint_patterns import pair_summary, tyre_summary
-from parc_ferme.paths import REPORTS
-
-OUT = REPORTS / "11307" / "stint_field"
+from parc_ferme.models.stint_patterns import FERRARI, pair_summary, tyre_summary
+from parc_ferme.sim.barcelona import FIELD_DIR
 
 
 def read(name):
-    data = pd.read_csv(OUT / f"{name}.csv.gz")
-    return data[~data.driver.isin(["HAM", "LEC"])]
+    data = pd.read_csv(FIELD_DIR / f"{name}.csv.gz")
+    return data[~data.driver.isin(FERRARI)]
 
 
 def driver_summary(changes, windows, pairs):
@@ -70,7 +68,7 @@ def figure(tyres, pairs):
 if __name__ == "__main__":
     changes, matched = read("stint_changes"), read("matched_braking")
     tyres, pairs = tyre_summary(changes), pair_summary(matched)
-    driver_summary(changes, read("braking_windows"), matched).to_csv(OUT / "driver_summary.csv")
-    tyres.to_csv(OUT / "tyre_summary.csv", index=False)
-    pairs.to_csv(OUT / "brake_comparisons.csv", index=False)
+    driver_summary(changes, read("braking_windows"), matched).to_csv(FIELD_DIR / "driver_summary.csv")
+    tyres.to_csv(FIELD_DIR / "tyre_summary.csv", index=False)
+    pairs.to_csv(FIELD_DIR / "brake_comparisons.csv", index=False)
     figure(tyres, pairs)

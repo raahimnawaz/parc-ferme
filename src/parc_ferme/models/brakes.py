@@ -13,6 +13,22 @@ from .state import MAX_GAP_S
 
 CORNER_CDA_RANGE_M2 = (.9, 1.3)
 MAX_WING_TRANSITION_S = .400  # FIA Section C, front and rear wing adjuster systems.
+BRAKE_CORNERS = (1, 7, 10)
+HALF_KPH = .5/3.6
+
+
+def speed_bounds(v):
+    """The feed rounds speed to whole km/h, so the true speed lies within half a km/h of each reading."""
+    return np.maximum(0., v - HALF_KPH), v + HALF_KPH
+
+
+def usable_windows(windows, keys):
+    """Windows alone at their corner within `keys`, bounded by continuous telemetry, with compatible friction.
+
+    A split window is excluded even when one of its pieces has intact boundaries.
+    """
+    return (~windows.duplicated(keys, keep=False) & windows.friction_bounds_compatible
+            & ~windows.gap_before & ~windows.gap_after)
 
 
 def drag_work_difference(t, speed, car, close_s):
@@ -32,9 +48,8 @@ def drag_work_difference(t, speed, car, close_s):
 
 def wheel_work(t, v, z, car, close_s=None):
     """MJ removed at the wheels after road loads, for one assumed wing history in still air."""
-    # Integer speed in km/h. Bound endpoint kinetic energy and the road-load integrals separately.
-    slow = np.maximum(0., v - .5/3.6)
-    fast = v + .5/3.6
+    # Bound endpoint kinetic energy and the road-load integrals separately.
+    slow, fast = speed_bounds(v)
     grade = car.mass * G * (z[-1] - z[0])
 
     def resistance(speed, cda):
@@ -53,8 +68,7 @@ def friction_lower_bound(t, v, z, car):
     load and motor recovery. Combining adjacent samples before bounding their endpoints avoids
     charging the speed-rounding uncertainty at every interior sample.
     """
-    slow = np.maximum(0., v - .5/3.6)
-    fast = v + .5/3.6
+    slow, fast = speed_bounds(v)
     road_w = (car.mass * G * car.crr + .5 * car.rho * CORNER_CDA_RANGE_M2[1] * fast**2) * fast
     allowance = cumulative_trapezoid(road_w, t, initial=0.) + car.mass * G * (z - z[0])
     allowance += car.mguk_w / car.regen_eff * (t - t[0])
@@ -104,8 +118,8 @@ def disc_cooling_interval(t, v, edges, half_distance_m):
     outer = slice(released-1, applied+1)
     inner = slice(released, applied)
     if np.all(np.isfinite(v[outer]) & (v[outer] >= 0)):
-        short = trapezoid(np.maximum(0., v[inner] - .5/3.6), t[inner])
-        long = trapezoid(v[outer] + .5/3.6, t[outer])
+        short = trapezoid(speed_bounds(v[inner])[0], t[inner])
+        long = trapezoid(speed_bounds(v[outer])[1], t[outer])
         result.update(brake_off_distance_low_m=short, brake_off_distance_high_m=long)
         if half_distance_m is not None:
             result.update(disc_heat_retained_low=2**(-long / half_distance_m),

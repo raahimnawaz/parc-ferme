@@ -7,6 +7,8 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 from ..core.track import FEED_UNITS_PER_M
+from ..telemetry import moving_fixes
+from .state import max_travel_m
 
 
 def corner_gaps(location, laps, reference, corners):
@@ -16,8 +18,7 @@ def corner_gaps(location, laps, reference, corners):
     tree = cKDTree(np.c_[reference.x, reference.y])
     by_corner = {n: [] for n in corners}
     origin = location.date.min()
-    moving = location[(location.x != 0) | (location.y != 0)]
-    for driver, g in moving.groupby("driver_number"):
+    for driver, g in moving_fixes(location).groupby("driver_number"):
         g = g.sort_values("date").drop_duplicates("date")
         t = (g.date - origin).dt.total_seconds().to_numpy()
         _, nearest = tree.query(g[["x", "y"]].to_numpy()/FEED_UNITS_PER_M)
@@ -25,7 +26,7 @@ def corner_gaps(location, laps, reference, corners):
         length = reference.length
         step = (np.diff(dist) + length/2) % length - length/2
         dt = np.diff(t)
-        supported = (dt > 0) & (dt <= 1.5) & (step > 5*dt) & (step < 115*dt + 5)
+        supported = (dt > 0) & (dt <= 1.5) & (step > 5*dt) & (step < max_travel_m(dt))
         for n, fraction in corners.items():
             to_line = (fraction*length - dist[:-1]) % length
             hits = np.flatnonzero(supported & (to_line < step))

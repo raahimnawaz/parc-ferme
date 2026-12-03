@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
+from ..laps import thirds
 from ..models.grip import WINDOW, corner_minima
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
@@ -17,16 +18,15 @@ from .lapsim import BrakingModel, deploy_threshold, simulate
 def wear_blend(rows):
     """Weight the two predicted within-set changes by minimising absolute error over complete thirds."""
     changes = []
-    for (driver, stint), g in rows.sort_values("lap_number").groupby(["driver_number", "stint_number"]):
-        third = len(g)//3
-        if third < 3:
+    for (driver, stint), g in rows.groupby(SET):
+        early, late = (g.lap_number.isin(laps) for laps in thirds(g.lap_number))
+        if early.sum() < 3:
             continue
+        observed = g.lap_time[late].median() - g.lap_time[early].median()
         # The median of a blended lap is evaluated at each weight below.
         for weight in np.linspace(0., 1., 21):
             pred = g.constant + weight*(g.full-g.constant)
-            delta = pred.iloc[-third:].median() - pred.iloc[:third].median()
-            observed = g.lap_time.iloc[-third:].median() - g.lap_time.iloc[:third].median()
-            changes.append((driver, stint, weight, abs(observed-delta)))
+            changes.append((driver, stint, weight, abs(observed - (pred[late].median() - pred[early].median()))))
     errors = pd.DataFrame(changes, columns=["driver_number", "stint_number", "weight", "error_s"])
     if errors.empty:
         raise ValueError("no training stints support a Barcelona wear blend")

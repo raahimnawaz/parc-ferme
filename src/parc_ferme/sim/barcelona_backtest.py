@@ -6,16 +6,20 @@ from importlib.resources import files
 import numpy as np
 import pandas as pd
 
+from ..core.car import Car
 from ..core.track import Registration
-from ..laps import OUTLIER_FACTOR
-from ..models import brakes, corner_phases
+from ..laps import OUTLIER_FACTOR, thirds
+from ..models import brakes, corner_phases, grip
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
 from . import barcelona_pace, race_conditions
-from .barcelona import BarcelonaCalibration, fuel
+from .barcelona import CONDITIONED, RACE, VARIANTS, BarcelonaCalibration, fuel, save_setup
+from .barcelona_conditions import factor_summary, fit_race_model, single_factor_runs
+from .barcelona_fit import fit_path
 from .barcelona_sections import (
     LAP,
     SET,
+    brake_work,
     final_section_errors,
     gate_times,
     section_gates,
@@ -23,10 +27,12 @@ from .barcelona_sections import (
     segment_sums,
 )
 from .lapsim import BrakingModel, simulate
+from .model import circuit_model
 from .stint import confirmed_laps, tyre_transitions
 
 TYRE_CORNERS = (5, 10, 12)
-BRAKE_CORNERS = (1, 7, 10)
+# Lap clocks scored beside the variants: stint pace on the corrected replay, and the frozen 9bc83a4 release.
+CLOCKS = ("pace", "published_physics", "published_pace")
 
 
 def split_laps(session):
@@ -54,9 +60,8 @@ def gates_and_markers(model):
     ref = model.reference
     markers = pd.Series({n: (fc * ref.length + ref.start_s) % ref.length
                          for n, fc in model.corner_fraction.items()}).sort_values()
-    gaps = (markers.to_numpy() - np.roll(markers, 1)) % ref.length
-    return markers, pd.DataFrame({"entry": np.minimum(100., gaps/2),
-                                  "exit": np.minimum(100., np.roll(gaps, -1)/2)}, index=markers.index)
+    entry, exit_m = corner_phases.corner_gates(markers, ref.length)
+    return markers, pd.DataFrame({"entry": entry, "exit": exit_m}, index=markers.index)
 
 
 def project_distances(ref, line, s):
@@ -84,9 +89,7 @@ def observations(session, model, laps, car):
         work = brakes.windows(trace, ref, markers, replace(car, fuel_kg=fuel(n)), zones)
         if work.empty:
             continue
-        unique = ~work.corner.duplicated(keep=False)
-        usable = work[unique & work.corner.isin(BRAKE_CORNERS) & work.friction_bounds_compatible
-                      & ~work.gap_before & ~work.gap_after]
+        usable = work[brakes.usable_windows(work, ["corner"]) & work.corner.isin(brakes.BRAKE_CORNERS)]
         for w in usable.itertuples():
             s = np.interp([w.brake_start_s, w.brake_end_s], trace.t, trace.s)
             if 0 < (s[1]-s[0]) % ref.length < 400:
@@ -119,11 +122,6 @@ def entry_to_minimum(model, trace, start, end):
         return np.nan
     ends = trace.distance.to_numpy()[points[bottom[[0, -1]]]]
     return float(segment_sums(trace, length, trace.t_step, start, ends).mean())
-
-
-def brake_work(model, trace, windows):
-    return segment_sums(trace, model.line.length, trace.wheel_brake_kw * trace.t_step / 1000,
-                        windows.start, windows.end)
 
 
 def interval_error(prediction, low, high):
@@ -163,13 +161,12 @@ def fit_wear(model, car, braking_model, phases, train):
     rows["adjusted"] = rows.time_s - (fuel(rows.lap_number)-median_fuel)*rows.corner.map(fuel_response)
     slopes = []
     for key, group in train.groupby(SET):
-        ages = np.sort(group.lap_number)
-        third = len(ages)//3
-        if third < 3:
+        early_laps, late_laps = thirds(group.lap_number)
+        if len(early_laps) < 3:
             continue
         subset = rows[rows.driver_number.eq(key[0]) & rows.stint_number.eq(key[1])]
         for corner, g in subset.groupby("corner"):
-            early, late = g[g.lap_number.isin(ages[:third])], g[g.lap_number.isin(ages[-third:])]
+            early, late = g[g.lap_number.isin(early_laps)], g[g.lap_number.isin(late_laps)]
             if min(len(early), len(late)) < 3 or grip_response[corner] >= 0:
                 continue
             elapsed = late.tyre_age.median() - early.tyre_age.median()
@@ -208,7 +205,7 @@ def predict(model, calibration, test, phases, windows, sections, nominal_time, c
         phase_pred, work_pred = np.full(len(phases), np.nan), np.full(len(windows), np.nan)
         for r in laps.itertuples():
             key = (r.driver_number, r.lap_number)
-            row = conditions.loc[key] if revision in {"race", "calibrated"} else None
+            row = conditions.loc[key] if revision in CONDITIONED else None
             lap = calibration.lap(model.line, model.zones, r.team, r.tyre_age, fuel(r.lap_number),
                                   tyres=tyres, braking=brakes_on, revision=revision, conditions=row)
             times.append(lap.lap_time)
@@ -246,27 +243,19 @@ def stint_changes(laps, phases):
     metrics = ["measured", *VARIANTS]
     data = []
     for (d, stint), laps_on_set in laps.groupby(SET):
-        numbers = np.sort(laps_on_set.lap_number)
-        third = len(numbers)//3
-        if third < 3:
+        early_laps, late_laps = thirds(laps_on_set.lap_number)
+        if len(early_laps) < 3:
             continue
         rows = observed[observed.driver_number.eq(d) & observed.stint_number.eq(stint)]
         for metric, g in rows.groupby("metric"):
-            early, late = g[g.lap_number.isin(numbers[:third])], g[g.lap_number.isin(numbers[-third:])]
+            early, late = g[g.lap_number.isin(early_laps)], g[g.lap_number.isin(late_laps)]
             if min(len(early), len(late)) >= 3:
-                extra = [k for k in ("pace", "published_physics", "published_pace") if k in laps]
-                columns = [*metrics, *extra] if metric == "lap" else metrics
+                columns = [*metrics, *CLOCKS] if metric == "lap" else metrics
                 changes = late[columns].median() - early[columns].median()
                 data.append({"driver_number": d, "driver": g.driver.iloc[0], "stint_number": stint,
                              "split": g.split.iloc[0], "compound": g.compound.iloc[0], "metric": metric,
                              "early_count": len(early), "late_count": len(late), **changes.to_dict()})
     return pd.DataFrame(data)
-
-
-VARIANTS = {"current": (False, False, "original"), "tyres": (True, False, "original"),
-            "braking": (False, True, "original"), "combined": (True, True, "original"),
-            "blend": (True, True, "blend"), "distance": (True, True, "distance"), "fixed": (True, True, "fixed"),
-            "race": (True, True, "race"), "calibrated": (True, True, "calibrated")}
 
 
 def scores(laps, phases, windows, changes):
@@ -280,10 +269,9 @@ def scores(laps, phases, windows, changes):
         for name in ("nominal", *VARIANTS):
             record("lap_s", name, test[name] - test.lap_time)
         delta = changes[changes.split.eq(split) & changes.metric.eq("lap")]
-        for clock in ("pace", "published_physics", "published_pace"):
-            if clock in test:
-                record("lap_s", clock, test[clock] - test.lap_time)
-                record("lap_change_s", clock, delta[clock] - delta.measured)
+        for clock in CLOCKS:
+            record("lap_s", clock, test[clock] - test.lap_time)
+            record("lap_change_s", clock, delta[clock] - delta.measured)
         for name in VARIANTS:
             for corner, g in phases[phases.split.eq(split)].groupby("corner"):
                 record(f"T{corner}_s", name, g[name] - g.time_s)
@@ -296,19 +284,22 @@ def scores(laps, phases, windows, changes):
     return pd.DataFrame(records)
 
 
+def mae_gain(laps, base, model):
+    """Mean reduction in absolute lap error from `base` to `model` on the same laps."""
+    return ((laps[base]-laps.lap_time).abs() - (laps[model]-laps.lap_time).abs()).mean()
+
+
 def paired_results(laps, windows):
     """Lap MAE gains for individual held-out units and same-lap T10 vs T7 brake-work order."""
     group_rows, pairs = [], []
     for split, g in laps.groupby("split"):
         keys = ["driver"] if split == "driver" else ["driver", "stint_number"]
         for key, h in g.groupby(keys):
-            gain = (h.current - h.lap_time).abs() - (h.combined - h.lap_time).abs()
             group_rows.append({"split": split, **dict(zip(keys, key, strict=True)), "laps": len(h),
-                               "mae_reduction_s": gain.mean(),
-                               "calibrated_vs_race_s": ((h.race-h.lap_time).abs() -
-                                                        (h.calibrated-h.lap_time).abs()).mean(),
-                               "fixed_vs_combined_s": ((h.combined-h.lap_time).abs()-(h.fixed-h.lap_time).abs()).mean(),
-                               "fixed_vs_current_s": ((h.current-h.lap_time).abs()-(h.fixed-h.lap_time).abs()).mean()})
+                               "mae_reduction_s": mae_gain(h, "current", "combined"),
+                               "calibrated_vs_race_s": mae_gain(h, "race", "calibrated"),
+                               "fixed_vs_combined_s": mae_gain(h, "combined", "fixed"),
+                               "fixed_vs_current_s": mae_gain(h, "current", "fixed")})
         work = windows[windows.split.eq(split)]
         joined = work[work.corner.eq(10)].merge(work[work.corner.eq(7)], on=LAP, suffixes=("_10", "_7"),
                                                 validate="one_to_one")
@@ -323,15 +314,8 @@ def paired_results(laps, windows):
 
 
 def run(session, out):
-    from ..core.car import Car
-    from ..models import grip
-    from .barcelona import save_setup
-    from .barcelona_conditions import factor_summary, fit_race_model, single_factor_runs
-    from .barcelona_fit import fit_path
-    from .model import circuit_model
-
-    if session.key != 11307:
-        raise ValueError("Barcelona calibration uses race session 11307")
+    if session.key != RACE:
+        raise ValueError(f"Barcelona calibration uses race session {RACE}")
     out.mkdir(parents=True, exist_ok=True)
     laps = split_laps(session)
     train, test = laps[laps.split.eq("train")], laps[~laps.split.eq("train")]
@@ -358,9 +342,9 @@ def run(session, out):
     conditions.to_csv(out / "race_conditions.csv")
     cal = replace(cal, traffic_loss=traffic_loss, traffic_reference=reference)
     print("Fitting powered-straight drag on training laps with fixed braking boundaries", flush=True)
-    cal, race_fit = fit_race_model(g.model, cal, train, conditions)
+    cal, race_fit, physical = fit_race_model(g.model, cal, train, conditions)
     race_fit.to_csv(out / "training_race_fit.csv", index=False)
-    pace, audit = barcelona_pace.fit_replay_pace(train, cal, g.model.line, g.model.zones, conditions)
+    pace, audit = barcelona_pace.fit_replay_pace(train, physical)
     pace.save(out / "stint_pace.json")
     audit.to_csv(out / "training_pace.csv", index=False)
     save_setup(out / "setup.npz", cal, g.model.line, g.model.zones)

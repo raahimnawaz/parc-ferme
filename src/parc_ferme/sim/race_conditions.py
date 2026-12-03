@@ -3,16 +3,16 @@
 import numpy as np
 import pandas as pd
 
-from ..models.pace import _robust_lstsq
+from ..laps import LAP_KEY as LAP
+from ..models.pace import CLEAR_AIR_S, _robust_lstsq
 from ..models.track_traffic import corner_gaps
-from .barcelona_sections import LAP
 
 WEATHER = ["air_temperature", "pressure", "humidity"]
 
 
 def exposure(gap):
     """Linear proximity from one at zero gap to zero at the S6 clear-air threshold."""
-    return np.clip(1 - gap/2, 0, 1)
+    return np.clip(1 - gap/CLEAR_AIR_S, 0, 1)
 
 
 def fit_traffic(minima, gaps, train, numbers):

@@ -2,27 +2,31 @@
 
 import pandas as pd
 
-from parc_ferme.models.stint_patterns import brake_pairs, braking_changes, measure, tyre_changes, tyre_resets
-from parc_ferme.paths import REPORTS
+from parc_ferme.models.pace import CLEAR_AIR_S
+from parc_ferme.models.stint_patterns import (
+    FERRARI,
+    brake_pairs,
+    braking_changes,
+    measure,
+    reset_sides,
+    tyre_changes,
+    tyre_resets,
+)
 from parc_ferme.session import Session
-
-OUT = REPORTS / "11307" / "stint_field"
+from parc_ferme.sim.barcelona import FIELD_DIR, RACE
 
 
 def reset_controls(phase, resets, roster):
     """Contrast each non-Ferrari stop with uninterrupted sets on the same compound and race laps."""
-    turn = phase[phase.corner.eq(10) & ~phase.driver.isin(["HAM", "LEC"])]
+    turn = phase[phase.corner.eq(10) & ~phase.driver.isin(FERRARI)]
     starts = roster.set_index(["driver", "stint_number"]).lap_start
     results = []
-    for stop in resets[~resets.driver.isin(["HAM", "LEC"])].itertuples():
+    for stop in resets[~resets.driver.isin(FERRARI)].itertuples():
         start = starts.loc[stop.driver, stop.new_stint]
         timed = turn[turn.compound.eq(stop.compound)].dropna(subset=["corner_time_s", "tyre_age"])
         if stop.traffic == "clear":
-            timed = timed[timed.corner_gap.ge(2)]
-        old = timed[timed.driver.eq(stop.driver) & timed.stint.eq(stop.new_stint-1)
-                    & timed.lap_number.between(start-7, start-1)]
-        new = timed[timed.driver.eq(stop.driver) & timed.stint.eq(stop.new_stint)
-                    & timed.lap_number.between(start, start+6)]
+            timed = timed[timed.corner_gap.ge(CLEAR_AIR_S)]
+        old, new = reset_sides(timed, stop.driver, stop.new_stint, start)
         target = pd.concat([old, new]).set_index("lap_number")
         field = timed[timed.driver.ne(stop.driver) & timed.lap_number.isin(target.index)]
         for (driver, stint), g in field.groupby(["driver", "stint"]):
@@ -45,8 +49,8 @@ def reset_controls(phase, resets, roster):
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
-    phase, windows, coverage = measure(Session(11307))
+    FIELD_DIR.mkdir(parents=True, exist_ok=True)
+    phase, windows, coverage = measure(Session(RACE))
     changes = tyre_changes(phase)
     resets = tyre_resets(phase, coverage)
     windows["gain_mj"] = windows.conditional_friction_low_mj - windows.whole_window_friction_low_mj
@@ -54,5 +58,5 @@ if __name__ == "__main__":
                        ("stint_changes", changes), ("matched_braking", brake_pairs(windows)),
                        ("same_compound_resets", resets), ("reset_controls", reset_controls(phase, resets, coverage)),
                        ("braking_changes", braking_changes(windows, phase))):
-        rows.to_csv(OUT / f"{name}.csv.gz", index=False)
-    print(OUT)
+        rows.to_csv(FIELD_DIR / f"{name}.csv.gz", index=False)
+    print(FIELD_DIR)

@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
-from .barcelona import fuel
+from ..laps import thirds
 from .barcelona_sections import SET
 
 # Age is in tens of laps and race progress in twenties. Ridge penalties shrink sparse
@@ -82,11 +82,10 @@ def fit(train, features=FEATURES):
     return model
 
 
-def fit_replay_pace(train, cal, line, zones, conditions):
+def fit_replay_pace(train, physical):
+    """Fit and validate the pace layer on the corrected replay's time for each training lap."""
     if train.empty or not train.split.eq("train").all():
         raise ValueError("replay pace requires training stints only")
-    physical = [cal.lap(line, zones, r.team, r.tyre_age, fuel(r.lap_number), revision="calibrated",
-                        conditions=conditions.loc[r.driver_number, r.lap_number]).lap_time for r in train.itertuples()]
     training = train.assign(calibrated=physical)
     return fit(training), validation(training)
 
@@ -112,11 +111,12 @@ def validation(train):
                 parts.append(sample)
             joined = pd.concat(parts)
             errors = []
-            for _, group in joined.sort_values("lap_number").groupby(SET):
-                k = len(group) // 3
-                if k >= 3:
+            for _, group in joined.groupby(SET):
+                early, late = thirds(group.lap_number)
+                if len(early) >= 3:
                     timing = group[["pred", "lap_time"]]
-                    change = timing.iloc[-k:].median() - timing.iloc[:k].median()
+                    change = (timing[group.lap_number.isin(late)].median()
+                              - timing[group.lap_number.isin(early)].median())
                     errors.append(change.pred - change.lap_time)
             rows.append(dict(fold=name, model=label, laps=len(joined), stints=len(errors),
                              lap_mae_s=(joined.pred-joined.lap_time).abs().mean(), change_mae_s=np.abs(errors).mean()))

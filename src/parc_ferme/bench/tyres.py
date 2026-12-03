@@ -11,6 +11,7 @@ from ..models import pace, tyres
 from ..sim.stint import forecast, pace_change, pace_forecast, simulate_stint
 
 TRAFFIC = ("under_1s", "1_to_2s")
+MIN_BENCH_RACES = 20
 
 
 def stagger(panel, starts, future):
@@ -108,10 +109,15 @@ def generate(template, future, response, shares, seed):
     return obs, got_dirty, truth, dirty, true_traffic, observed
 
 
-def audit(panel, future, starts, response, shares, circuit, car, races):
-    if races < 20:
-        raise ValueError("at least 20 calibration races are needed for a finite split-conformal 95% interval")
-    layouts = {"clustered": panel, "staggered": stagger(panel, starts, future)}
+def audit(panel, future, starts, response, shares, circuit, car, races, *, staggered=True):
+    """Split-conformal 95% radii from paired synthetic races. Seeds do not depend on the layout, so leaving out
+    the staggered stops does not change the clustered results."""
+    if races < MIN_BENCH_RACES:
+        raise ValueError(f"at least {MIN_BENCH_RACES} calibration races are needed for a finite split-conformal "
+                         "95% interval")
+    layouts = {"clustered": panel}
+    if staggered:
+        layouts["staggered"] = stagger(panel, starts, future)
     rows = []
     for layout, template in layouts.items():
         for i in range(2*races):

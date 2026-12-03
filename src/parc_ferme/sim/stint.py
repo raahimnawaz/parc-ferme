@@ -91,12 +91,18 @@ def confirmed_laps(laps, sets, pits, race_control):
     return lap_table(laps, known, pits, race_control, reconcile=False)
 
 
+def race_laps(session):
+    """The session's tyre sets, and every lap on a pit-confirmed set with its driver code."""
+    sets = tyre_transitions(session.stints, session.pit)
+    laps = confirmed_laps(session.laps, sets, session.pit, session.race_control)
+    laps["driver"] = laps.driver_number.map(session.acronyms)
+    return sets, laps
+
+
 def green_stint_laps(session, driver, stint):
     """Retrospective green laps on the selected set with pit-confirmed boundaries."""
-    sets = tyre_transitions(session.stints, session.pit)
-    confirmed = confirmed_laps(session.laps, sets, session.pit, session.race_control)
-    confirmed["driver"] = confirmed.driver_number.map(session.acronyms)
-    selected = confirmed[confirmed.green & confirmed.driver.eq(driver) & confirmed.stint_number.eq(stint)]
+    _, laps = race_laps(session)
+    selected = laps[laps.green & laps.driver.eq(driver) & laps.stint_number.eq(stint)]
     if selected.empty:
         raise ValueError(f"no confirmed green laps for {driver} on stint {stint}")
     return selected
@@ -189,7 +195,7 @@ def simulate_stint(model, car, response, wear, train, future, dirty, start_time,
     history = train[train.driver == future.driver.iloc[0]] if traffic_history is None else traffic_history
     exposure = history[["air_under", "air_near"]].mean().to_numpy()
     cla = car.cla_corner * np.exp(exposure @ dirty)
-    fuel = np.maximum(0., 70. - response.burn*(future.lap_number.to_numpy() - 1))
+    fuel = state.race_fuel(future.lap_number.to_numpy(), response.burn)
     times = []
     for log_mu, load in zip(relative_grip, fuel, strict=True):
         current = replace(car, mu=car.mu*np.exp(log_mu), fuel_kg=load, cla_corner=cla)
@@ -243,10 +249,10 @@ def prepare_panel(session, train, cutoff):
 
 
 def run(session, driver, stint, bench_races):
-    from ..bench.tyres import audit
+    from ..bench.tyres import MIN_BENCH_RACES, audit
 
-    if bench_races < 20:
-        raise ValueError("at least 20 races per calibration and audit split are required")
+    if bench_races < MIN_BENCH_RACES:
+        raise ValueError(f"at least {MIN_BENCH_RACES} races per calibration and audit split are required")
     train, future, actual, cutoff, starts = prepare(session, driver, stint)
     panel, dirty, shares, response, circuit, car, corners = prepare_panel(session, train, cutoff)
     if future.driver.iloc[0] not in panel.driver.unique():

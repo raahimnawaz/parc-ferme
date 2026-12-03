@@ -7,9 +7,9 @@ import pandas as pd
 from scipy.linalg import cho_factor, cho_solve
 from scipy.optimize import minimize
 
+from ..laps import LAP_KEY
 from .pace import TRAFFIC_BANDS_S
 
-LAP_KEY = ["driver_number", "lap_number"]
 TRACK_KNOT = 15  # fixed before the experiment, around Barcelona's main first-stop window
 
 

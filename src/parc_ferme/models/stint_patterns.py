@@ -3,29 +3,22 @@
 import numpy as np
 import pandas as pd
 
-from .. import warmup
 from ..core.car import Car, air_density
+from ..laps import LAP_KEY as LAP
+from ..laps import thirds
 from ..sim.barcelona import fuel
-from ..sim.stint import confirmed_laps, tyre_transitions
-from ..telemetry import corner_samples
-from . import brakes, corner_phases, track_traffic
-from .state import MAX_GAP_S
+from ..sim.stint import race_laps
+from . import brakes, corner_phases
+from .pace import CLEAR_AIR_S
 
-LAP = ["driver_number", "lap_number"]
 SET = ["driver", "stint", "compound"]
-PHASE = ["corner_time_s", "entry_to_apex_s", "apex_kph", "apex_to_exit_s"]
+FERRARI = ("HAM", "LEC")
 
 
 def measure(session, *, fuel_cases=None):
-    sets = tyre_transitions(session.stints, session.pit)
-    laps = confirmed_laps(session.laps, sets, session.pit, session.race_control)
-    selected = laps[laps.green].copy()
-    selected["driver"] = selected.driver_number.map(session.acronyms)
-    race = warmup.laps(session)
-    ref, corners, samples = corner_samples(session, race[race.green], selected, MAX_GAP_S)
-    fractions = {n: ref.lap_distance(s)/ref.length for n, s in corners.items()}
-    traffic = track_traffic.corner_gaps(session.location, selected, ref, fractions)
-    phase = corner_phases.passages(selected, ref, corners, samples, traffic)
+    sets, laps = race_laps(session)
+    selected = laps[laps.green]
+    ref, corners, samples, phase = corner_phases.field_passages(session, selected)
     print(f"Measured {len(phase)} corner passages", flush=True)
     wx = session.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
@@ -62,19 +55,16 @@ def tyre_changes(phase):
             working = group.copy()
             if label == "clear":
                 # Preserve the original lap thirds and remove unsupported observations within them.
-                working.loc[~working.corner_gap.ge(2), PHASE] = np.nan
+                working.loc[~working.corner_gap.ge(CLEAR_AIR_S), corner_phases.PHASE_METRICS] = np.nan
             result = corner_phases.stint_change(working)
             records.append(result.assign(**dict(zip(SET, key, strict=True)), traffic=label))
     return pd.concat(records, ignore_index=True)
 
 
 def brake_pairs(windows):
-    # One uninterrupted, assigned window at each corner on the same driver-lap.
-    # Exclude a split window even when just one of its pieces has intact boundaries.
+    """Usable work bounds at each braking corner, side by side for the same driver-lap."""
     keys = ["fuel_case", *SET, "lap_number", "corner"]
-    unique = ~windows.duplicated(keys, keep=False)
-    good = windows[unique & windows.friction_bounds_compatible & ~windows.gap_before
-                   & ~windows.gap_after & windows.corner.isin([1, 7, 10])]
+    good = windows[brakes.usable_windows(windows, keys) & windows.corner.isin(brakes.BRAKE_CORNERS)]
     wide = good.pivot(index=keys[:-1], columns="corner", values=["brake_work_low_mj", "brake_work_high_mj"])
     wide.columns = [f"{metric}_t{int(n)}" for metric, n in wide.columns]
     return wide.reset_index()
@@ -111,17 +101,22 @@ def pair_summary(pairs):
     return pd.DataFrame(records)
 
 
+def reset_sides(passages, driver, stint, start):
+    """A driver's passages on the seven race laps before a stop and the seven from it, on the old and new set."""
+    own = passages[passages.driver.eq(driver)]
+    return (own[own.stint.eq(stint-1) & own.lap_number.between(start-7, start-1)],
+            own[own.stint.eq(stint) & own.lap_number.between(start, start+6)])
+
+
 def tyre_resets(phase, roster):
     """Compare Turn 10 on the seven race laps either side of a confirmed same-compound change."""
     records = []
     turn = phase[phase.corner.eq(10)]
     for row in roster[roster.confirmed & roster.stint_number.gt(1)].itertuples():
-        driver = turn[turn.driver.eq(row.driver) & turn.compound.eq(row.compound)]
-        old = driver[driver.stint.eq(row.stint_number-1) & driver.lap_number.between(row.lap_start-7, row.lap_start-1)]
-        new = driver[driver.stint.eq(row.stint_number) & driver.lap_number.between(row.lap_start, row.lap_start+6)]
+        old, new = reset_sides(turn[turn.compound.eq(row.compound)], row.driver, row.stint_number, row.lap_start)
         for label in ("all", "clear"):
-            before = old if label == "all" else old[old.corner_gap.ge(2)]
-            after = new if label == "all" else new[new.corner_gap.ge(2)]
+            before = old if label == "all" else old[old.corner_gap.ge(CLEAR_AIR_S)]
+            after = new if label == "all" else new[new.corner_gap.ge(CLEAR_AIR_S)]
             before, after = (g.dropna(subset=["corner_time_s", "tyre_age"]) for g in (before, after))
             if min(len(before), len(after)) < 3 or after.tyre_age.median() >= before.tyre_age.median():
                 continue
@@ -135,19 +130,17 @@ def tyre_resets(phase, roster):
 def braking_changes(windows, phase):
     """Compare sampled Turn 10 work over the same early and late groups as the tyre analysis."""
     keys = ["driver", "lap_number", "corner", "fuel_case"]
-    t10 = windows[windows.corner.eq(10) & ~windows.duplicated(keys, keep=False)
-                  & windows.friction_bounds_compatible & ~windows.gap_before & ~windows.gap_after]
+    t10 = windows[windows.corner.eq(10) & brakes.usable_windows(windows, keys)]
+    metrics = ["brake_work_low_mj", "brake_work_high_mj", "conditional_friction_low_mj", "brake_entry_kph"]
     records = []
     for key, group in phase[phase.corner.eq(10)].groupby(SET):
         driver, stint, _ = key
-        nums = np.sort(group.lap_number.unique())
-        third = len(nums)//3
+        early_laps, late_laps = thirds(group.lap_number)
         selection = t10[t10.driver.eq(driver) & t10.stint.eq(stint)]
         for case, g in selection.groupby("fuel_case"):
-            early, late = g[g.lap_number.isin(nums[:third])], g[g.lap_number.isin(nums[len(nums)-third:])]
+            early, late = g[g.lap_number.isin(early_laps)], g[g.lap_number.isin(late_laps)]
             if min(len(early), len(late)) < 3:
                 continue
-            metrics = ["brake_work_low_mj", "brake_work_high_mj", "conditional_friction_low_mj", "brake_entry_kph"]
             change = late[metrics].median() - early[metrics].median()
             records.append({**dict(zip(SET, key, strict=True)), "fuel_case": case, "early": len(early),
                             "late": len(late), **change.add_prefix("change_").to_dict()})

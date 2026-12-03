@@ -6,8 +6,19 @@ from numba import njit
 from ..core.car import G, rules
 
 MAX_GAP_S = .8
+START_FUEL_KG = 70.
 MIN_COVERAGE = .95
 BANDWIDTH_S = .30
+
+
+def max_travel_m(dt):
+    """Farthest a car can plausibly move between position samples dt apart, with 5 m of position noise."""
+    return 115*dt + 5
+
+
+def race_fuel(lap_number, burn_kg_per_lap):
+    """Fuel at the start of a race lap for a constant burn from the assumed starting load."""
+    return np.maximum(0., START_FUEL_KG - burn_kg_per_lap * (lap_number - 1))
 
 
 def fuel(t, throttle, rpm, duration):

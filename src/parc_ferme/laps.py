@@ -4,6 +4,9 @@ import numpy as np
 import pandas as pd
 
 OUTLIER_FACTOR = 1.07
+LAP_KEY = ["driver_number", "lap_number"]
+TIMING_COLUMNS = {"lap_duration": "lap_time", "duration_sector_1": "s1", "duration_sector_2": "s2",
+                  "duration_sector_3": "s3"}
 
 
 def neutralisation_periods(race_control: pd.DataFrame) -> list[tuple]:
@@ -80,8 +83,7 @@ def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
               race_control: pd.DataFrame, *, reconcile: bool = True) -> pd.DataFrame:
     if reconcile:
         stints, _ = reconcile_stints(stints, pit, laps)
-    t = laps.rename(columns={"lap_duration": "lap_time", "duration_sector_1": "s1",
-                             "duration_sector_2": "s2", "duration_sector_3": "s3"})
+    t = laps.rename(columns=TIMING_COLUMNS)
     t = t[["driver_number", "lap_number", "date_start", "lap_time", "s1", "s2", "s3",
            "i1_speed", "i2_speed", "st_speed", "is_pit_out_lap"]].copy()
 
@@ -120,3 +122,10 @@ def within_stint_slope(t: pd.DataFrame, x: str = "tyre_age", y: str = "lap_time"
     resid = yc - slope * xc
     stderr = float(np.sqrt((resid ** 2).sum() / (n - k - 1) / sxx))
     return slope, stderr, n
+
+
+def thirds(lap_numbers):
+    """The first and last third of the distinct laps, equal in size, for early-versus-late stint changes."""
+    laps = np.unique(lap_numbers)
+    k = len(laps) // 3
+    return laps[:k], laps[len(laps)-k:]

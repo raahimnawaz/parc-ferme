@@ -6,10 +6,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from parc_ferme.paths import REPORTS
+from parc_ferme.sim.barcelona import BACKTEST_DIR
 from parc_ferme.sim.barcelona_sections import section_budget
-
-OUT = REPORTS / "11307" / "lap_backtest"
 
 
 def plot(data, names):
@@ -39,9 +37,9 @@ def plot(data, names):
 
 
 if __name__ == "__main__":
-    laps = pd.read_csv(OUT / "lap_predictions.csv")
-    sections = pd.read_csv(OUT / "section_predictions.csv")
+    laps = pd.read_csv(BACKTEST_DIR / "lap_predictions.csv")
+    sections = pd.read_csv(BACKTEST_DIR / "section_predictions.csv")
     data = section_budget(laps, sections)
-    data.to_csv(OUT / "time_budget.csv", index=False)
-    names = pd.read_csv(OUT / "section_geometry.csv").section.tolist()
+    data.to_csv(BACKTEST_DIR / "time_budget.csv", index=False)
+    names = pd.read_csv(BACKTEST_DIR / "section_geometry.csv").section.tolist()
     plot(data, names + ["Unallocated"])

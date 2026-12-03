@@ -65,26 +65,26 @@ def sim(args) -> int:
 
 
 def barca_backtest(args) -> int:
+    from .sim.barcelona import BACKTEST_DIR, RACE
     from .sim.barcelona_backtest import run
 
-    out = REPORTS / "11307" / "lap_backtest"
-    run(Session(11307), out)
-    print(f"Report written to {out}")
+    run(Session(RACE), BACKTEST_DIR)
+    print(f"Report written to {BACKTEST_DIR}")
     return 0
 
 
 def barca_lap(args) -> int:
     import pandas as pd
 
-    from .sim.barcelona import fuel, load_setup
+    from .sim.barcelona import BACKTEST_DIR, CONDITIONED, RACE, VARIANTS, fuel, load_setup
     from .sim.barcelona_pace import PaceModel
     from .sim.race_conditions import load_inputs
 
-    out = REPORTS / "11307" / "lap_backtest"
+    out = BACKTEST_DIR
     path = out / "setup.npz"
     if not path.is_file():
         raise SystemExit("Run parc-ferme barca-backtest once to fit the Barcelona setup.")
-    session = Session(11307)
+    session = Session(RACE)
     teams = {name: session.teams[n] for n, name in session.acronyms.items()}
     if args.driver not in teams:
         raise SystemExit(f"Unknown Barcelona driver {args.driver}")
@@ -92,12 +92,13 @@ def barca_lap(args) -> int:
         raise SystemExit("Race lap is outside the Barcelona race distance.")
     cal, line, zones = load_setup(path)
     mass = fuel(args.lap_number) if args.fuel is None else args.fuel
-    if args.model in ("race", "calibrated", "fixed") and cal.path is None:
+    tyres, braking, revision = VARIANTS["combined" if args.model == "s6-s7" else args.model]
+    if revision != "original" and cal.path is None:
         raise SystemExit("Run parc-ferme barca-backtest to fit the Barcelona path correction.")
     row = None
-    if args.model == "calibrated" and cal.race_drag_m2 is None:
+    if revision == "calibrated" and cal.race_drag_m2 is None:
         raise SystemExit("Run parc-ferme barca-backtest to fit the revised race model.")
-    if args.model in ("race", "calibrated"):
+    if revision in CONDITIONED:
         if not (out / "race_conditions.csv").is_file() or cal.traffic_loss is None:
             raise SystemExit("Run parc-ferme barca-backtest to fit the traffic response and save lap weather.")
         inputs = load_inputs(out)
@@ -105,13 +106,12 @@ def barca_lap(args) -> int:
         if (number, args.lap_number) not in inputs.index:
             raise SystemExit("This race replay requires a confirmed green lap with weather and traffic coverage.")
         row = inputs.loc[number, args.lap_number]
-    lap = cal.lap(line, zones, teams[args.driver], args.tyre_age, mass,
-                  tyres=args.model != "current", braking=args.model != "current",
-                  revision=args.model if args.model in ("race", "calibrated", "fixed") else "original", conditions=row)
+    lap = cal.lap(line, zones, teams[args.driver], args.tyre_age, mass, tyres=tyres, braking=braking,
+                  revision=revision, conditions=row)
     print(f"{args.driver} race lap {args.lap_number}, tyre age {args.tyre_age}, fuel {mass:.1f} kg: "
           f"{lap.lap_time:.3f} s")
     pace_fit = out / "stint_pace.json"
-    if args.model == "calibrated" and pace_fit.is_file():
+    if revision == "calibrated" and pace_fit.is_file():
         roster = pd.read_csv(out / "split.csv")
         forecast = roster[roster.driver.eq(args.driver) & roster.lap_number.eq(args.lap_number)].assign(
             tyre_age=args.tyre_age)
@@ -311,9 +311,10 @@ def tyre_backtest(args) -> int:
     from functools import partial
 
     from .bench.stint_field import MODELS, field_test, fit_stop, race_traffic
+    from .bench.tyres import MIN_BENCH_RACES
 
-    if 0 < args.bench_races < 20:
-        print("at least 20 races per calibration and audit split are required", file=sys.stderr)
+    if 0 < args.bench_races < MIN_BENCH_RACES:
+        print(f"at least {MIN_BENCH_RACES} races per calibration and audit split are required", file=sys.stderr)
         return 1
     out = REPORTS / str(args.session_key)
     try:

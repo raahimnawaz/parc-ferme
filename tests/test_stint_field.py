@@ -165,7 +165,7 @@ def test_a_calibration_that_fails_leaves_the_stop_scored_without_an_interval(mon
     monkeypatch.setattr(field.stint, "prepare_panel", lambda *args: (None,)*7)
     monkeypatch.setattr(field, "compare", lambda *args: ("forecast", {"training_laps": 9}))
 
-    def fails(*args):
+    def fails(*args, **kwargs):
         raise ValueError("stint wear fit did not converge: ABNORMAL")
     monkeypatch.setattr(field, "audit", fails)
     pred, stats = field.fit_stop(None, "VER", 2, bench_races=100)

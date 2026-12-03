@@ -6,9 +6,12 @@ from scipy.integrate import cumulative_trapezoid
 from scipy.spatial import cKDTree
 
 from ..core.track import FEED_UNITS_PER_M
-from ..models.state import MAX_GAP_S
+from ..laps import LAP_KEY as LAP
+from ..laps import thirds
+from ..models.state import MAX_GAP_S, max_travel_m
+from ..telemetry import moving_fixes
+from .barcelona import SHOWCASE
 
-LAP = ["driver_number", "lap_number"]
 SET = ["driver_number", "stint_number"]
 
 # Intermediates lie on either side of complexes. The timing line closes the partition.
@@ -27,6 +30,12 @@ def segment_sums(trace, length, increments, starts, ends):
 
 def gate_times(model, trace, gates):
     return segment_sums(trace, model.line.length, trace.t_step, gates.start, gates.end)
+
+
+def brake_work(model, trace, windows):
+    """Simulated wheel braking work [MJ] between each window's projected start and end."""
+    return segment_sums(trace, model.line.length, trace.wheel_brake_kw * trace.t_step / 1000,
+                        windows.start, windows.end)
 
 
 def section_gates(model):
@@ -49,7 +58,7 @@ def crossing_times(t, distance, gates, duration):
         if len(hits) == 1:
             i = hits[0]
             dt = t[i+1] - t[i]
-            if 0 < dt <= MAX_GAP_S and right[i]-left[i] <= 115*dt + 5:
+            if 0 < dt <= MAX_GAP_S and right[i]-left[i] <= max_travel_m(dt):
                 times[j] = t[i] + dt * (gate-left[i]) / (right[i]-left[i])
     return times
 
@@ -88,8 +97,7 @@ def section_observations(session, model, laps, gates, *, controls=False):
     edges = np.r_[0., gates.end]
     rows = []
     for driver, group in laps.groupby("driver_number"):
-        loc = session.location[session.location.driver_number.eq(driver)]
-        loc = loc[(loc.x.ne(0) | loc.y.ne(0))].sort_values("date")
+        loc = moving_fixes(session.location[session.location.driver_number.eq(driver)]).sort_values("date")
         cd = session.car_data[session.car_data.driver_number.eq(driver)].sort_values("date")
         x, y = loc.x.to_numpy()/FEED_UNITS_PER_M, loc.y.to_numpy()/FEED_UNITS_PER_M
         _, ix = tree.query(np.c_[x, y])
@@ -133,19 +141,17 @@ def section_observations(session, model, laps, gates, *, controls=False):
 
 def section_budget(laps, sections):
     """Include the residual over unobserved sections so each split adds to its actual mean lap error."""
-    models = [m for m in ("current", "combined", "blend", "distance", "fixed", "race", "calibrated") if m in laps]
+    driver, lap = SHOWCASE
     tables = []
     subsets = {"held-out drivers": laps[laps.split.eq("driver")], "held-out stints": laps[laps.split.eq("stint")],
-               "all held-out laps": laps, "HAM 44": laps[laps.driver.eq("HAM") & laps.lap_number.eq(44)]}
+               "all held-out laps": laps, f"{driver} {lap}": laps[laps.driver.eq(driver) & laps.lap_number.eq(lap)]}
     for label, g in subsets.items():
         selection = sections.merge(g[LAP], on=LAP, validate="many_to_one")
         known = selection.dropna(subset=["observed_s"])
-        groups = known.groupby("section", sort=False)
-        table = groups.size().rename("timed_laps").to_frame()
-        for model in models:
-            table[model] = (known.observed_s-known[model]).groupby(known.section).sum()/len(g)
+        table = known.groupby("section", sort=False).size().rename("timed_laps").to_frame()
         unresolved = {}
-        for model in models:
+        for model in ("current", "combined", "blend", "distance", "fixed", "race", "calibrated"):
+            table[model] = (known.observed_s-known[model]).groupby(known.section).sum()/len(g)
             unresolved[model] = (g.lap_time-g[model]).mean()-table[model].sum()
         # Count laps with at least one unsupported gate.
         unresolved["timed_laps"] = len(g)-int(known.groupby(LAP).size().eq(sections.section.nunique()).sum())
@@ -156,20 +162,20 @@ def section_budget(laps, sections):
 
 def final_section_errors(laps, sections):
     """Score supported gates and use the official green-lap thirds for each tyre set."""
-    laps = laps[laps.split.eq("stint")].sort_values("lap_number")
+    laps = laps[laps.split.eq("stint")]
     timed = sections[sections.split.eq("stint")].dropna(subset=["observed_s"]).copy()
     timed["bias_s"] = timed.calibrated - timed.observed_s
     timed["abs_s"] = timed.bias_s.abs()
     timed["path_abs_s"] = (timed.fixed - timed.observed_s).abs()
     changes = []
     for key, group in laps.groupby(SET):
-        k = len(group) // 3
-        if k < 3:
+        early_laps, late_laps = thirds(group.lap_number)
+        if len(early_laps) < 3:
             continue
         same_set = timed[timed.driver_number.eq(key[0]) & timed.stint_number.eq(key[1])]
         for section, samples in same_set.groupby("section"):
-            early = samples[samples.lap_number.isin(group.lap_number.iloc[:k])]
-            late = samples[samples.lap_number.isin(group.lap_number.iloc[-k:])]
+            early = samples[samples.lap_number.isin(early_laps)]
+            late = samples[samples.lap_number.isin(late_laps)]
             if min(len(early), len(late)) >= 3:
                 delta = late[["calibrated", "observed_s"]].median() - early[["calibrated", "observed_s"]].median()
                 changes.append((section, abs(delta.calibrated - delta.observed_s)))

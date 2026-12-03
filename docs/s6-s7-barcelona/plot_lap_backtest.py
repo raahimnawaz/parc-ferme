@@ -6,9 +6,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from parc_ferme.paths import REPORTS
+from parc_ferme.sim.barcelona import BACKTEST_DIR
 
-rows = pd.read_csv(REPORTS / "11307" / "lap_backtest" / "stint_changes.csv")
+rows = pd.read_csv(BACKTEST_DIR / "stint_changes.csv")
 rows = rows[rows.metric.eq("lap")]
 fig, axes = plt.subplots(1, 2, figsize=(10, 6.6), sharex=True)
 fig.subplots_adjust(left=.12, right=.98, top=.82, bottom=.14, wspace=.35)

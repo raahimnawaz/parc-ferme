@@ -160,7 +160,7 @@ def fit_stop(session, driver, number, bench_races=0):
     if bench_races:
         # The point forecast stands without an interval, so a failed calibration must not unscore the stop.
         try:
-            bench = audit(panel, future, starts, response, shares, circuit, car, bench_races)
+            bench = audit(panel, future, starts, response, shares, circuit, car, bench_races, staggered=False)
         except ValueError as error:
             stats["interval_unavailable"] = str(error)
         else:

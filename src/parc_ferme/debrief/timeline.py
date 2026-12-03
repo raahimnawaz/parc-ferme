@@ -4,13 +4,14 @@ import numpy as np
 import pandas as pd
 
 from ..core.track import FEED_UNITS_PER_M
+from ..laps import LAP_KEY, TIMING_COLUMNS
 from ..models.state import MAX_GAP_S
+from ..telemetry import moving_fixes
 
 
 def race_timeline(session, laps):
     result, traces = {}, {}
-    locations = session.location.dropna(subset=["date", "x", "y"])
-    locations = locations[(locations.x != 0) | (locations.y != 0)]
+    locations = moving_fixes(session.location.dropna(subset=["date", "x", "y"]))
     samples = session.car_data.dropna(subset=["date", "speed"])
     speeds = {d: g.sort_values("date") for d, g in samples.groupby("driver_number")}
     positions = {}
@@ -28,11 +29,9 @@ def race_timeline(session, laps):
         positions[number] = xy
 
     # Keep the final untimed attempts of retired cars even when the tyre-set feed stops early.
-    keys = ["driver_number", "lap_number"]
-    timing = session.laps.rename(columns={"lap_duration": "lap_time", "duration_sector_1": "s1",
-                                          "duration_sector_2": "s2", "duration_sector_3": "s3"})
+    timing = session.laps.rename(columns=TIMING_COLUMNS)
     context = ["stint_number", "compound", "tyre_age", "pit_in", "green", "neutralisation", "neutralised_s"]
-    rows = timing.merge(laps[[*keys, *context]], on=keys, how="left", validate="one_to_one")
+    rows = timing.merge(laps[[*LAP_KEY, *context]], on=LAP_KEY, how="left", validate="one_to_one")
     for number, group in rows.groupby("driver_number"):
         code = session.acronyms[number]
         result[code], traces[code] = [], {}

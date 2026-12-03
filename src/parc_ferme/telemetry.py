@@ -6,6 +6,11 @@ import pandas as pd
 CHANNELS = ("speed", "throttle", "brake", "n_gear", "rpm")
 
 
+def moving_fixes(location: pd.DataFrame) -> pd.DataFrame:
+    """Position samples without the feed's (0, 0) placeholder."""
+    return location[(location.x != 0) | (location.y != 0)]
+
+
 def lap_trace(car_data: pd.DataFrame, start: pd.Timestamp, duration: float) -> pd.DataFrame:
     """Samples of one driver's car data inside [start, start + duration], with the speed
     interpolated onto both ends, time in seconds from the line and distance in metres."""
@@ -56,8 +61,7 @@ def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.Data
 
     tree = cKDTree(np.c_[ref.x, ref.y])
     cd_by = {d: g.sort_values("date") for d, g in car_data.groupby("driver_number")}
-    loc = location[(location.x != 0) | (location.y != 0)]
-    lo_by = {d: g.sort_values("date") for d, g in loc.groupby("driver_number")}
+    lo_by = {d: g.sort_values("date") for d, g in moving_fixes(location).groupby("driver_number")}
     keep = [c for c in ("driver", "team", "compound", "tyre_age") if c in laps]
     parts = []
     for w in laps.itertuples():
@@ -102,8 +106,7 @@ def corner_samples(session, green, selected, max_location_gap_s):
     """Project corner markers and selected lap telemetry onto the session's green-lap reference."""
     from .core.track import Registration, driven_line
 
-    locations = session.location
-    locations = locations[(locations.x != 0) | (locations.y != 0)]
+    locations = moving_fixes(session.location)
     ref, _ = driven_line(session.circuit.name, locations, green)
     markers = session.circuit.corners
     positions, _ = Registration.identity().project(ref, markers.x_m.to_numpy(), markers.y_m.to_numpy())

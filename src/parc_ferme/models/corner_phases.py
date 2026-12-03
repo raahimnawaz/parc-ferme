@@ -4,11 +4,14 @@ import numpy as np
 import pandas as pd
 
 from .. import warmup
+from ..laps import thirds
 from ..sim.stint import green_stint_laps
 from ..telemetry import corner_samples
 from . import track_traffic
 from .grip import FLAT_OUT_THROTTLE
-from .state import MAX_GAP_S
+from .state import MAX_GAP_S, max_travel_m
+
+PHASE_METRICS = ["corner_time_s", "entry_to_apex_s", "apex_kph", "apex_to_exit_s"]
 
 
 def phase_window(samples, marker, length, entry_m, exit_m):
@@ -29,7 +32,7 @@ def phase_window(samples, marker, length, entry_m, exit_m):
     window = slice(left, right+2)
     dt, ds = np.diff(t[window]), np.diff(d[window])
     if (not np.isfinite(d[window]).all() or not np.isfinite(v[window]).all() or np.any(v[window] <= 0)
-            or not np.all((dt > 0) & (dt <= MAX_GAP_S)) or not np.all((ds >= 0) & (ds < 115*dt + 5))):
+            or not np.all((dt > 0) & (dt <= MAX_GAP_S)) or not np.all((ds >= 0) & (ds < max_travel_m(dt)))):
         return {"status": "unsupported_telemetry"}
 
     def at(gate, i, values):
@@ -56,22 +59,30 @@ def phase_window(samples, marker, length, entry_m, exit_m):
             "entry_to_apex_s": apex-start, "apex_to_exit_s": end-apex}
 
 
-def analyse(session, driver, stint):
+def corner_gates(positions, length):
+    """Entry and exit gates up to 100 m from each sorted marker. Neighbouring corners share at most a
+    midpoint, including across the timing line."""
+    gaps = (positions.to_numpy() - np.roll(positions, 1)) % length
+    return np.minimum(100., gaps/2), np.minimum(100., np.roll(gaps, -1)/2)
+
+
+def field_passages(session, selected):
+    """Corner passages of the selected laps on the reference line of the session's green laps."""
     laps = warmup.laps(session)
-    selected = green_stint_laps(session, driver, stint)
     ref, corners, samples = corner_samples(session, laps[laps.green], selected, MAX_GAP_S)
     fractions = {n: ref.lap_distance(s)/ref.length for n, s in corners.items()}
     traffic = track_traffic.corner_gaps(session.location, selected, ref, fractions)
-    return passages(selected, ref, corners, samples, traffic)
+    return ref, corners, samples, passages(selected, ref, corners, samples, traffic)
+
+
+def analyse(session, driver, stint):
+    return field_passages(session, green_stint_laps(session, driver, stint))[-1]
 
 
 def passages(selected, ref, corners, samples, traffic):
     """Measure each selected driver-lap against the same gates and observed traffic."""
     positions = corners.sort_values()
-    # Neighbouring corners share at most a midpoint, including across the timing line.
-    gaps = (positions.to_numpy() - np.roll(positions, 1)) % ref.length
-    entries = np.minimum(100., gaps/2)
-    exits = np.minimum(100., np.roll(gaps, -1)/2)
+    entries, exits = corner_gates(positions, ref.length)
     by_lap = {key: group for key, group in samples.groupby(["driver_number", "lap_number"], sort=False)}
     rows = []
     for lap in selected.itertuples():
@@ -91,19 +102,17 @@ def passages(selected, ref, corners, samples, traffic):
 
 def stint_change(rows):
     """Compare the first and last third of green laps, with the same lap selection at every corner."""
-    laps = np.sort(rows.lap_number.unique())
-    third = len(laps) // 3
-    early, late = laps[:third], laps[len(laps)-third:]
-    metrics = ["corner_time_s", "entry_to_apex_s", "apex_kph", "apex_to_exit_s"]
+    laps = np.unique(rows.lap_number)
+    early, late = thirds(laps)
     summaries = []
     for corner, group in rows.groupby("corner"):
-        record = {"corner": corner, "green_laps": len(laps), "laps_per_group": third}
+        record = {"corner": corner, "green_laps": len(laps), "laps_per_group": len(early)}
         medians = {}
         for label, numbers in (("early", early), ("late", late)):
             part = group[group.lap_number.isin(numbers)]
             record[f"{label}_timed"] = int(part.corner_time_s.count())
             record[f"{label}_split"] = int(part.apex_kph.count())
-            medians[label] = part[metrics].median().where(part[metrics].count() >= 3)
+            medians[label] = part[PHASE_METRICS].median().where(part[PHASE_METRICS].count() >= 3)
         record.update((medians["late"] - medians["early"]).add_prefix("change_").to_dict())
         summaries.append(record)
     return pd.DataFrame(summaries)

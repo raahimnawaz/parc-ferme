@@ -8,7 +8,7 @@ function createRaceTimeline(D, { select, escape, viewBox, outline }) {
   const tags = r => [r.pitIn && 'Pit in', r.pitOut && 'Pit out', r.phase, r.lap === 1 && 'Race start'].filter(Boolean);
   const band = r => r.phase ? '#ffcc52' : r.pitIn || r.pitOut ? '#bfa2fb' : '#76d8cf';
   const speedColours = ['#a88af4', '#63a2e9', '#63d9ca', '#e0ef9d'];
-  let code, number, generation = 0;
+  let code, generation = 0;
 
   function drawChart(rows) {
     const w = Math.max(chart.clientWidth, 260), h = 205, left = 40, right = 14, top = 13, bottom = 28;
@@ -123,11 +123,11 @@ function createRaceTimeline(D, { select, escape, viewBox, outline }) {
   }
 
   function draw(selected, lap) {
-    code = selected; number = lap; generation++;
+    code = selected; generation++;
     const rows = D.timeline[code];
     driver.value = code;
     picker.replaceChildren(new Option('Pick a lap', ''), ...rows.map(r => new Option('Lap '+r.lap+' · '+clock(r.time), r.lap)));
-    const r = rows.find(row => row.lap === number);
+    const r = rows.find(row => row.lap === lap);
     picker.value = r ? String(r.lap) : '';
     detail.hidden = !r; overview.hidden = Boolean(r);
     if (r) showLap(r, generation); else showOverview(rows);
