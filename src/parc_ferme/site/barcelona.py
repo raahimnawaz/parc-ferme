@@ -84,6 +84,68 @@ def final_stints_card(study):
       for at least 80% of the passage and use the valid duration as their denominator.</p>{driving}</details></div>"""
 
 
+def compound_panel(study):
+    fit = study.get("compound_grip")
+    if not fit:
+        return ""
+    curves = fit["curves"]
+    low = min(min(c["mu"]) for c in curves.values())
+    high = max(max(c["mu"]) for c in curves.values())
+    span = max(high-low, .001)
+    last = max(c["age"][-1] for c in curves.values())
+    def x(age):
+        return 44 + 292*(age-1)/max(1, last-1)
+
+    def y(mu):
+        return 132 - 112*(mu-low)/span
+
+    svg = []
+    for value in [low, low+span/2, low+span]:
+        svg.append(f'<path d="M44 {y(value)}h292" stroke="var(--line)"/>'
+                   f'<text x="39" y="{y(value)+4}" text-anchor="end">{value:.3f}</text>')
+    for age in sorted({1, 5, 10, 15, 20, last}):
+        if age <= last:
+            svg.append(f'<text x="{x(age)}" y="151" text-anchor="middle">{age}</text>')
+    keys = []
+    for name, colour, dash in [("SOFT", "var(--s1)", ""), ("MEDIUM", "var(--s3)", "7 3"),
+                               ("HARD", "var(--ink)", "2 3")]:
+        c = curves[name]
+        points = " ".join(f"{x(a):.2f},{y(mu):.2f}" for a, mu in zip(c["age"], c["mu"], strict=True))
+        svg.append(f'<polyline points="{points}" fill="none" stroke="{colour}" stroke-width="2.5" '
+                   f'stroke-dasharray="{dash}"><title>{name.title()} effective grip</title></polyline>')
+        keys.append(f'<li style="--compound:{colour}"><b>{name.title()}</b> · ages {c["age"][0]:g}–{c["age"][-1]:g}'
+                    f'<br>μ {c["mu"][0]:.3f} → {c["mu"][-1]:.3f} · {c["sets"]} training sets'
+                    f'<br>Grip loss {c["loss_pct"]:.2f}% per lap</li>')
+    rows = [[{"driver": "Drivers", "stint": "Final stints"}[r["split"]], r["metric"], r["n"],
+             f'{r["shared"]:.3f}', f'{r["compound"]:.3f}'] for r in fit["scores"]]
+    scores = table(["Held out", "Metric", "Count", "Shared μ", "Compound μ"], rows)
+    checks = table(["Held out", "Compound", "Laps", "Shared μ (s)", "Compound μ (s)"],
+                   [["Drivers" if r["split"] == "driver" else "Final stints", r["tyre"].title(), r["n"],
+                     f'{r["shared"]:.3f}', f'{r["compound"]:.3f}'] for r in fit["by_compound"]])
+    sensitivity = table(["Compound", "Estimated loss per lap", "Leaving out one set"],
+                        [[name.title(), f'{c["loss_pct"]:.2f}%',
+                          f'{c["loss_range"][0]:.2f}% to {c["loss_range"][1]:.2f}%']
+                         for name, c in curves.items()])
+    return f"""<section class="stint-panel compound-panel"><div class="stint-heading"><h2>Grip by compound</h2>
+      <span>Estimated · field reference car</span></div><div class="compound-layout"><figure>
+      <figcaption>Effective friction coefficient (μ)</figcaption>
+      <svg role="img" aria-label="Effective friction coefficient versus tyre age for soft, medium and hard sets"
+        viewBox="0 0 354 158">{''.join(svg)}</svg><figcaption>Tyre age in laps</figcaption></figure>
+      <ul>{''.join(keys)}</ul></div><details><summary>Fit and held-out comparison</summary>
+      <p>Five corner sections supply measured traversal times. The fit adjusts the shared grip curve for each
+      compound using training laps, accounting for the model’s team, fuel, traffic and weather inputs.
+      Persistent timing offsets are removed by section. Pace management and racing-line differences can still
+      affect the estimates. Absolute μ depends on the assumed car and aerodynamic load.</p>
+      <p>Curves span observed training ages. Beyond that range the test keeps the nearest fitted correction
+      and continues the shared ageing rate. The stint replay above uses the shared curve.</p>
+      <p>Mean absolute errors on the same held-out laps. Timing errors are in seconds.
+      Brake-work error is the distance outside the telemetry-derived interval in MJ.</p>{scores}
+      <h3>Lap-time error by compound</h3>{checks}
+      <h3>Sensitivity to the training sets</h3><p>Range of estimated grip loss per lap when each
+      training set of that compound is omitted in turn, keeping the shared calibration fixed.</p>
+      {sensitivity}</details></section>"""
+
+
 def trend_panels():
     return """<div class="stint-charts stint-trends">
       <section class="stint-panel wear-panel" aria-labelledby="wearHeading">
@@ -188,6 +250,7 @@ def workspace(d):
       <div class="stint-axis" id="tyreAxis"></div>
     </section>
     {trends}
+    {compound_panel(study)}
     <div class="stint-charts">
       <section class="stint-panel pace-panel">
         <div class="stint-heading"><h2>Stint pace</h2><span>Recorded · seconds</span></div>
