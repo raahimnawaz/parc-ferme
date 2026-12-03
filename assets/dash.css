@@ -275,3 +275,100 @@ table { border-collapse: collapse; width: 100%; }
 #raceLapTimes b {font: 13px var(--data); color:var(--ink);}
 .race-timeline a {color:#76d8cf;} #raceMapStatus {font-size:13px;}
 @media (max-width:700px) {.race-map-grid {grid-template-columns:1fr; gap:24px;} .race-overview, .race-detail {padding:20px 12px;}}
+
+/* Barcelona is read at three scales: a race of tyre sets, a stint of laps, and two brake windows. */
+.stint-board {--t7:#78d9ca; --t10:#ffad70; --detail-line:#2d3338; --text-secondary:#bac2c7;
+  max-width:1200px; margin:auto; padding:clamp(18px,3.5vw,46px); font-size:15px; line-height:1.45;}
+.stint-board h1,.stint-board h2,.stint-board h3 {font-weight:400; color:#f0f4f6; margin:0; letter-spacing:0;}
+.stint-board h1 {font-size:clamp(30px,4.2vw,48px); line-height:1.1;}
+.stint-board h2 {font-size:23px; line-height:1.23;} .stint-board h3 {font-size:17px;}
+.stint-head,.stint-heading {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px;}
+.stint-head {align-items:end; gap:18px; margin-bottom:24px;}
+#stintSubtitle {margin:6px 0 0; color:var(--text-secondary); font-size:16px;}
+.stint-pickers {display:flex; flex-wrap:wrap; gap:9px;}
+.stint-pickers label,.stint-filter {display:flex; flex-direction:column; gap:2px; color:#b1bac0; font-size:13px;}
+.stint-board select {font:inherit; font-size:15px; color:#eef2f3; background:#14171a; border:1px solid #3b4145;
+  border-radius:3px; min-height:40px; padding:4px 7px; max-width:100%; cursor:pointer;}
+.stint-board :is(select,button,summary):focus-visible {outline:2px solid #fff; outline-offset:2px;}
+.stint-heading > span,.stint-axis,.stint-caption {color:var(--text-secondary); font-size:14px;}
+.strategy-band {padding:17px 20px 11px; border:1px solid var(--detail-line); background:#0b0d0f;}
+#tyreStrip {display:flex; gap:3px; margin:15px 0 3px;}
+#tyreStrip button {position:relative; min-width:0; flex-basis:0; container-type:inline-size; cursor:pointer; overflow:hidden;
+  border:0; border-top:5px solid var(--compound); padding:6px 0; min-height:52px; background:#171b1e; color:#c9cdd0;}
+#tyreStrip button:hover {background:#252a2e;}
+#tyreStrip button[aria-pressed="true"] {background:#2b3034; color:#fff; box-shadow:inset 0 -2px #fff;}
+.strip-label {display:flex; align-items:center; justify-content:center; gap:6px; text-transform:capitalize;}
+.strip-label b {font:500 12px var(--data); color:var(--compound); display:grid; place-items:center;
+  width:23px; height:23px; border:2px solid var(--compound); border-radius:50%;}
+#tyreStrip small {display:block; margin:3px 0 0; font:11px var(--data); white-space:nowrap;}
+@container (max-width:78px) {.strip-label span {display:none;}}
+@container (max-width:48px) {#tyreStrip small {display:none;}}
+.stint-axis {display:flex; justify-content:space-between; font-size:12px;}
+.stint-charts {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:14px 0;}
+.stint-panel,.stint-field {min-width:0; padding:clamp(16px,2.2vw,26px); background:#0d1012; border:1px solid var(--detail-line);}
+.stint-panel .stint-heading > span {font-size:13px;}
+.stint-figure {font-size:clamp(23px,2.65vw,34px); font-weight:400; line-height:1.2; color:#fff; margin:18px 0 3px;}
+.stint-caption {margin:4px 0 12px;}
+#stintPacePlot {min-height:135px; margin:16px 0 6px;}
+#stintPacePlot svg,#stintBrakeMap {width:100%; height:auto; display:block;}
+#stintPacePlot text {fill:#c1c9ce; font:11px var(--data);}
+#stintPacePlot [data-pace-lap] {cursor:pointer;}
+#stintPacePlot [data-pace-lap]:hover {fill:#ffffff10;}
+#stintBrakeMap {margin:12px 0 15px; min-height:95px; max-height:184px; font-family:var(--data);}
+.subchart {border-top:1px solid var(--detail-line); padding-top:13px; margin:12px 0;}
+.stint-filter {flex-direction:row; align-items:center; gap:6px;}
+.stint-filter select {min-height:36px; font-size:13px;}
+.phase-row,.energy-row {display:grid; align-items:center; gap:10px; margin:7px 0; font:12px var(--data); color:#e5ecef;}
+.phase-row {grid-template-columns:30px 1fr 80px;}
+.phase-row b,.energy-row > span {text-align:right; font-weight:400;}
+.phase-track,.energy-track {height:16px; background:#1b2024; position:relative;}
+.phase-track::after {content:""; position:absolute; width:1px; top:-2px; bottom:-2px; left:50%; background:#859096;}
+.phase-track i,.energy-band {position:absolute; top:4px; bottom:4px;}
+.phase-track i.gain {background:var(--t7);} .phase-track i.loss {background:#eaa58b;}
+.energy-row {grid-template-columns:32px 1fr 122px; min-height:23px;}
+.t7 {--turn:var(--t7);} .t10 {--turn:var(--t10);} .overlap {--turn:#a4adb5;}
+.energy-row b {color:var(--turn);font-weight:500;}
+.energy-track {background:linear-gradient(to bottom,transparent 45%,#555f67 45%,#555f67 55%,transparent 55%);}
+.energy-band {background:var(--turn); border-radius:1px; min-width:1px;}
+.energy-band::before,.energy-band::after {content:""; position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--turn);}
+.energy-band::after {right:0;}
+.energy-axis {display:flex; justify-content:space-between; margin:0 132px 10px 42px; color:var(--text-secondary); font-size:12px;}
+.stint-field {display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:9px 24px;}
+.stint-field p {margin:5px 0 0; color:var(--text-secondary);}
+.field-strip {display:flex; height:12px; gap:2px;} .field-strip span,.field-key span::before {background:var(--turn);}
+.field-key {display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:13px; color:#d1d9de;}
+.field-key span::before {content:""; display:inline-block; width:8px; height:8px; margin-right:5px;}
+.stint-details {margin-top:26px; min-width:0;}
+.stint-details > h2 {margin-bottom:10px;}
+.stint-details > details {border-top:1px solid var(--detail-line);}
+.stint-details > details:last-child {border-bottom:1px solid var(--detail-line);}
+.stint-details > details > summary {position:relative; list-style:none; cursor:pointer; padding:15px 36px 15px 0;
+  font-size:17px; color:#dce2e5;}
+.stint-details > details > summary::-webkit-details-marker {display:none;}
+.stint-details > details > summary::after {content:"+"; position:absolute; right:8px; color:#bcc6cd;}
+.stint-details > details[open] > summary::after {content:"−";}
+.stint-fold {padding:0 0 18px; min-width:0;}
+.stint-fold > h3 {margin:14px 0 6px;}
+.stint-fold p {max-width:76ch;}
+.stint-fold .tbl-wrap {max-width:100%; overflow-x:auto;}
+.stint-fold .card {border:0; padding:15px 0 0;}
+.stint-fold .tbl th {color:#afbac1;} .stint-fold .tbl td {color:#d9e0e4;}
+@media (max-width:780px) {
+  .stint-charts,.stint-field {grid-template-columns:minmax(0,1fr);}
+  .brake-panel {grid-row:1;}
+  .stint-board {padding:20px 12px;}
+  .stint-head {display:block; margin-bottom:14px;}
+  .stint-pickers {margin-top:14px; display:grid; grid-template-columns:1.3fr 1fr .9fr; gap:6px;}
+  .stint-pickers label {min-width:0;}
+  .stint-board select {min-height:44px;}
+  .stint-panel {padding:15px;}
+  .strategy-band {padding:12px;}
+  .stint-panel .stint-heading > span {font-size:12px;}
+  .energy-row {grid-template-columns:26px 1fr 110px; gap:6px;}
+  .energy-axis {margin-right:116px; margin-left:32px;}
+}
+#stintPacePlot text.period-label {fill:#e8cf8f; font-size:10px;}
+.plot-key {display:flex; flex-wrap:wrap; gap:6px 14px; color:var(--text-secondary); font-size:12px;}
+.plot-key span::before {content:""; display:inline-block; vertical-align:middle; margin-right:5px;}
+.median-key::before {width:16px; border-top:1px dashed #c6cdd1;}
+.period-key::before {width:9px; height:9px; background:#574c2c;}
