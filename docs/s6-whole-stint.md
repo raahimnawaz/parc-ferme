@@ -1,19 +1,19 @@
 # S6 whole-stint forecasts at Barcelona and Spielberg
 
 Hamilton's fourth stint is the first S6 forecast test. He had already run a set of Hards. At his lap 41 stop,
-both models had 670 green laps from the field to train on. The forecast covers race laps 42–61. Lap 42 was the
+both models had 664 green laps from the field to train on. The forecast covers race laps 42–61. Lap 42 was the
 out-lap. The score uses the 19 remaining laps, all on the same set.
 
-The fitted slowdown was **1.44 s per 20 race laps**. The full S6 solver came within **0.02 s** of that change.
-Anchoring its tyre curve to the race-pace forecast gave the lowest lap-time error on this stint.
+The fitted slowdown was **1.44 s per 20 race laps**. The full S6 solver came within **0.01 s** of that change.
+On lap times the full solver, the combined forecast and race pace on the same gaps were within 0.01 s of each other.
 
 | Forecast at the stop | Pace change across 20 race laps | Median absolute lap-time error |
 |---|---:|---:|
-| Combined pace and S6 | +1.42 s | 0.17 s |
-| S6, full lap solver | +1.42 s | 0.39 s |
-| S6, local lap-time sensitivities | +1.73 s | 0.54 s |
-| Race pace, same on-track gaps | +1.65 s | 0.25 s |
-| Race pace, usual standings gaps | +1.74 s | 0.29 s |
+| Combined pace and S6 | +1.44 s | 0.19 s |
+| S6, full lap solver | +1.44 s | 0.18 s |
+| S6, local lap-time sensitivities | +1.73 s | 0.23 s |
+| Race pace, same on-track gaps | +1.61 s | 0.18 s |
+| Race pace, usual standings gaps | +1.66 s | 0.20 s |
 
 Each 20-lap prediction is fixed at the stop. Its pace change is the slope through all 20 forecast lap times
 multiplied by 19 lap intervals. The separate observed-span score fits both trends on the same eligible laps
@@ -22,8 +22,8 @@ The 20-lap comparison requires at least ten observations, one of the first two l
 Lap-time error includes any error in the predicted starting pace.
 
 For example, Albon's third Barcelona stint had three eligible laps spanning two intervals. His observed
-change was +0.036 s over that span. The combined forecast predicted +0.156 s and pace alone predicted
-+0.199 s. The solver also issued a +1.605 s forecast for 20 laps, for which this stint supplies no score.
+change was +0.036 s over that span. The combined forecast predicted +0.141 s and pace alone predicted
++0.199 s. The solver also issued a +1.454 s forecast for 20 laps, for which this stint supplies no score.
 
 Run the experiment against the ingested session with the following command.
 
@@ -67,8 +67,8 @@ This measures exposure at the sampled corners. Position dropouts can hide a near
 
 S6 estimates the effect of following at each corner from speed after accounting for the corner's downforce share.
 The timing model fits the remaining traffic cost after subtracting the simulated aero contribution. The combined
-pre-stop estimates were +0.07 s in the closest band and −0.09 s in the next. The corresponding race-pace
-estimates were +0.47 s and +0.19 s. The held-out lap times gave +0.25 s and +0.45 s after fitting a linear
+pre-stop estimates were +0.17 s in the closest band and −0.04 s in the next. The corresponding race-pace
+estimates were +0.45 s and +0.18 s. The held-out lap times gave +0.25 s and +0.45 s after fitting a linear
 age trend, with only one observation in the second band. That is insufficient evidence for a Barcelona
 downforce-loss percentage.
 
@@ -81,21 +81,23 @@ It models missed apexes and rounded speeds at the corner-minimum level. Track re
 location feed are outside this bench.
 
 With the observed stops, the two-slope track model's mean absolute wear errors were 0.020 percentage points/lap
-on Hard and 0.028 on Medium. A single linear track trend gave 0.019 and 0.057 respectively. Staggering the stops
-gave 0.019 and 0.030 for the two-slope model. The pre-stop Hard estimate from the real race was 0.271% grip
+on Hard and 0.027 on Medium. A single linear track trend gave 0.019 and 0.055 respectively. Staggering the stops
+gave 0.019 and 0.027 for the two-slope model. The pre-stop Hard estimate from the real race was 0.300% grip
 loss per lap. These recovery errors are conditional on the generator's track and tyre behaviours.
 
 Each S6 forecast has a separate 95% interval for the 20-lap pace change, using the finite-sample 95th
-percentile of absolute calibration errors. The linearised interval covered 98/100 independent audit stints in
-both stop layouts. The full solver covered 98/100 with observed stops and 99/100 with staggered stops.
-At Barcelona the full solver's interval was −0.39 to +3.24 s and the linearised forecast's
-interval was −0.08 to +3.54 s. Both allow a flat pace trend as well as the observed slowdown. A single real
-stint can test the point forecast, while assessing real-race coverage requires additional held-out stints.
+percentile of absolute calibration errors. The linearised interval covered 98/100 independent audit stints with
+the observed stops and 96/100 with staggered stops. The full solver's interval covered the same counts.
+At Barcelona the full solver's interval was −0.26 to +3.14 s and the linearised forecast's
+interval was +0.06 to +3.40 s. The full solver's interval allows a flat pace trend as well as the observed
+slowdown. A synthetic race the forecast cannot fit counts as an unbounded error, so it widens the interval
+instead of dropping out. [Interval coverage on real stints](#interval-coverage-on-real-stints) scores these
+intervals on every real stint observed across all 20 laps.
 
 ## Walk-forward test on the rest of Barcelona
 
 The test attempted all 45 post-stop stints from the 20 other drivers who stopped. S6 produced a matched
-forecast for **28 stints from 18 drivers, covering 375 eligible laps**. At 16 first stops the models
+forecast for **28 stints from 18 drivers, covering 359 eligible laps**. At 16 first stops the models
 lacked independent wear variation or sufficient driver, compound or corner-speed data. Bearman's third
 set was also unavailable because its reported start disagreed with the pit log. The exclusion list is part of the report.
 
@@ -105,21 +107,20 @@ S6 and the sector pace model see identical training laps and on-track traffic in
 20 race laps. Scoring ends at the next stop or the driver's last eligible lap, whichever comes first.
 The standings-gap version of the existing pace model is also scored on the same rows.
 
-| Forecast | Median absolute lap error, 375 laps | Median absolute 20-lap pace-change error, 13 stints |
+| Forecast | Median absolute lap error, 359 laps | Median absolute 20-lap pace-change error, 13 stints |
 |---|---:|---:|
-| Combined pace and S6 | 0.537 s | 0.692 s |
-| S6 full solver | 0.746 s | 0.692 s |
-| Race pace, same physical gaps | 0.530 s | 2.199 s |
-| Race pace, usual standings gaps | 0.535 s | 1.665 s |
-| S6 with rank-conditioned traffic | 0.728 s | 0.692 s |
-| Race pace with rank-conditioned traffic | 0.550 s | 2.199 s |
+| Combined pace and S6 | 0.485 s | 0.361 s |
+| S6 full solver | 0.550 s | 0.361 s |
+| Race pace, same physical gaps | 0.491 s | 0.421 s |
+| Race pace, usual standings gaps | 0.486 s | 0.430 s |
+| S6 with rank-conditioned traffic | 0.541 s | 0.361 s |
+| Race pace with rank-conditioned traffic | 0.530 s | 0.421 s |
 
-The combined model's lower median 20-lap error comes from large improvements on a few stints. On a
-paired comparison it predicted the change more closely on 5 of 13 stints, and the median difference
-favoured pace alone by 0.084 s. Across the 19 stints with at least ten scored laps, measuring change
-only over the observed span gave median errors of 0.46 s for the combined forecast and 1.20 s for pace.
-The combined model improved individual lap timing on 12 of 28 stints.
-These are real-race point forecasts. The synthetic intervals calibrated for Hamilton's stop apply to his test.
+The combined model's lower median 20-lap error is not a paired win. It predicted the change more closely
+on 6 of 13 stints, and the median paired difference favoured pace alone by 0.017 s. Across the 19 stints
+with at least ten scored laps, measuring change only over the observed span gave median errors of 0.34 s
+for the combined forecast and 0.45 s for pace. The combined model improved individual lap timing on 14 of
+28 stints. [Interval coverage on real stints](#interval-coverage-on-real-stints) scores each forecast's 95% interval.
 
 ### Race position and physical traffic
 
@@ -129,16 +130,16 @@ in that group if the driver has no such laps. Every scored stop here had driver-
 The position used is the last published classification at service time. The estimate holds expected
 exposure fixed during the forecast. Pit-exit order, future catches and overtakes are unknown at that point.
 
-Across all 1,052 green laps, using all cars' passages at 13 lifted corners, the leader spent 38 of 52
-whole-lap leads clear by at least two seconds at every measured corner (73%). On ten of those laps
+Across all 1,035 green laps, using all cars' passages at 13 lifted corners, the leader spent 38 of 52
+whole-lap leads clear by at least two seconds at every measured corner (73%). On 11 of those laps
 another car crossed at least one corner less than a second ahead. Cars starting behind the leader
-were clear on 404 of 1,000 laps (40%). These observed gaps are a retrospective check. Future gaps
+were clear on 396 of 983 laps (40%). These observed gaps are a retrospective check. Future gaps
 and classification changes never enter a stop-time forecast.
 
 Hamilton's last stop was the only stop with P1 still recorded at service time. He had just two qualifying
 pre-stop green laps starting P1. Using those laps increased his estimated clear-lap share from 31% to
 50%. He actually ran clear on 15 of the 19 scored laps (79%). His S6 median lap error went from
-0.39 s to 0.44 s with the rank adjustment. His result is separate from the other-driver comparison.
+0.18 s to 0.19 s with the rank adjustment. His result is separate from the other-driver comparison.
 
 In clean air the car has its normal aerodynamic drag. Following a car affects the fitted corner
 downforce and the empirical traffic time cost. The S6 stint solver uses nominal straight-line drag
@@ -161,28 +162,30 @@ The model used the Barcelona settings, including the lap-15 track-evolution brea
 fuel assumption. It refitted the car and wear parameters at each Austrian stop using that race's history.
 The test included every driver.
 
-The combined forecast scored **491 held-out laps across 29 stints and 18 drivers**. Of the 12 unavailable
-stops, eight had too little variation between slow and fast corners to estimate the effect of following a car.
-Three lacked prior observations for the driver or compound, and one could not separate tyre wear from track evolution.
+The combined forecast scored **546 held-out laps across 33 stints and 18 drivers**. Of the 8 unavailable
+stops, three lacked prior observations for the driver or compound and three had too little variation between
+slow and fast corners to estimate the effect of following a car. One could not separate tyre wear from track
+evolution, and one had too few complete corner records for the driver.
 
-| Forecast at the stop | Median absolute lap-time error, 491 laps | Median absolute 20-lap slowdown error, 23 stints |
+| Forecast at the stop | Median absolute lap-time error, 546 laps | Median absolute 20-lap slowdown error, 24 stints |
 |---|---:|---:|
-| Race pace, same physical gaps | 0.963 s | 1.865 s |
-| Combined pace and S6 | 1.007 s | 1.062 s |
-| S6 full solver | 0.754 s | 1.062 s |
-| Race pace, usual standings gaps | 0.816 s | 1.653 s |
+| Race pace, same physical gaps | 0.789 s | 0.915 s |
+| Combined pace and S6 | 0.834 s | 0.908 s |
+| S6 full solver | 0.749 s | 0.908 s |
+| Race pace, usual standings gaps | 0.725 s | 0.901 s |
 
-The combined model improved lap-time accuracy on 14 of 29 stints. It predicted the 20-lap change more
-closely on **17 of 23** qualifying stints from 16 drivers, with a median paired improvement of **0.648 s**.
-Across the observed span of all 29 stints, the median slowdown errors were 1.073 s combined and 1.767 s for
-pace alone. The two S6 forecasts share the same tyre curve, so anchoring to pace changes absolute timing only.
+The race-pace model on standings gaps had the lowest median error on both measures. The combined model
+improved lap-time accuracy on 20 of 33 stints. It predicted the 20-lap change more closely on 12 of 24
+qualifying stints from 15 drivers, an even split. Across the observed span of all 33 stints, the median
+slowdown errors were 0.955 s combined and 0.998 s for pace alone. The two S6 forecasts share the same tyre
+curve, so anchoring to pace changes absolute timing only.
 
 Bortoleto's first stop exposed an unstable pace forecast. The pre-stop fit had 47 coefficient columns
 and rank 46. All 15 of his training laps were on Softs, and he switched to Mediums. Pace alone predicted
 a 34.2 s starting lap and a 744.6 s lap at the end of the horizon. The combined forecast inherited the same starting time. The table
-includes the failed predictions. Removing that stint as a sensitivity check gives 0.936 s combined versus
-0.883 s pace-alone median lap error across 475 laps. The combined forecast still wins on slowdown for
-16 of 22 full horizons, with median errors of 1.046 s combined and 1.813 s pace alone.
+includes the failed predictions. Removing that stint as a sensitivity check gives 0.752 s combined versus
+0.744 s pace-alone median lap error across 530 laps. The combined forecast then predicts the slowdown more
+closely on 11 of 23 full horizons, with median errors of 0.820 s combined and 0.777 s pace alone.
 
 The simulator used the 2026 race telemetry to reconstruct the driven line. Across all ten corner markers
 the largest distance to that line was 3.1 m. The width survey matched 49% of the circuit, so the simulator used the
@@ -196,6 +199,51 @@ To reproduce the comparison and its lap-level, stop-level and summary CSVs in `r
 .venv/bin/parc-ferme check 11315
 .venv/bin/parc-ferme tyre-backtest 11315
 ```
+
+## Interval coverage on real stints
+
+With `--bench-races`, every walk-forward stop also gets the 95% interval that `parc-ferme tyres` would issue
+there. The full solver on the two-slope track model is calibrated on that many synthetic races built from the
+stop's training laps, and audited on as many more. The interval is fixed at the stop. Only stints eligible for
+the 20-lap comparison can test it, and the observed slowdown is the slope through their laps multiplied by 19.
+
+| Barcelona | Stints observed across 20 laps | Interval held the slowdown | Median half-width |
+|---|---:|---:|---:|
+| Hamilton's last stint | 1 | 1 | 1.70 s |
+| Other drivers | 13 | 11 | 1.63 s |
+
+With 100 races per split, the intervals held **12 of 14** observed Barcelona slowdowns. That is consistent
+with 95% coverage, which leaves a 15% chance of 12 or fewer. But 14 stints cannot tell 95% from 80% coverage,
+which leaves a 45% chance of 12 or more. The synthetic audits at the same stops held a median 96 of 100 stints.
+The two misses, Sainz's and Lawson's third sets, slowed 2.1 s and 1.8 s less than forecast. Their laps
+scattered 0.76 s and 1.12 s around their own trends, among the four largest of the 14, and each observed
+slowdown lay within half a standard error of the interval's edge. At Hamilton's stop the bench does not
+understate that scatter: 40 synthetic stints scatter a median 0.32 s around their trends, the real one 0.22 s.
+
+The Barcelona sample has one first stop. All 16 first stops on sets started at laps 12–16 are unavailable,
+12 of them because the pre-stop laps cannot separate tyre wear from track evolution, which the fit models with
+a breakpoint at lap 15. Of the four sets started at laps 17–23, only Leclerc's was observed across 20 laps,
+and its interval is ±6.27 s wide. Coverage at Barcelona's first stops is untested.
+
+At Spielberg, 16 of the 20 first stops came on laps 18–25 and got a forecast. There the intervals held 6 of
+the 12 first-stop slowdowns observed across 20 laps, against 11 of 12 at later stops, 17 of 24 in all. Nine
+of those twelve first-stop forecasts predicted a gain, and all twelve cars slowed, by 0.02–1.09 s. At Norris's
+and Colapinto's first stops the Hard wear rate fitted before the stop was negative, worth a gain of 1.1 s and
+1.4 s over 20 laps, and the track slope after lap 15 rested on six and five laps. The synthetic audits at the
+twelve stops held a median 96 of 100 stints, so the bench's tyre and track behaviour does not produce this
+failure. Across both circuits the intervals held 29 of 38 slowdowns (76%). Widening each interval by the
+noise in its stint's observed slowdown, 1.96 standard errors in quadrature, still leaves 33 of 38 (87%), with
+all five remaining misses at Spielberg.
+
+To reproduce the coverage, run the following commands. Each took about 25 minutes with four workers while
+both ran at once.
+
+```sh
+.venv/bin/parc-ferme tyre-backtest 11307 --exclude-driver HAM --bench-races 100 --workers 4
+.venv/bin/parc-ferme tyre-backtest 11315 --bench-races 100 --workers 4
+```
+
+The stop-level CSVs then add each interval, its synthetic audit coverage and whether it held.
 
 ## Where lap time changed on Hamilton’s last Barcelona set
 

@@ -20,13 +20,13 @@ Barcelona has a published debrief. Spielberg is used so far to test the tyre for
 
 | | Model | Status | Where it stands |
 |---|---|---|---|
-| S1 | Track | Built | 2026 layout from the timing feed (1,052 green laps at Barcelona), with elevation and surveyed widths where they match |
+| S1 | Track | Built | 2026 layout from the timing feed (1,035 green laps at Barcelona), with elevation and surveyed widths where they match |
 | S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [9.9 s, was 18.2 s](docs/racing-line-benchmark.md) |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.3–1.9 points. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
-| S6 | Tyres and whole-stint forecast | Barcelona corner phases published | Tested at two circuits with mixed results (below). Barcelona stint reports measure entry, minimum speed and exit |
+| S6 | Tyres and whole-stint forecast | Barcelona corner phases published | Tested at two circuits with mixed results (below). Its 95% intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. Brake load index not built |
 | S9 | Race simulation | Planned | [Roadmap](#roadmap) step 7 |
 | S10 | Anomaly detection | Planned | [Roadmap](#roadmap) step 8 |
@@ -54,17 +54,20 @@ were each tried, and none resolved it. Teammates' estimates disagree more than t
 
 | | Hamilton's last Barcelona stint | Barcelona, other drivers | Spielberg, all drivers |
 |---|---:|---:|---:|
-| Stints and laps scored | 1 and 19 | 28 and 375 | 29 and 491 |
-| Lap-time error, pace alone | 0.25 s | 0.530 s | 0.963 s |
-| Lap-time error, pace and tyres combined | 0.17 s | 0.537 s | 1.007 s |
-| Slowdown error over 20 laps, pace alone | 0.21 s | 2.199 s | 1.865 s |
-| Slowdown error over 20 laps, combined | 0.02 s | 0.692 s | 1.062 s |
-| Stints where combined predicted the slowdown better | 1 of 1 | 5 of 13 | 17 of 23 |
+| Stints and laps scored | 1 and 19 | 28 and 359 | 33 and 546 |
+| Lap-time error, pace alone | 0.18 s | 0.491 s | 0.789 s |
+| Lap-time error, pace and tyres combined | 0.19 s | 0.485 s | 0.834 s |
+| Slowdown error over 20 laps, pace alone | 0.16 s | 0.421 s | 0.915 s |
+| Slowdown error over 20 laps, combined | 0.01 s | 0.361 s | 0.908 s |
+| Stints where combined predicted the slowdown better | 1 of 1 | 6 of 13 | 12 of 24 |
+| Stints whose slowdown fell inside the 95% interval | 1 of 1 | 11 of 13 | 17 of 24 |
 
-Errors are medians, and both forecasts get the same on-track gaps. The tyre model predicts how much a stint slows
-better at Spielberg. At Barcelona its lower median comes from a few stints. The combined forecast doesn't improve
-median lap-time error across the field at either circuit, though at Spielberg the tyre model on its own has the lowest
-(0.754 s). Hamilton's is one stint, and its 95% interval is wide: −0.39 to +3.24 s against a measured +1.44 s.
+Errors are medians, and both forecasts get the same on-track gaps. At Barcelona the combined forecast has the lower
+median slowdown error but predicted the slowdown better on only 6 of 13 stints, and its lap-time error matches pace
+alone. Each 95% interval is fixed at the stop, and they are wide: Hamilton's ran from −0.26 to +3.14 s around a
+measured +1.44 s. At Barcelona they held 12 of 14 slowdowns, both misses within half a standard error of the edge.
+Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop, because the forecast is unavailable
+for all 16 first stops before lap 17. At Spielberg, where the first stops came later, they held 6 of 12 first-stop slowdowns.
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
 0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
@@ -99,7 +102,7 @@ flowchart LR
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
-| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Check the forecast intervals on more real stints | Intervals cover real held-out stints, then it joins the page |
+| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
 | 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and cuts the 12 km/h corner misfit |
 | 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
 | 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then cuts the misfit |
