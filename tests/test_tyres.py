@@ -136,3 +136,35 @@ def test_full_solver_runs_at_each_forecast_age_without_observed_times(monkeypatc
     assert cars[-1].fuel_kg == cars[0].fuel_kg - (HORIZON-1)
     assert cars[-1].mu / cars[0].mu == pytest.approx(np.exp(-.003*(HORIZON-1)))
     assert np.all(np.diff(times) > 0)
+
+
+def test_a_synthetic_race_the_forecast_cannot_fit_counts_as_an_unbounded_error(monkeypatch):
+    from parc_ferme.bench import tyres as bench
+
+    t = pace_bench.race(seed=10)
+    t["pit_in"] = False
+    w = pd.Series([.16, .24, .36, .48, .57], index=range(5))
+    rng = np.random.default_rng(241)
+    for corner in w.index:
+        t[f"gap_c{corner}"] = t.gap_ahead + rng.uniform(0, 2, len(t))
+    start = t[(t.driver == "AAA") & (t.stint_number == 3)].iloc[0]
+    future = pd.DataFrame({"driver": start.driver, "compound": start.compound, "stint_number": 3,
+                           "lap_number": start.lap_number + np.arange(HORIZON), "tyre_age": np.arange(HORIZON)})
+    template = t[t.lap_number < start.lap_number]
+    starts = template.sort_values("lap_number").drop_duplicates(["driver", "stint_number"])
+    monkeypatch.setattr(bench, "simulate_stint", lambda *args: args[-1] + .07*np.arange(HORIZON))
+    real, calls = bench.forecast, []
+
+    def forecast(*args, piecewise=True, **kwargs):
+        calls.append(piecewise)
+        if len(calls) == 2:  # the first calibration race's two-slope fit at the observed stops
+            raise ValueError("stint wear fit did not converge: ABNORMAL")
+        return real(*args, piecewise=piecewise, **kwargs)
+
+    monkeypatch.setattr(bench, "forecast", forecast)
+    checks = bench.audit(template, future, starts, Response(-35., -12., .028, .98, 803.), w, None, None, 20)["checks"]
+    # With 20 calibration races the 95% radius is the largest error, so one unforecastable race leaves it unbounded.
+    failed = checks["clustered"]["two_slope"]["simulated_change_s"]
+    assert failed["radius95"] == np.inf and failed["failed"] == 1
+    assert np.isfinite(checks["clustered"]["linear"]["pace_change_s"]["radius95"])
+    assert checks["staggered"]["two_slope"]["simulated_change_s"]["failed"] == 0

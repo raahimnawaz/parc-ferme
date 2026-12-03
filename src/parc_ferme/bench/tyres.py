@@ -122,18 +122,27 @@ def audit(panel, future, starts, response, shares, circuit, car, races):
             mix = tyres.traffic_bands(laps.loc[laps.driver == future.driver.iloc[0], "gap_ahead"]).mean(axis=0)
             _, pace_traffic = pace_forecast(laps, future, mix)
             for piecewise in (False, True):
-                pred, wear, traffic = forecast(laps, future, response, dirty, piecewise=piecewise)
-                row = {"layout": layout, "track": "two_slope" if piecewise else "linear", "audit": audit_race,
-                       "pace_change_s": pace_change(future.lap_number, pred) - change}
+                row = {"layout": layout, "track": "two_slope" if piecewise else "linear", "audit": audit_race}
+                for j, name in enumerate(TRAFFIC):
+                    row[f"{name}_downforce_pct"] = 100*(dirty[j] - actual_dirty[j])
+                    row[f"{name}_pace_s"] = pace_traffic[j] - true_traffic[j]
+                try:
+                    pred, wear, traffic = forecast(laps, future, response, dirty, piecewise=piecewise)
+                except ValueError:
+                    # Dropping a race the fit cannot handle would narrow the interval. Its change error is unbounded.
+                    row["pace_change_s"] = np.inf
+                    if piecewise:
+                        row["simulated_change_s"] = np.inf
+                    rows.append(row)
+                    continue
+                row["pace_change_s"] = pace_change(future.lap_number, pred) - change
                 if piecewise:
                     rollout = simulate_stint(circuit, car, response, wear, laps, future, dirty, pred[0])
                     row["simulated_change_s"] = pace_change(future.lap_number, rollout) - change
                 for comp, fit in wear.wear_rates().items():
                     row[f"{comp}_wear_pct_per_lap"] = 100*(fit - rates[comp])
                 for j, name in enumerate(TRAFFIC):
-                    row[f"{name}_downforce_pct"] = 100*(dirty[j] - actual_dirty[j])
                     row[f"{name}_combined_s"] = traffic[j] - true_traffic[j]
-                    row[f"{name}_pace_s"] = pace_traffic[j] - true_traffic[j]
                 rows.append(row)
     data = pd.DataFrame(rows)
     metrics = [k for k in data if k not in ("layout", "track", "audit")]
@@ -146,7 +155,8 @@ def audit(panel, future, starts, response, shares, circuit, car, races):
             cal = np.sort(np.abs(g.loc[~g.audit, key]))
             radius = float(cal[int(np.ceil(.95*(races+1))) - 1])
             error = g.loc[g.audit, key]
-            checks[key] = {"radius95": radius, "mae": float(error.abs().mean()), "bias": float(error.mean()),
-                           "covered": int((error.abs() <= radius).sum())}
+            known = error[np.isfinite(error)]
+            checks[key] = {"radius95": radius, "mae": float(known.abs().mean()), "bias": float(known.mean()),
+                           "covered": int((error.abs() <= radius).sum()), "failed": int(np.isinf(g[key]).sum())}
         out.setdefault(layout, {})[track] = checks
     return {"races_per_split": races, "checks": out}

@@ -158,3 +158,16 @@ def test_too_few_bench_races_are_refused_before_any_stop_is_prepared(capsys):
     # The session is not ingested in CI. Refusing first means the command never reaches it.
     assert cli.main(["tyre-backtest", "11307", "--bench-races", "5"]) == 1
     assert "at least 20" in capsys.readouterr().err
+
+
+def test_a_calibration_that_fails_leaves_the_stop_scored_without_an_interval(monkeypatch):
+    monkeypatch.setattr(field.stint, "prepare", lambda *args: (None,)*5)
+    monkeypatch.setattr(field.stint, "prepare_panel", lambda *args: (None,)*7)
+    monkeypatch.setattr(field, "compare", lambda *args: ("forecast", {"training_laps": 9}))
+
+    def fails(*args):
+        raise ValueError("stint wear fit did not converge: ABNORMAL")
+    monkeypatch.setattr(field, "audit", fails)
+    pred, stats = field.fit_stop(None, "VER", 2, bench_races=100)
+    assert pred == "forecast"
+    assert stats == {"training_laps": 9, "interval_unavailable": "stint wear fit did not converge: ABNORMAL"}
