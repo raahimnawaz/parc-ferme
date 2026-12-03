@@ -14,8 +14,9 @@ def plot(data, names):
     fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(9, 5.8))
     fig.subplots_adjust(left=.20, right=.97, bottom=.17, top=.80, wspace=.13)
     y = np.arange(len(names))
-    for ax, (sample, title) in zip(axes, [("HAM 44", "Hamilton · lap 44"), ("all held-out laps", "505 held-out laps")],
-                                   strict=True):
+    laps = int(data.loc[data["sample"].eq("all held-out laps"), "laps"].iloc[0])
+    panels = [("HAM 44", "Hamilton · lap 44"), ("all held-out laps", f"{laps} held-out laps")]
+    for ax, (sample, title) in zip(axes, panels, strict=True):
         g = data[data["sample"].eq(sample)].set_index("section").reindex(names)
         ax.axvline(0, color="#555", lw=.8)
         ax.hlines(y, g.combined, g.fixed, color="#aeb5bb", lw=1.4)
