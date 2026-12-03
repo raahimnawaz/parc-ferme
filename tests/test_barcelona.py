@@ -233,3 +233,37 @@ def test_straight_correction_is_continuous_across_timing_line_and_keeps_accelera
     assert np.all(np.roll(new, -1)[idx] >= new[idx])
     assert np.min(drive[idx]/power[idx]) > .5
     assert np.max(np.abs(np.diff(drive[idx]/power[idx]))) < .05
+
+
+def test_stint_heat_carries_over_green_laps_and_restarts_after_gaps():
+    from parc_ferme.debrief.barcelona import stint_trends
+    from parc_ferme.sim.lapsim import RaceLoads, disc_heat
+
+    half = RaceLoads.cooling_half_distance_m
+    ds, dt = np.array([100., 200.]), np.array([1., 3.])
+    fronts = {1: np.array([200., 20.]), 2: np.array([20., 10.]), 4: np.array([50., 30.])}
+    fit = BarcelonaCalibration(1.6, 3.7, 1.15, {}, 8, .003, .9)
+
+    def replay(line, zones, team, age, kg, *, revision, conditions):
+        watts = fronts[conditions.number]
+        heat, _ = disc_heat(watts, dt, ds, half)
+        return SimpleNamespace(trace=pd.DataFrame(dict(front_heat_mj=heat, path_step_m=ds,
+                                                       driven_distance_m=[0., ds[0]])))
+
+    cal = SimpleNamespace(path=SimpleNamespace(age_weight=.5), car=fit.car, lap=replay)
+    rows = [{"lap": n, "age": 4+n, "stint": 1, "green": n != 3} for n in range(1, 5)]
+    selected = pd.DataFrame([dict(driver="HAM", team="A", driver_number=44, lap_number=n, tyre_age=n+4)
+                             for n in range(1, 5)])
+    weather = selected.assign(number=selected.lap_number).set_index(["driver_number", "lap_number"])
+    points = stint_trends({"HAM": rows}, selected, (cal, None, None), weather)["HAM"]
+    assert points[1]["grip_loss_pct"] == pytest.approx(100*(1-np.exp(-.5*.003*5)), abs=1e-5)
+    assert set(points[3]) == {"grip_loss_pct"}
+    initial = disc_heat(fronts[1], dt, ds, half)[0][0]
+    retain = np.exp2(-ds/half)
+    deposited = fronts[2] * dt/1000 * (1-retain)/(np.log(2)*ds/half)
+    mid = initial*retain[0] + deposited[0]
+    end = mid*retain[1] + deposited[1]
+    assert points[2]["peak_mj"] == pytest.approx(max(initial, mid, end), abs=1e-5)
+    assert points[2]["finish_mj"] == pytest.approx(end, abs=1e-5)
+    restarted, _ = disc_heat(fronts[4], dt, ds, half)
+    assert points[4]["finish_mj"] == pytest.approx(restarted[0], abs=1e-5)

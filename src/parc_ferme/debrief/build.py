@@ -231,6 +231,6 @@ def build(s: Session) -> dict:
             d["energy_unavailable"] = str(err)
     if s.key == 11307 and all(c.passed or not c.gating for c in checks):
         d["timeline"] = timeline.race_timeline(s, t)
-        d["barcelona"] = barcelona.study(s, d["telemetry"])
+        d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"])
     d["summary"] = summary.findings(d)
     return d

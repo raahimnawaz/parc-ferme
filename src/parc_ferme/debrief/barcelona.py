@@ -9,6 +9,7 @@ from ..sim import barcelona_backtest
 from ..sim.barcelona import fuel, load_setup
 from ..sim.barcelona_pace import PaceModel
 from ..sim.barcelona_sections import section_budget
+from ..sim.lapsim import RaceLoads
 from ..sim.race_conditions import corner_inputs, load_inputs
 from .channels import _pack, grid
 
@@ -46,11 +47,10 @@ def race_channels(lap, telemetry):
             "ch": replay_trace(lap, telemetry["L"], telemetry["dx"])}
 
 
-def replays(session, telemetry, setup, conditions, pace):
+def replays(selected, telemetry, setup, conditions, pace):
     cal, line, zones = setup
     if cal.path is None:
         raise ValueError("Barcelona replay requires the revised path calibration")
-    selected = barcelona_backtest.split_laps(session)
     result = {}
     for code, driver in telemetry["laps"].items():
         laps = selected[selected.driver.eq(code)]
@@ -100,9 +100,48 @@ def stint_data(phase, changes, windows):
     return sets
 
 
-def assemble(session, telemetry, out, phase, changes, windows, roster):
-    sims = replays(session, telemetry, load_setup(out / "setup.npz"), load_inputs(out),
-                   PaceModel.load(out / "stint_pace.json"))
+def front_heat_summary(trace, start_mj):
+    """Carry the linear cooling model across timing lines using the periodic replay as a reference."""
+    heat = trace.front_heat_mj.to_numpy()
+    delta = 0. if start_mj is None else start_mj - heat[0]
+    # Two trajectories receiving the same braking power differ only by their decaying initial heat.
+    half_distance = RaceLoads.cooling_half_distance_m
+    carried = heat + delta * np.exp2(-trace.driven_distance_m.to_numpy() / half_distance)
+    finish = heat[0] + delta * np.exp2(-trace.path_step_m.sum() / half_distance)
+    return max(carried.max(), finish), finish
+
+
+def stint_trends(timeline, selected, setup, conditions):
+    cal, line, zones = setup
+    confirmed = selected.set_index(["driver", "lap_number"])
+    loss_by_age, result = {}, {}
+    fresh = cal.car(None, 0, 0., age_weight=cal.path.age_weight).mu
+    for driver, records in timeline.items():
+        series = result[driver] = {}
+        finish, previous_lap = None, None
+        for record in sorted(records, key=lambda row: row["lap"]):
+            n, age = record["lap"], record["age"]
+            if pd.isna(record["stint"]) or pd.isna(age) or age < 0:
+                continue
+            if age not in loss_by_age:
+                grip = cal.car(None, age, 0., age_weight=cal.path.age_weight).mu
+                loss_by_age[age] = round(100 * (1 - grip / fresh), 5)
+            point = series[n] = {"grip_loss_pct": loss_by_age[age]}
+            if not record["green"] or (driver, n) not in confirmed.index:
+                continue
+            row = confirmed.loc[driver, n]
+            lap = cal.lap(line, zones, row.team, row.tyre_age, fuel(n), revision="calibrated",
+                          conditions=conditions.loc[row.driver_number, n])
+            peak, finish = front_heat_summary(lap.trace, finish if previous_lap == n - 1 else None)
+            point.update(peak_mj=round(peak, 5), finish_mj=round(finish, 5))
+            previous_lap = n
+    return result
+
+
+def assemble(session, telemetry, timeline, out, phase, changes, windows, roster):
+    selected = barcelona_backtest.split_laps(session)
+    setup, conditions = load_setup(out / "setup.npz"), load_inputs(out)
+    sims = replays(selected, telemetry, setup, conditions, PaceModel.load(out / "stint_pace.json"))
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
                     scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace",
@@ -139,7 +178,7 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
             "race_fit": training[training.selected].iloc[0].to_dict(),
             "conditions": pd.read_csv(out / "condition_summary.csv").to_dict("records"),
             "ham_sections": budget.to_dict("records"), "replays": sims, "sets": stint_data(phase, changes, windows),
-            "scores": scores.to_dict("records"),
+            "trends": stint_trends(timeline, selected, setup, conditions), "scores": scores.to_dict("records"),
             "ham44": ham[["lap_time", "current", "combined", "fixed", "race", "calibrated", "pace"]].to_dict(),
             "tyres": tyres.to_dict("records"), "brakes": brake.to_dict(),
             "tyre_resets": {"count": len(resets), "faster": resets.lt(0).sum(), "median_s": resets.median()},
@@ -147,8 +186,8 @@ def assemble(session, telemetry, out, phase, changes, windows, roster):
             "green_laps": phase[patterns.LAP].drop_duplicates().shape[0]}
 
 
-def study(session, telemetry):
+def study(session, telemetry, timeline):
     out = REPORTS / str(session.key) / "lap_backtest"
     barcelona_backtest.run(session, out)
     phase, windows, roster = patterns.measure(session, fuel_cases=FUEL_CASES)
-    return assemble(session, telemetry, out, phase, patterns.tyre_changes(phase), windows, roster)
+    return assemble(session, telemetry, timeline, out, phase, patterns.tyre_changes(phase), windows, roster)
