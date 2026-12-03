@@ -1,11 +1,11 @@
 /* The strip follows the recorded tyre sets. The S6/S7 samples cover only supported green laps. */
-function createStintWorkspace(D, esc) {
+function createStintWorkspace(D, esc, lift) {
   const get = id => document.getElementById(id);
   const driver = get('stintDriver'), stint = get('stintSet'), lap = get('brakeLap');
   const traffic = get('phaseTraffic'), fuel = get('brakeFuel');
   const study = () => D.barcelona.sets[driver.value]?.[stint.value];
-  const compoundColours = {SOFT: '#fa7874', MEDIUM: '#f4c95d', HARD: '#dae3eb',
-    INTERMEDIATE: '#71cc97', WET: '#75a9ff'};
+  const compoundColours = {SOFT: 'var(--s1)', MEDIUM: 'var(--s3)', HARD: 'var(--ink)',
+    INTERMEDIATE: 'var(--zone)', WET: 'var(--s2)'};
   const signed = (v, digits) => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(digits);
   const validRange = (lo, hi) => Number.isFinite(lo) && Number.isFinite(hi) && hi >= lo;
   const range = (lo, hi, digits = 3) => validRange(lo, hi) ? lo.toFixed(digits)+'–'+hi.toFixed(digits) : '—';
@@ -14,7 +14,7 @@ function createStintWorkspace(D, esc) {
     return (v[Math.floor((v.length-1)/2)] + v[Math.floor(v.length/2)])/2;
   };
   let sets = new Map(), rows = [], green = [];
-  const plot = get('stintPacePlot');
+  const plot = get('stintPacePlot'), wearPlot = get('wearPlot'), heatPlot = get('heatPlot');
 
   function showRows(id, cells, columns, empty) {
     const body = get(id);
@@ -43,16 +43,16 @@ function createStintWorkspace(D, esc) {
     const map = get('stintBrakeMap');
     map.setAttribute('viewBox', '0 0 '+width+' '+height);
     const path = m.x.map((x,i) => (i ? 'L' : 'M')+px(x).toFixed(1)+' '+py(m.y[i]).toFixed(1)).join('')+'Z';
-    let svg = '<path d="'+path+'" fill="none" stroke="#616e78" stroke-width="3.5" stroke-linejoin="round"/>';
+    let svg = '<path d="'+path+'" fill="none" stroke="#777" stroke-width="3.5" stroke-linejoin="round"/>';
     for (const c of m.corners.filter(c => c.number === 7 || c.number === 10)) {
-      const x = px(c.x), y = py(c.y), colour = c.number === 7 ? '#78d9ca' : '#ffad70';
+      const x = px(c.x), y = py(c.y), colour = c.number === 7 ? 'var(--t7)' : 'var(--t10)';
       const sample = ranges.find(r => r.n === c.number);
       const radius = sample && !sample.reason ? 9*Math.sqrt(Math.max(0,sample.lo)) : 0;
       const labelX = x+(c.number === 7 ? -29 : 22), labelY = y+28;
       svg += `<g><path d="M${x} ${y} L${labelX} ${labelY-5}" stroke="${colour}" stroke-width="1.5"/>
         <circle cx="${x}" cy="${y}" r="${radius}" fill="${colour}" opacity=".38"/>
-        <circle cx="${x}" cy="${y}" r="3" stroke="${colour}" fill="${radius ? colour : '#101416'}"/>
-        <rect x="${labelX-18}" y="${labelY-10}" width="36" height="20" rx="3" fill="#11171b"/>
+        <circle cx="${x}" cy="${y}" r="3" stroke="${colour}" fill="${radius ? colour : 'var(--panel)'}"/>
+        <rect x="${labelX-18}" y="${labelY-10}" width="36" height="20" rx="3" fill="var(--panel)"/>
         <text x="${labelX}" y="${labelY+5}" text-anchor="middle" fill="${colour}" font-size="15">T${c.number}</text></g>`;
     }
     map.innerHTML = svg;
@@ -131,11 +131,11 @@ function createStintWorkspace(D, esc) {
     const half = (right-left)/Math.max(1,last-first)/2;
     for (const p of periods) {
       const x0 = Math.max(left,x(p.start)-half), x1 = Math.min(right,x(p.end)+half);
-      parts.push(`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${bottom-top}" fill="#f1c65e" opacity=".13"/>`);
+      parts.push(`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${bottom-top}" fill="var(--s3)" opacity=".13"/>`);
       if (x1-x0 >= 29) parts.push(`<text class="period-label" x="${(x0+x1)/2}" y="${top+10}" text-anchor="middle">${esc(p.phase)}</text>`);
     }
     for (const v of [lo, (hi+lo)/2, hi]) {
-      parts.push(`<path d="M${left} ${y(v)}H${right}" stroke="#31383b"/><text x="${left-6}" y="${y(v)+4}" text-anchor="end">${Number(v.toFixed(2))}</text>`);
+      parts.push(`<path d="M${left} ${y(v)}H${right}" stroke="var(--line)"/><text x="${left-6}" y="${y(v)+4}" text-anchor="end">${Number(v.toFixed(2))}</text>`);
     }
     for (const n of [...new Set([first, Math.round((first+last)/2), last])]) {
       parts.push(`<text x="${x(n)}" y="${height-4}" text-anchor="middle">L${n}</text>`);
@@ -144,7 +144,7 @@ function createStintWorkspace(D, esc) {
     if (third >= 3) {
       for (const group of [green.slice(0,third),green.slice(-third)]) {
         const level = y(median(group.map(r => r.time)));
-        parts.push(`<path d="M${x(group[0].lap)} ${level} H${x(group.at(-1).lap)}" stroke="#c6cdd1" stroke-dasharray="3 4"/>`);
+        parts.push(`<path d="M${x(group[0].lap)} ${level} H${x(group.at(-1).lap)}" stroke="var(--ink2)" stroke-dasharray="3 4"/>`);
       }
     }
     let trace = '', previous;
@@ -152,9 +152,9 @@ function createStintWorkspace(D, esc) {
       trace += (r.lap === previous+1 ? 'L' : 'M')+x(r.lap)+' '+y(r.time);
       previous = r.lap;
     }
-    parts.push(`<path d="${trace}" fill="none" stroke="#81dacf" stroke-width="2"/>`);
+    parts.push(`<path d="${trace}" fill="none" stroke="var(--driver-trace)" stroke-width="2"/>`);
     for (const r of green) {
-      parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="3" fill="#81dacf"/>`);
+      parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="3" fill="var(--driver-trace)"/>`);
       if (r.lap === +lap.value) parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="6" fill="none" stroke="#fff" stroke-width="2"/>`);
     }
     for (const r of green) {
@@ -164,11 +164,82 @@ function createStintWorkspace(D, esc) {
     plot.innerHTML = `<svg role="img" aria-label="Recorded green lap times in seconds" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
   }
 
+  function drawTrend(target, key, unit, label) {
+    const width = target.clientWidth;
+    if (!width || !rows.length) return;
+    const points = D.barcelona.trends[driver.value] || {};
+    const values = rows.map(r => points[r.lap]?.[key]).filter(Number.isFinite);
+    if (!values.length) {
+      target.textContent = 'No '+label.toLowerCase()+' estimate on this set.';
+      return;
+    }
+    const left = 45, right = width-16, top = 12, bottom = 116, height = 147;
+    const first = rows[0].lap, last = rows.at(-1).lap;
+    const x = n => first === last ? (left+right)/2 : left+(n-first)*(right-left)/(last-first);
+    const low = key === 'peak_mj' ? Math.min(...values) : 0, high = Math.max(...values);
+    // Round the axis outwards and retain enough precision to see variation within a stint.
+    const step = Math.pow(10,Math.floor(Math.log10(Math.max(high-low,.01))))/2;
+    const lo = Math.floor(low/step)*step, hi = Math.max(lo+step,Math.ceil(high/step)*step);
+    const y = v => bottom-(v-lo)*(bottom-top)/(hi-lo);
+    const parts = [];
+    for (const v of [hi,(hi+lo)/2,lo]) {
+      parts.push(`<path d="M${left} ${y(v)}H${right}" stroke="var(--line)"/>
+        <text x="${left-5}" y="${y(v)+4}" text-anchor="end">${Number(v.toFixed(3))}</text>`);
+    }
+    for (const n of new Set([first,Math.round((first+last)/2),last])) {
+      parts.push(`<text x="${x(n)}" y="${height-7}" text-anchor="middle">L${n}</text>`);
+    }
+    const current = +lap.value;
+    parts.push(`<path d="M${x(current)} ${top}V${bottom}" stroke="var(--key)" opacity=".8"/>`);
+    let trace = '', previous;
+    const dots = [], hits = [];
+    const half = (right-left)/Math.max(1,last-first)/2;
+    for (const r of rows) {
+      const v = points[r.lap]?.[key];
+      if (Number.isFinite(v)) {
+        trace += (r.lap === previous+1 ? 'L' : 'M')+x(r.lap)+' '+y(v);
+        previous = r.lap;
+        const active = r.lap === current;
+        dots.push(`<circle cx="${x(r.lap)}" cy="${y(v)}" r="${active ? 4.5 : 2.3}" fill="var(--trace)"
+          ${active ? 'stroke="white" stroke-width="2"' : ''}/>`);
+      }
+      const x0 = Math.max(left-5,x(r.lap)-half), x1 = Math.min(right+5,x(r.lap)+half);
+      const value = Number.isFinite(v) ? v.toFixed(key === 'peak_mj' ? 3 : 2)+unit : 'No estimate';
+      hits.push(`<rect data-trend-lap="${r.lap}" x="${x0}" y="${top}" width="${x1-x0}" height="${bottom-top}"
+        fill="transparent"><title>Lap ${r.lap} · ${value}</title></rect>`);
+    }
+    target.innerHTML = `<svg role="img" aria-label="${label} by race lap (${unit.trim()})" viewBox="0 0 ${width} ${height}">
+      ${parts.join('')}<path d="${trace}" fill="none" stroke="var(--trace)" stroke-width="2" stroke-dasharray="5 3"/>
+      ${dots.join('')}${hits.join('')}</svg>`;
+  }
+
+  function drawCharts() {
+    drawPace();
+    if (wearPlot) {
+      drawTrend(wearPlot, 'grip_loss_pct', '%', 'Estimated grip loss');
+      drawTrend(heatPlot, 'peak_mj', ' MJ', 'Simulated peak front-disc heat');
+    }
+  }
+
+  function showTrendValues(row) {
+    const point = D.barcelona.trends[driver.value]?.[row.lap];
+    get('wearValue').textContent = Number.isFinite(point?.grip_loss_pct) ? point.grip_loss_pct.toFixed(2)+'%' : '—';
+    const age = Number.isFinite(row.age) ? row.age+' lap'+(row.age === 1 ? '' : 's')+' on set' : 'Tyre age unavailable';
+    const compound = (row.compound || '').toLowerCase();
+    get('wearLap').textContent = ['Lap '+row.lap, compound, age].filter(Boolean).join(' · ');
+    const supported = Number.isFinite(point?.peak_mj);
+    get('heatValue').textContent = supported ? point.peak_mj.toFixed(3)+' MJ' : '—';
+    const reason = [row.phase, row.pitIn && 'pit in', row.pitOut && 'pit out'].filter(Boolean).join(' · ');
+    get('heatLap').textContent = 'Lap '+row.lap+' · '+(supported ? point.finish_mj.toFixed(3)+' MJ at finish'
+      : 'No simulation · '+(reason || 'outside green replay sample'));
+  }
+
   function selectLap() {
     const row = rows.find(r => r.lap === +lap.value);
     get('paceSelection').textContent = 'Lap '+lap.value+' · '+(row?.time != null ? row.time.toFixed(3)+' s' : 'No timing')+
       (row?.green ? ' · Green lap' : ' · Outside green pace sample');
-    drawPace();
+    if (wearPlot && row) showTrendValues(row);
+    drawCharts();
     showBrakes();
   }
 
@@ -210,6 +281,7 @@ function createStintWorkspace(D, esc) {
       sets.get(key).push(r);
     }
     const car = D.cars[code];
+    get('ws-stint').style.setProperty('--driver-trace', lift(car?.colour || '#ffffff'));
     get('stintSubtitle').textContent = [car?.name || code, car?.team].filter(Boolean).join(' · ');
     const strip = get('tyreStrip');
     strip.replaceChildren(); stint.replaceChildren();
@@ -250,12 +322,20 @@ function createStintWorkspace(D, esc) {
   fuel.onchange = showBrakes;
   if (D.barcelona.sets.HAM) driver.value = 'HAM';
   selectDriver(driver.value === 'HAM' ? 44 : undefined);
-  new ResizeObserver(drawPace).observe(plot);
+  const observer = new ResizeObserver(drawCharts);
+  observer.observe(plot);
+  for (const chart of [wearPlot, heatPlot].filter(Boolean)) {
+    observer.observe(chart);
+    chart.onclick = e => {
+      const hit = e.target.closest('[data-trend-lap]');
+      if (hit) { lap.value = hit.dataset.trendLap; selectLap(); }
+    };
+  }
   return (code, number) => {
     if (code && D.barcelona.sets[code] && (driver.value !== code || number != null)) {
       driver.value = code;
       selectDriver(number);
     }
-    drawPace();
+    drawCharts();
   };
 }

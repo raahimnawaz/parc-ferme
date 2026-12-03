@@ -84,6 +84,25 @@ def final_stints_card(study):
       for at least 80% of the passage and use the valid duration as their denominator.</p>{driving}</details></div>"""
 
 
+def trend_panels():
+    return """<div class="stint-charts stint-trends">
+      <section class="stint-panel wear-panel" aria-labelledby="wearHeading">
+        <div class="stint-heading"><h2 id="wearHeading">Tyre wear</h2><span class="trace-source">Estimated</span></div>
+        <p class="trend-metric"><strong id="wearValue">—</strong> <span>grip lost vs fresh</span></p>
+        <p class="stint-caption" id="wearLap"></p>
+        <div class="trend-plot" id="wearPlot"></div>
+        <p class="trend-note">Compound and tyre age come from the stint record. Tread depth is unavailable.</p>
+      </section>
+      <section class="stint-panel heat-panel" aria-labelledby="heatHeading">
+        <div class="stint-heading"><h2 id="heatHeading">Brake heat</h2><span class="trace-source">Simulated</span></div>
+        <p class="trend-metric"><strong id="heatValue">—</strong> <span>peak front-disc heat</span></p>
+        <p class="stint-caption" id="heatLap"></p>
+        <div class="trend-plot" id="heatPlot"></div>
+        <p class="trend-note">Stored energy above ambient for both front discs. Gaps mark laps without a simulation.</p>
+      </section>
+    </div>"""
+
+
 def workspace(d):
     study = d.get("barcelona")
     if not study:
@@ -141,6 +160,18 @@ def workspace(d):
         f'<span class="{cls}" style="flex:{count}" title="{text} · {count} laps"></span>'
         for cls, text, count in (("t10", "T10 higher", b["a_greater"]), ("t7", "T7 higher", b["b_greater"]),
                                  ("overlap", "Ranges overlap", b["overlap"])) if count)
+    trends = trend_panels() if "trends" in study else ""
+    sources = """<details><summary>How wear and heat are estimated</summary><div class="stint-fold">
+      <h3>Tyre grip</h3><p>Compound and starting tyre age come from the stint record. Each race lap adds one
+      lap of age, including neutralised laps. A used set keeps its previous mileage. The line shows the fitted
+      reduction in effective mechanical grip relative to age zero. The same age curve applies to all
+      compounds. Tread depth and remaining tyre life are unmeasured.</p>
+      <h3>Front-disc heat</h3><p>The corrected lap simulation estimates braking input and cooling around
+      the whole circuit. It assigns 55% of wheel braking to the front pair and halves retained heat every
+      500 metres. Each point is the highest stored energy above ambient on that lap. Heat carries over
+      between consecutive modelled laps. At the start of a run or after a gap, the model starts in thermal
+      equilibrium for that lap. Disc temperatures in degrees are unavailable from public telemetry.</p>
+      </div></details>""" if trends else ""
     return f"""<section class="ws" id="ws-stint" hidden>
   <div class="stint-board">
     <header class="stint-head"><div><h1>Tyres &amp; brakes</h1>
@@ -156,6 +187,7 @@ def workspace(d):
       <div id="tyreStrip" role="group" aria-label="Select a tyre stint"></div>
       <div class="stint-axis" id="tyreAxis"></div>
     </section>
+    {trends}
     <div class="stint-charts">
       <section class="stint-panel pace-panel">
         <div class="stint-heading"><h2>Stint pace</h2><span>Recorded · seconds</span></div>
@@ -190,6 +222,7 @@ def workspace(d):
         <span class="overlap">Overlap · {b["overlap"]}</span></div></div>
     </section>
     <div class="stint-details"><h2>Detailed analytics</h2>
+      {sources}
       <details><summary>Corner timing and braking windows</summary>
         <div class="stint-fold"><h3>Corner changes on this set</h3>
           <p>Each third needs three timed passages. Entry and exit meet at the sampled speed minimum.</p>{phases}

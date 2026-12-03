@@ -245,6 +245,13 @@ def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     assert all(marker in analytics for marker in ("<details><summary>", "brakeRows", "phaseRows", "0.123"))
     assert _embedded(html)["barcelona"] == {k: dataset[k] for k in ("sets", "replays")}
     assert 'data-ws="stint"' not in render.page(debrief)
+    dataset["trends"] = {code: {44: {"grip_loss_pct": .55, "peak_mj": 1.65, "finish_mj": .69}}}
+    html = render.page(debrief | {"barcelona": dataset, "timeline": {"drivers": {code: []}}})
+    assert all(marker in html for marker in ("wearPlot", "heatPlot", "Estimated", "Simulated"))
+    assert _embedded(html)["barcelona"]["trends"][code]["44"]["peak_mj"] == 1.65
+    assert html.index('data-ws="lap"') < html.index('data-ws="timeline"') < html.index('data-ws="stint"')
+    assert html.index('data-ws="stint"') < html.index('data-ws="pace"')
+    assert 'data-ws="timeline" aria-selected="true"' in html
 
 
 def test_race_timeline_lands_on_driver_and_writes_maps_outside_page(debrief, tmp_path):

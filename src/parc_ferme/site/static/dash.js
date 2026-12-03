@@ -450,7 +450,7 @@
   $('#simOn').addEventListener('change', e => { state.sim = e.target.checked; render(); });
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
-  const drawStints = D.barcelona ? createStintWorkspace(D, esc) : null;
+  const drawStints = D.barcelona ? createStintWorkspace(D, esc, lift) : null;
   function selectRaceLap(driver, lap) {
     const route = new URLSearchParams({ws:'timeline', driver});
     if (lap) route.set('raceLap', lap);

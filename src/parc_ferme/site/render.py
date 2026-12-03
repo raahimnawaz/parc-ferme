@@ -23,7 +23,9 @@ UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
              "sha384-IfV0B7MIOYuO95kO9G5ySKPz/85zqFNOAs8iy4tkK5zd9izhJAB8b7lHrwYqqmYE")
 UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
-WORKSPACES = (("lap", "Lap analysis"), ("pace", "Race pace"), ("car", "Car model"), ("health", "Model health"))
+WORKSPACES = (("lap", "Lap analysis"), ("timeline", "Driver timeline"), ("stint", "Tyres &amp; brakes"),
+              ("state", "Fuel &amp; acceleration"), ("pace", "Race pace"), ("car", "Car model"),
+              ("health", "Model health"))
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 FRONT_ROWS = 8
@@ -212,7 +214,7 @@ def page_data(d: dict) -> str:
     if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
         data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
     if study := d.get("barcelona"):
-        data["barcelona"] = {k: study[k] for k in ("sets", "replays")}
+        data["barcelona"] = {k: study[k] for k in ("sets", "replays", "trends") if k in study}
     return to_json(data).replace("<", "\\u003c")
 
 
@@ -640,14 +642,11 @@ def page(d: dict) -> str:
     weather = f'{"wet" if c["rain"] else "dry"} · air {c["air_c"]:.0f} °C · track {c["track_c"]:.0f} °C'
     podium = " · ".join(f'P{p["position"]} {e(cars[p["driver"]]["last"])}' for p in d["podium"])
     state_panel = state_workspace(d)
-    workspaces = (*WORKSPACES[:-1], ("state", "Fuel & acceleration"), WORKSPACES[-1]) if state_panel else WORKSPACES
     stint_panel = barcelona.workspace(d)
-    if stint_panel:
-        workspaces = (workspaces[0], ("stint", "Tyres &amp; brakes"), *workspaces[1:])
     timeline = timeline_workspace(d)
-    if timeline:
-        workspaces = (("timeline", "Driver timeline"), *workspaces)
-    default_tab = workspaces[0][0]
+    optional = {"timeline": timeline, "stint": stint_panel, "state": state_panel}
+    workspaces = [(key, name) for key, name in WORKSPACES if optional.get(key, True)]
+    default_tab = "timeline" if timeline else "lap"
     tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == default_tab else "false"}">{name}'
                    '</button>' for k, name in workspaces)
     head = _head(f"{s['name']} · {s['session_name']} · parc-ferme",
@@ -662,12 +661,12 @@ def page(d: dict) -> str:
   <nav class="ws-tabs" role="tablist">{tabs}</nav>
 </header>
 <main>
-{timeline}
 {lap_workspace(d)}
+{timeline}
 {stint_panel}
+{state_panel}
 {pace_workspace(d)}
 {car_workspace(d)}
-{state_panel}
 {health_workspace(d)}
 </main>
 {_footer(d["code"])}
