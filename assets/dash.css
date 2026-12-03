@@ -386,3 +386,13 @@ table { border-collapse: collapse; width: 100%; }
 .trend-plot [data-trend-lap] {cursor:pointer;}
 .trend-plot [data-trend-lap]:hover {fill:#ffffff0c;}
 .trend-note {font-size:13px; color:var(--ink2); margin:8px 0 0; border-top:1px solid var(--line); padding-top:8px;}
+.compound-layout {display:grid;grid-template-columns:minmax(0,1.6fr) 1fr;align-items:center;gap:20px;}
+.compound-layout figure {margin:14px 0;text-align:center;}
+.compound-layout svg {display:block;width:100%;max-height:240px;}
+.compound-layout text {fill:var(--ink2);font:10px var(--data);}
+.compound-layout figcaption,.compound-layout li {font-size:14px;}
+.compound-layout ul {list-style:none;margin:0;padding:0;}
+.compound-layout li {border-left:3px solid var(--compound);padding-left:10px;margin:9px 0;}
+.compound-panel summary {cursor:pointer;padding:10px 0;color:var(--ink);}
+.compound-panel .tbl-wrap {overflow-x:auto;}
+@media(max-width:650px){.compound-layout{grid-template-columns:minmax(0,1fr);gap:0;}}
