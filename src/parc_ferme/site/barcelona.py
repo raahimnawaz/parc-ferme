@@ -116,12 +116,40 @@ def compound_panel(study):
         keys.append(f'<li style="--compound:{colour}"><b>{name.title()}</b> · ages {c["age"][0]:g}–{c["age"][-1]:g}'
                     f'<br>μ {c["mu"][0]:.3f} → {c["mu"][-1]:.3f} · {c["sets"]} training sets'
                     f'<br>Grip loss {c["loss_pct"]:.2f}% per lap</li>')
-    rows = [[{"driver": "Drivers", "stint": "Final stints"}[r["split"]], r["metric"], r["n"],
-             f'{r["shared"]:.3f}', f'{r["compound"]:.3f}'] for r in fit["scores"]]
-    scores = table(["Held out", "Metric", "Count", "Shared μ", "Compound μ"], rows)
-    checks = table(["Held out", "Compound", "Laps", "Shared μ (s)", "Compound μ (s)"],
+    forecast = "final_sets" in fit
+    corrected = ["Corrected pace"] if forecast else []
+    rows = []
+    for r in fit["scores"]:
+        digits = 5 if r["metric"] == "Brake work" else 3
+        models = ["shared", "compound"] + (["corrected"] if forecast else [])
+        rows.append(["Drivers" if r["split"] == "driver" else "Final stints", r["metric"], r["n"],
+                     *[f"{r[k]:.{digits}f}" for k in models]])
+    scores = table(["Held out", "Metric", "Count", "Shared μ", "Compound μ", *corrected], rows)
+    checks = table(["Held out", "Compound", "Laps", "Shared μ (s)", "Compound μ (s)", *corrected],
                    [["Drivers" if r["split"] == "driver" else "Final stints", r["tyre"].title(), r["n"],
-                     f'{r["shared"]:.3f}', f'{r["compound"]:.3f}'] for r in fit["by_compound"]])
+                     f'{r["shared"]:.3f}', f'{r["compound"]:.3f}', *([f'{r["corrected"]:.3f}'] if forecast else [])]
+                    for r in fit["by_compound"]])
+    diagnosis = ""
+    if forecast:
+        shared_pace = next(r["shared_pace"] for r in fit["scores"]
+                           if r["split"] == "stint" and r["metric"] == "Lap time")
+        rows = [[g["driver"], g["tyre"].title(), g["start"], g["n"],
+                 *[f'{g[k]:+.3f}' for k in ("lap_time", "calibrated", "level", "compound_s", "forecast")]]
+                for g in fit["final_sets"]]
+        breakdown = table(["Driver", "Tyre", "First green lap", "Laps", "Recorded", "Shared", "Level only",
+                           "Compound", "Corrected"], rows)
+        diagnosis = f"""<h3>Why the final stints changed</h3><p>Each number is the median of the last third
+          minus the first third, in seconds. Positive means the driver slowed down. At least three laps per
+          third are required. “Level only” changes the grip at the compound’s reference age while retaining the
+          shared age slope. Adding the compound slope flattened the predicted slowdown for both final medium sets.</p>
+          {breakdown}<p>The last medium training set began its green sample on lap
+          {fit["latest_training_start"]["MEDIUM"]}. The forecast fits elapsed pace to the compound replay on training
+          laps using tyre age, compound, driver, opening stint, race progress and proximity to cars ahead.
+          For sets whose first supported lap is later than any training start on that compound, it averages
+          the subsequent predicted changes from the shared physics and the fitted pace clock. Both start at
+          the same predicted time. The brake windows still use the compound physics trace.</p>
+          <p>For context, the existing shared-grip elapsed-pace forecast scores {shared_pace:.3f} s per lap
+          on the final-stint holdout. This comparison reuses the Barcelona benchmark.</p>"""
     sensitivity = table(["Compound", "Estimated loss per lap", "Leaving out one set"],
                         [[name.title(), f'{c["loss_pct"]:.2f}%',
                           f'{c["loss_range"][0]:.2f}% to {c["loss_range"][1]:.2f}%']
@@ -137,10 +165,10 @@ def compound_panel(study):
       Persistent timing offsets are removed by section. Pace management and racing-line differences can still
       affect the estimates. Absolute μ depends on the assumed car and aerodynamic load.</p>
       <p>Curves span observed training ages. Beyond that range the test keeps the nearest fitted correction
-      and continues the shared ageing rate. The stint replay above uses the shared curve.</p>
+      and continues the shared ageing rate. The tyre-wear and brake-heat charts use the shared curve.</p>
       <p>Mean absolute errors on the same held-out laps. Timing errors are in seconds.
       Brake-work error is the distance outside the telemetry-derived interval in MJ.</p>{scores}
-      <h3>Lap-time error by compound</h3>{checks}
+      {diagnosis}<h3>Lap-time error by compound</h3>{checks}
       <h3>Sensitivity to the training sets</h3><p>Range of estimated grip loss per lap when each
       training set of that compound is omitted in turn, keeping the shared calibration fixed.</p>
       {sensitivity}</details></section>"""
@@ -222,6 +250,8 @@ def workspace(d):
         f'<span class="{cls}" style="flex:{count}" title="{text} · {count} laps"></span>'
         for cls, text, count in (("t10", "T10 higher", b["a_greater"]), ("t7", "T7 higher", b["b_greater"]),
                                  ("overlap", "Ranges overlap", b["overlap"])) if count)
+    forecast_key = ('<span class="forecast-key">Estimated compound pace</span>'
+                    if "predictions" in study.get("compound_grip", {}) else "")
     trends = trend_panels() if "trends" in study else ""
     sources = """<details><summary>How wear and heat are estimated</summary><div class="stint-fold">
       <h3>Tyre grip</h3><p>Compound and starting tyre age come from the stint record. Each race lap adds one
@@ -253,12 +283,13 @@ def workspace(d):
     {compound_panel(study)}
     <div class="stint-charts">
       <section class="stint-panel pace-panel">
-        <div class="stint-heading"><h2>Stint pace</h2><span>Recorded · seconds</span></div>
+        <div class="stint-heading"><h2>Stint pace</h2><span>Lap time · seconds</span></div>
         <p class="stint-figure" id="paceFigure"></p>
         <p class="stint-caption" id="paceCaption"></p>
         <div id="stintPacePlot"></div>
-        <div class="plot-key"><span class="median-key">Early / late median</span>
-          <span class="period-key">Neutralised laps</span></div>
+        <div class="plot-key"><span class="recorded-key">Recorded pace</span>
+          <span class="median-key">Early / late median</span>
+          <span class="period-key">Neutralised laps</span>{forecast_key}</div>
         <p class="stint-caption" id="paceSelection"></p>
         <div class="stint-heading subchart"><h3>Time change by corner</h3>
           <label class="stint-filter">Traffic<select id="phaseTraffic"><option value="all">All gaps</option>

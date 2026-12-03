@@ -396,3 +396,6 @@ table { border-collapse: collapse; width: 100%; }
 .compound-panel summary {cursor:pointer;padding:10px 0;color:var(--ink);}
 .compound-panel .tbl-wrap {overflow-x:auto;}
 @media(max-width:650px){.compound-layout{grid-template-columns:minmax(0,1fr);gap:0;}}
+
+.forecast-key::before {width:16px; border-top:2px dashed var(--s3);}
+.recorded-key::before {width:16px; border-top:2px solid var(--driver-trace);}

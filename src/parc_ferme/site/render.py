@@ -215,6 +215,8 @@ def page_data(d: dict) -> str:
         data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
     if study := d.get("barcelona"):
         data["barcelona"] = {k: study[k] for k in ("sets", "replays", "trends") if k in study}
+        if forecast := study.get("compound_grip", {}).get("predictions"):
+            data["barcelona"]["forecast"] = forecast
     return to_json(data).replace("<", "\\u003c")
 
 
