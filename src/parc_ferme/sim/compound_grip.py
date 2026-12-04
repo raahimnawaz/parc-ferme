@@ -28,10 +28,10 @@ def study(selected, setup, conditions, out):
     observed = pd.read_csv(out / "training_sections.csv").pivot(index=LAP, columns="section", values="observed_s")
     train = selected[selected.split.eq("train")].reset_index(drop=True)
 
-    def replay(r, offset):
+    def replay(r, offset, inputs=conditions):
         model = replace(cal, field_mu=cal.field_mu*np.exp(offset))
         return model.lap(line, zones, r.team, r.tyre_age, fuel(r.lap_number), revision="calibrated",
-                         conditions=conditions.loc[r.driver_number, r.lap_number])
+                         conditions=inputs.loc[r.driver_number, r.lap_number])
 
     def seconds(lap):
         return segment_sums(lap.trace, line.length, lap.trace.t_step, gates.start, gates.end)
@@ -73,10 +73,10 @@ def study(selected, setup, conditions, out):
                                 sets=len(used[SET].drop_duplicates()), laps=len(used), loss_pct=loss_pct,
                                 loss_range=[sensitivity.min(), sensitivity.max()])
 
-    def compound_lap(r):
+    def compound_lap(r, inputs=conditions):
         curve = curves[r.compound]
         a = np.clip(r.tyre_age, curve["age"][0], curve["age"][-1])
-        return replay(r, curve["offset"]+curve["slope"]*(a-curve["pivot"]))
+        return replay(r, curve["offset"]+curve["slope"]*(a-curve["pivot"]), inputs)
 
     train["shared"] = shared
     train["compound_s"] = [compound_lap(r).lap_time for r in train.itertuples()]
@@ -107,6 +107,23 @@ def study(selected, setup, conditions, out):
     clocks, latest, validation = compound_pace.level_study(all_laps, conditions)
     variants = ["previous", "running", "forecast"]
     all_laps[variants] = clocks[variants]
+    gaps = conditions.filter(regex=r"^gap_t\d+$").sort_index(axis=1, key=lambda names: names.str[5:].astype(int))
+    # Replace only held-out traffic. Keep training observations, weather and track geometry identical.
+    typical = conditions.copy()
+    held = ~all_laps.split.eq("train")
+    reference = gaps.loc[train.set_index(LAP).index].median()
+    typical.loc[all_laps.loc[held].set_index(LAP).index, gaps.columns] = reference.to_numpy()
+    control = all_laps.copy()
+    control.loc[held, ["shared", "compound_s"]] = [
+        [replay(r, 0., typical).lap_time, compound_lap(r, typical).lap_time]
+        for r in all_laps.loc[held].itertuples()]
+    control["typical"], _ = compound_pace.forecast(control, typical)
+    traffic_scores = []
+    for split, g in control[held].groupby("split"):
+        traffic_scores.append(dict(split=split, n=len(g), telemetry=(g.forecast-g.lap_time).abs().mean(),
+                                   typical=(g.typical-g.lap_time).abs().mean()))
+    traffic = {code: {int(n): gaps.loc[number, n].round(3).tolist() for number, n in g[LAP].itertuples(index=False)}
+               for code, g in all_laps.groupby("driver")}
     predictions = {code: dict(zip(g.lap_number, g.forecast.round(4), strict=True))
                    for code, g in all_laps.groupby("driver")}
     shared_predictions = {code: dict(zip(g.lap_number, g.shared_pace.round(4), strict=True))
@@ -153,4 +170,5 @@ def study(selected, setup, conditions, out):
         offsets[clock] = dict(level=center.abs().mean(), centered_mae=(residual-center).abs().mean())
     return dict(curves=curves, scores=scores, by_compound=by_compound, final_sets=final_sets, offsets=offsets,
                 predictions=predictions, shared_predictions=shared_predictions,
-                latest_training_start=latest.to_dict(), level_validation=validation)
+                latest_training_start=latest.to_dict(), level_validation=validation,
+                traffic_scores=traffic_scores, corner_gaps=traffic)

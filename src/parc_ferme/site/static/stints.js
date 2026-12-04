@@ -264,6 +264,16 @@ function createStintWorkspace(D, esc, lift) {
     if (sharedToggle?.checked && row?.green && Number.isFinite(shared)) {
       get('paceSelection').textContent += ' · Shared-grip pace '+shared.toFixed(3)+' s';
     }
+    const gaps = D.barcelona.cornerGaps?.[driver.value]?.[lap.value];
+    if (get('trafficTurns')) {
+      const covered = (gaps || []).filter(Number.isFinite);
+      get('trafficLap').textContent = covered.length
+        ? 'Lap '+lap.value+' · Within 2 s at '+covered.filter(v => v < 2).length+' of '+covered.length+' timed turns'
+        : 'Lap '+lap.value+' · No supported traffic sample';
+      get('trafficTurns').innerHTML = (gaps || []).map((v,i) =>
+        `<div class="${Number.isFinite(v) && v < 2 ? 'close' : ''}"><span>T${i+1}</span>
+          <b>${Number.isFinite(v) ? v.toFixed(2)+' s' : '—'}</b></div>`).join('');
+    }
     if (wearPlot && row) showTrendValues(row);
     drawCharts();
     showBrakes();

@@ -94,6 +94,15 @@ def pace_clock_comparison(fit):
                    rows)
     offsets = fit["offsets"]
     enabled = ", ".join(k.title() for k, v in fit["level_validation"].items() if v["mean"] > 0)
+    traffic = ""
+    if "traffic_scores" in fit:
+        comparison = table(["Held out", "Laps", "Actual corner gaps (s)", "Typical corner gaps (s)"],
+                           [["Drivers" if r["split"] == "driver" else "Final stints", r["n"],
+                             f'{r["telemetry"]:.3f}', f'{r["typical"]:.3f}'] for r in fit["traffic_scores"]])
+        traffic = f"""<h3>How much do the observed gaps help?</h3><p>Lap-time mean absolute error.
+          The control replaces the gaps on held-out laps with the training median at each turn, keeping the
+          weather and fuel inputs fixed. The replay uses each gap locally. The pace clock also uses average
+          proximity around the lap. Both forecasts describe a lap with known conditions.</p>{comparison}"""
     return f"""<h3>Combining the two pace forecasts</h3>{scores}
       <p>A stint can start at the wrong predicted pace and still slow down by the right amount. On the final-stint
       laps, the average size of the previous forecast’s stint offset was {offsets["previous"]["level"]:.3f} s.
@@ -105,7 +114,7 @@ def pace_clock_comparison(fit):
       the shared and compound clocks will run. A direction and size are estimated once for the set.
       The adjustment is enabled when it reduces set-averaged lap error in training folds that leave out
       one driver at a time and have at least two reference drivers. This test selected {enabled or "no compound"}.
-      A running offset can also change the predicted slowdown as the set progresses.</p>"""
+      A running offset can also change the predicted slowdown as the set progresses.</p>{traffic}"""
 
 
 def compound_panel(study):
@@ -344,6 +353,10 @@ def workspace(d):
     shared_toggle = ('<label class="shared-pace-key"><input id="sharedPaceToggle" type="checkbox"> '
                      'Compare shared-grip pace</label>'
                      if "shared_predictions" in study.get("compound_grip", {}) else "")
+    traffic_chart = """<div class="subchart"><h3>Traffic at each turn</h3><p id="trafficLap" class="stint-caption"></p>
+      <div id="trafficTurns"></div><p class="stint-caption">Seconds since the car ahead passed the same turn,
+      estimated from position telemetry. Amber marks a gap under 2 s. A dash means no usable crossing.</p></div>""" \
+        if "corner_gaps" in study.get("compound_grip", {}) else ""
     trends = trend_panels() if "trends" in study else ""
     sources = """<details><summary>How wear and heat are estimated</summary><div class="stint-fold">
       <h3>Tyre grip</h3><p>Compound and starting tyre age come from the stint record. Each race lap adds one
@@ -383,7 +396,7 @@ def workspace(d):
         <div class="plot-key"><span class="recorded-key">Recorded pace</span>
           <span class="median-key">Early / late median</span>
           <span class="period-key">Neutralised laps</span>{forecast_key}{shared_toggle}</div>
-        <p class="stint-caption" id="paceSelection"></p>
+        <p class="stint-caption" id="paceSelection"></p>{traffic_chart}
         <div class="stint-heading subchart"><h3>Time change by corner</h3>
           <label class="stint-filter">Traffic<select id="phaseTraffic"><option value="all">All gaps</option>
             <option value="clear">Gap ≥2 s</option></select></label></div>

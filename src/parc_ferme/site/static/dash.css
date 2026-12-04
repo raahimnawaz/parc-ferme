@@ -414,3 +414,9 @@ table { border-collapse: collapse; width: 100%; }
 
 .shared-pace-key {cursor:pointer; color:var(--ink2);}
 .shared-pace-key input {accent-color:var(--s2); vertical-align:middle;}
+
+#trafficTurns {display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px;margin-bottom:8px;}
+#trafficTurns div {border-top:2px solid var(--axis);background:var(--raise);padding:4px;text-align:center;}
+#trafficTurns .close {border-color:var(--s3);}
+#trafficTurns span,#trafficTurns b {display:block;font:10px var(--data);line-height:1.7;}
+#trafficTurns b {color:var(--ink);}
