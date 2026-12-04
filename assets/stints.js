@@ -116,7 +116,9 @@ function createStintWorkspace(D, esc, lift) {
     const width = plot.clientWidth, height = 151, left = 44, right = width-12, top = 12, bottom = height-28;
     if (!green.length) { plot.textContent = 'No green lap timing on this set.'; return; }
     const first = rows[0].lap, last = rows.at(-1).lap;
-    const times = green.map(r => r.time);
+    const forecast = D.barcelona.forecast?.[driver.value] || {};
+    const modelled = green.filter(r => Number.isFinite(forecast[r.lap]));
+    const times = green.map(r => r.time).concat(modelled.map(r => forecast[r.lap]));
     const lo = Math.floor(2*Math.min(...times))/2, hi = Math.max(lo+.5, Math.ceil(2*Math.max(...times))/2);
     const x = n => last === first ? (left+right)/2 : left+(n-first)/(last-first)*(right-left);
     const y = t => bottom-(t-lo)/(hi-lo)*(bottom-top);
@@ -157,11 +159,22 @@ function createStintWorkspace(D, esc, lift) {
       parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="3" fill="var(--driver-trace)"/>`);
       if (r.lap === +lap.value) parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="6" fill="none" stroke="#fff" stroke-width="2"/>`);
     }
+    if (modelled.length) {
+      let path = '', prior;
+      for (const r of modelled) {
+        path += (r.lap === prior+1 ? 'L' : 'M')+x(r.lap)+' '+y(forecast[r.lap]);
+        // A short horizontal mark makes isolated supported laps visible too.
+        path += 'h0.2';
+        prior = r.lap;
+      }
+      parts.push(`<path class="forecast-trace" d="${path}" fill="none" stroke="var(--s3)" stroke-width="2"
+        stroke-dasharray="5 3" stroke-linecap="round"/>`);
+    }
     for (const r of green) {
       const step = (right-left)/Math.max(1,last-first);
       parts.push(`<rect data-pace-lap="${r.lap}" x="${x(r.lap)-step/2}" y="${top}" width="${step}" height="${bottom-top}" fill="transparent"><title>Lap ${r.lap} · ${r.time.toFixed(3)} s</title></rect>`);
     }
-    plot.innerHTML = `<svg role="img" aria-label="Recorded green lap times in seconds" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    plot.innerHTML = `<svg role="img" aria-label="Green lap times in seconds, recorded points and available pace forecasts" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
   }
 
   function drawTrend(target, key, unit, label) {
@@ -238,6 +251,10 @@ function createStintWorkspace(D, esc, lift) {
     const row = rows.find(r => r.lap === +lap.value);
     get('paceSelection').textContent = 'Lap '+lap.value+' · '+(row?.time != null ? row.time.toFixed(3)+' s' : 'No timing')+
       (row?.green ? ' · Green lap' : ' · Outside green pace sample');
+    const forecast = D.barcelona.forecast?.[driver.value]?.[lap.value];
+    if (row?.green && Number.isFinite(forecast)) {
+      get('paceSelection').textContent += ' · Estimated compound pace '+forecast.toFixed(3)+' s';
+    }
     if (wearPlot && row) showTrendValues(row);
     drawCharts();
     showBrakes();
@@ -307,6 +324,15 @@ function createStintWorkspace(D, esc, lift) {
     selectStint(preferredLap);
   }
 
+  for (const button of get('ws-stint').querySelectorAll('[data-medium-driver]')) {
+    button.onclick = () => {
+      driver.value = button.dataset.mediumDriver;
+      selectDriver(Number(button.dataset.start));
+      get('paceSelection').tabIndex = -1;
+      get('paceSelection').focus({preventScroll:true});
+      get('paceSelection').scrollIntoView({block:'center'});
+    };
+  }
   get('tyreStrip').onclick = e => {
     const button = e.target.closest('button');
     if (button) { stint.value = button.value; selectStint(); }
