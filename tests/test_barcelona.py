@@ -292,3 +292,33 @@ def test_late_start_clock_uses_only_predictions_and_the_first_supported_anchor()
     assert result.to_dict() == {4: 81.5, 2: 83., 3: 80., 1: 81.}
     first = blend_late_starts(laps.loc[[3]], raw.loc[[3]], {"MEDIUM": 36})
     assert first.loc[3] == result.loc[3]
+
+
+def test_stint_level_uses_only_model_disagreement_up_to_each_lap():
+    from parc_ferme.sim.compound_pace import correct_stint_level
+
+    laps = pd.DataFrame({"lap_number": [44, 12, 41, 10], "compound": "MEDIUM",
+                         "driver_number": [2, 1, 2, 1], "stint_number": 2}, index=[4, 2, 3, 1])
+    blended = pd.Series([85., 83., 82., 81.], index=laps.index)
+    shared = pd.Series([81., 75., 80., 75.], index=laps.index)
+    result = correct_stint_level(laps, blended, shared, {"MEDIUM": 36})
+    assert result.to_dict() == {4: 82., 2: 83., 3: 80., 1: 81.}
+    assert correct_stint_level(laps.loc[[3]], blended.loc[[3]], shared.loc[[3]], {"MEDIUM": 36}).at[3] == 80.
+
+
+def test_late_set_offset_is_constant_and_independent_of_held_times_and_future_laps():
+    from parc_ferme.sim.compound_pace import compare_clocks
+
+    train = pd.DataFrame([dict(driver=f"D{d}", driver_number=d, stint_number=2, compound="HARD", split="train",
+                               tyre_age=n, lap_number=n+d, exposure=.1, shared=80.+n*.05,
+                               compound_s=80.+n*.1, lap_time=80.+n*.07+d*.03)
+                          for d in range(3) for n in range(1, 9)])
+    held = train.iloc[:6].assign(driver="NEW", driver_number=4, lap_number=lambda g:g.tyre_age+40,
+                                 split="driver", lap_time=np.nan)
+    full, _ = compare_clocks(train, held)
+    short, _ = compare_clocks(train, held.iloc[:2].assign(lap_time=1000.))
+    assert full.supported.all() and full.level_s.nunique() == 1
+    np.testing.assert_allclose(full.level_s.iloc[:2], short.level_s)
+    np.testing.assert_allclose(full.previous.iloc[:2], short.previous)
+    sparse, _ = compare_clocks(train[train.driver.eq("D0")], held)
+    assert not sparse.supported.any() and (sparse.level_s == 0).all()

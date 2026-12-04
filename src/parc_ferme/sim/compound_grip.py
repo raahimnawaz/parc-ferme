@@ -104,13 +104,17 @@ def study(selected, setup, conditions, out):
     if test[["calibrated", "compound_s", "pace"]].isna().any().any():
         raise ValueError("missing frozen baseline laps")
     all_laps = pd.concat([train, test.rename(columns={"calibrated": "shared"})], ignore_index=True)
-    all_laps["forecast"], latest = compound_pace.forecast(all_laps, conditions)
+    clocks, latest, validation = compound_pace.level_study(all_laps, conditions)
+    variants = ["previous", "running", "forecast"]
+    all_laps[variants] = clocks[variants]
     predictions = {code: dict(zip(g.lap_number, g.forecast.round(4), strict=True))
                    for code, g in all_laps.groupby("driver")}
+    shared_predictions = {code: dict(zip(g.lap_number, g.shared_pace.round(4), strict=True))
+                          for code, g in clocks.groupby("driver")}
     test = all_laps.loc[~all_laps.split.eq("train")].rename(columns={"shared": "calibrated"})
     scores, final_sets = [], []
     for split, group in test.groupby("split"):
-        metrics = ["lap_time", "calibrated", "compound_s", "forecast", "level", "pace"]
+        metrics = ["lap_time", "calibrated", "compound_s", "level", "pace", *variants]
         changes = []
         for _, g in group.sort_values("lap_number").groupby(SET):
             n = len(g)//3
@@ -126,6 +130,8 @@ def study(selected, setup, conditions, out):
                                shared=(sample.calibrated-sample.lap_time).abs().mean(),
                                compound=(sample.compound_s-sample.lap_time).abs().mean(),
                                corrected=(sample.forecast-sample.lap_time).abs().mean(),
+                               previous=(sample.previous-sample.lap_time).abs().mean(),
+                               running=(sample.running-sample.lap_time).abs().mean(),
                                shared_pace=(sample.pace-sample.lap_time).abs().mean()))
         w = windows[windows.split.eq(split)]
         scores.append(dict(split=split, metric="Brake work", n=len(w), shared=brake_error(w.calibrated, w),
@@ -135,6 +141,16 @@ def study(selected, setup, conditions, out):
         by_compound.append(dict(split=split, tyre=compound, n=len(group),
                                 shared=(group.calibrated-group.lap_time).abs().mean(),
                                 compound=(group.compound_s-group.lap_time).abs().mean(),
-                                corrected=(group.forecast-group.lap_time).abs().mean()))
-    return dict(curves=curves, scores=scores, by_compound=by_compound, final_sets=final_sets,
-                predictions=predictions, latest_training_start=latest.to_dict())
+                                corrected=(group.forecast-group.lap_time).abs().mean(),
+                                previous=(group.previous-group.lap_time).abs().mean(),
+                                shared_pace=(group.pace-group.lap_time).abs().mean()))
+    # Descriptive only: remove each set's measured median residual to distinguish level from shape.
+    final = test[test.split.eq("stint")]
+    offsets = {}
+    for clock in ["pace", "previous", "running", "forecast"]:
+        residual = final[clock]-final.lap_time
+        center = residual.groupby([final[k] for k in SET]).transform("median")
+        offsets[clock] = dict(level=center.abs().mean(), centered_mae=(residual-center).abs().mean())
+    return dict(curves=curves, scores=scores, by_compound=by_compound, final_sets=final_sets, offsets=offsets,
+                predictions=predictions, shared_predictions=shared_predictions,
+                latest_training_start=latest.to_dict(), level_validation=validation)
