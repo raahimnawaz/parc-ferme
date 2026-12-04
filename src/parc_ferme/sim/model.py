@@ -44,7 +44,8 @@ def circuit_model(s: Session, car: Car, laps: pd.DataFrame | None = None) -> Cir
     zones_ref = zone_mask(ref, dict(zip(c.number.astype(int), s_ref, strict=True)),
                           rules()["active_aero"]["zones"][str(s.meta["circuit_key"])])
     width = rules()["dimensions"]["width_m"]
-    best = min_time_line(ref, car, zones_ref, width)
+    fractions = {int(n): float(ref.lap_distance(x) / ref.length) for n, x in zip(c.number, s_ref, strict=True)}
+    best = min_time_line(ref, car, zones_ref, width, corners=list(fractions.values()))
     mc = best.min_curvature
     line = best.line
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
@@ -58,9 +59,7 @@ def circuit_model(s: Session, car: Car, laps: pd.DataFrame | None = None) -> Cir
         "line_search_evaluations": best.evaluations,
         "straight_mode_share": float(zones.mean()),
     }
-    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)),
-                        {int(n): float(ref.lap_distance(x) / ref.length) for n, x in zip(c.number, s_ref, strict=True)},
-                        zones, stats)
+    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)), fractions, zones, stats)
 
 
 @dataclass

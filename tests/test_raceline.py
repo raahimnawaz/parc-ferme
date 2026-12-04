@@ -1,11 +1,15 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
+from parc_ferme.models.grip import sim_corner_minima
 from parc_ferme.sim.lapsim import deploy_threshold, simulate
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
+    corner_speeds,
     mask_runs,
     min_time_line,
     pattern_search,
@@ -112,5 +116,34 @@ def test_straightening_gives_up_the_ends_of_a_zone_where_lap_time_depends_on_the
         return 80.0 + float(np.any(b[ends] != a[ends]))
 
     straightened, _ = straighten_zones(lap_time, ref, a, zones, 1.9)
+    assert np.array_equal(straightened[ends], a[ends])
+    assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
+
+
+def test_corner_speeds_read_the_car_fits_corner_minima():
+    ref, car = short_stadium(), Car()
+    ref = replace(ref, start_s=float(ref.s[np.argmin(np.where(ref.y > 0, np.abs(ref.x), np.inf))]))
+    a = T.min_curvature_offsets(ref, 1.9)
+    line = T.line_from_offsets(ref, a, "line")
+    no_zones = np.zeros(len(line.s), bool)
+    v_star = deploy_threshold(line, car, no_zones)
+    objective = OffsetLapTime(ref, car, np.zeros(len(ref.s), bool), v_star, n=len(line.s))
+    apex = ref.s[np.argmax(ref.x)]
+    corners = {1: float(ref.lap_distance(apex) / ref.length),  # and a window in the braking zone before it,
+               2: float(ref.lap_distance(apex - 40.0) / ref.length)}  # where a few metres change the minimum
+    want = sim_corner_minima(line, car, no_zones, corners, v_star).to_numpy()
+    assert np.allclose(corner_speeds(objective, ref, list(corners.values()))(a), want, rtol=1e-3)
+
+
+def test_straightening_may_not_move_a_corner_minimum():
+    ref = short_stadium()
+    a, zones = wavy_top_straight(ref)
+    run = np.flatnonzero(zones)
+    ends = np.r_[run[:10], run[-10:]]
+
+    def corners(b):  # a corner whose lowest speed depends on the first and last 20 m of the zone
+        return np.array([30.0 + float(np.abs(b[ends] - a[ends]).sum())])
+
+    straightened, _ = straighten_zones(lambda b: 80.0, ref, a, zones, 1.9, corner_speeds=corners)
     assert np.array_equal(straightened[ends], a[ends])
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
