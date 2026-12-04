@@ -217,6 +217,8 @@ def page_data(d: dict) -> str:
         data["barcelona"] = {k: study[k] for k in ("sets", "replays", "trends") if k in study}
         if forecast := study.get("compound_grip", {}).get("predictions"):
             data["barcelona"]["forecast"] = forecast
+        if shared := study.get("compound_grip", {}).get("shared_predictions"):
+            data["barcelona"]["sharedForecast"] = shared
     return to_json(data).replace("<", "\\u003c")
 
 

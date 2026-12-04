@@ -111,14 +111,17 @@ function createStintWorkspace(D, esc, lift) {
     }).join('') + `<div class="energy-axis"><span>0</span><span>${max.toFixed(1)} MJ</span></div>`;
   }
 
+  const sharedToggle = get('sharedPaceToggle');
   function drawPace() {
     if (!plot.clientWidth || !rows.length) return;
     const width = plot.clientWidth, height = 151, left = 44, right = width-12, top = 12, bottom = height-28;
     if (!green.length) { plot.textContent = 'No green lap timing on this set.'; return; }
     const first = rows[0].lap, last = rows.at(-1).lap;
     const forecast = D.barcelona.forecast?.[driver.value] || {};
-    const modelled = green.filter(r => Number.isFinite(forecast[r.lap]));
-    const times = green.map(r => r.time).concat(modelled.map(r => forecast[r.lap]));
+    const traces = [[forecast, 'forecast-trace', 'var(--s3)', '5 3']];
+    if (sharedToggle?.checked) traces.push([D.barcelona.sharedForecast[driver.value] || {}, 'shared-trace', 'var(--s2)', '2 4']);
+    const times = green.map(r => r.time);
+    for (const [values] of traces) times.push(...green.map(r => values[r.lap]).filter(Number.isFinite));
     const lo = Math.floor(2*Math.min(...times))/2, hi = Math.max(lo+.5, Math.ceil(2*Math.max(...times))/2);
     const x = n => last === first ? (left+right)/2 : left+(n-first)/(last-first)*(right-left);
     const y = t => bottom-(t-lo)/(hi-lo)*(bottom-top);
@@ -159,16 +162,18 @@ function createStintWorkspace(D, esc, lift) {
       parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="3" fill="var(--driver-trace)"/>`);
       if (r.lap === +lap.value) parts.push(`<circle cx="${x(r.lap)}" cy="${y(r.time)}" r="6" fill="none" stroke="#fff" stroke-width="2"/>`);
     }
-    if (modelled.length) {
+    for (const [values, cls, colour, dash] of traces) {
+      const modelled = green.filter(r => Number.isFinite(values[r.lap]));
+      if (!modelled.length) continue;
       let path = '', prior;
       for (const r of modelled) {
-        path += (r.lap === prior+1 ? 'L' : 'M')+x(r.lap)+' '+y(forecast[r.lap]);
+        path += (r.lap === prior+1 ? 'L' : 'M')+x(r.lap)+' '+y(values[r.lap]);
         // A short horizontal mark makes isolated supported laps visible too.
         path += 'h0.2';
         prior = r.lap;
       }
-      parts.push(`<path class="forecast-trace" d="${path}" fill="none" stroke="var(--s3)" stroke-width="2"
-        stroke-dasharray="5 3" stroke-linecap="round"/>`);
+      parts.push(`<path class="${cls}" d="${path}" fill="none" stroke="${colour}" stroke-width="2"
+        stroke-dasharray="${dash}" stroke-linecap="round"/>`);
     }
     for (const r of green) {
       const step = (right-left)/Math.max(1,last-first);
@@ -254,6 +259,10 @@ function createStintWorkspace(D, esc, lift) {
     const forecast = D.barcelona.forecast?.[driver.value]?.[lap.value];
     if (row?.green && Number.isFinite(forecast)) {
       get('paceSelection').textContent += ' · Estimated compound pace '+forecast.toFixed(3)+' s';
+    }
+    const shared = D.barcelona.sharedForecast?.[driver.value]?.[lap.value];
+    if (sharedToggle?.checked && row?.green && Number.isFinite(shared)) {
+      get('paceSelection').textContent += ' · Shared-grip pace '+shared.toFixed(3)+' s';
     }
     if (wearPlot && row) showTrendValues(row);
     drawCharts();
@@ -341,6 +350,7 @@ function createStintWorkspace(D, esc, lift) {
     const hit = e.target.closest('[data-pace-lap]');
     if (hit) { lap.value = hit.dataset.paceLap; selectLap(); }
   };
+  if (sharedToggle) sharedToggle.onchange = selectLap;
   driver.onchange = () => selectDriver();
   stint.onchange = () => selectStint();
   lap.onchange = selectLap;

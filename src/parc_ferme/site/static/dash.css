@@ -411,3 +411,6 @@ table { border-collapse: collapse; width: 100%; }
 .medium-grid button {min-height:44px;background:var(--raise);border:1px solid var(--axis);padding:6px 12px;cursor:pointer;}
 .actual-key::before {width:16px;border-top:2px solid var(--ink);}
 @media(max-width:740px){.medium-grid {grid-template-columns:minmax(0,1fr);}}
+
+.shared-pace-key {cursor:pointer; color:var(--ink2);}
+.shared-pace-key input {accent-color:var(--s2); vertical-align:middle;}

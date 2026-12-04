@@ -84,6 +84,30 @@ def final_stints_card(study):
       for at least 80% of the passage and use the valid duration as their denominator.</p>{driving}</details></div>"""
 
 
+def pace_clock_comparison(fit):
+    if "offsets" not in fit:
+        return ""
+    clocks = ["shared_pace", "previous", "running", "corrected"]
+    rows = [["Drivers" if r["split"] == "driver" else "Final stints", r["metric"], r["n"],
+             *[f'{r[k]:.3f}' for k in clocks]] for r in fit["scores"] if r["metric"] != "Brake work"]
+    scores = table(["Held out", "Metric (s)", "Count", "Shared pace", "Previous", "Running offset", "Fixed offset"],
+                   rows)
+    offsets = fit["offsets"]
+    enabled = ", ".join(k.title() for k, v in fit["level_validation"].items() if v["mean"] > 0)
+    return f"""<h3>Combining the two pace forecasts</h3>{scores}
+      <p>A stint can start at the wrong predicted pace and still slow down by the right amount. On the final-stint
+      laps, the average size of the previous forecast’s stint offset was {offsets["previous"]["level"]:.3f} s.
+      Shared pace scored {offsets["pace"]["level"]:.3f} s and the fixed offset scored
+      {offsets["forecast"]["level"]:.3f} s.
+      Each offset is the median signed error on a set, weighted by lap count after taking its absolute value.
+      These measured offsets are used to explain the errors after scoring.</p>
+      <p>At a late start, the fixed-offset forecast uses comparable training sets to estimate how far apart
+      the shared and compound clocks will run. A direction and size are estimated once for the set.
+      The adjustment is enabled when it reduces set-averaged lap error in training folds that leave out
+      one driver at a time and have at least two reference drivers. This test selected {enabled or "no compound"}.
+      A running offset can also change the predicted slowdown as the set progresses.</p>"""
+
+
 def compound_panel(study):
     fit = study.get("compound_grip")
     if not fit:
@@ -147,7 +171,8 @@ def compound_panel(study):
           laps using tyre age, compound, driver, opening stint, race progress and proximity to cars ahead.
           For sets whose first supported lap is later than any training start on that compound, it averages
           the subsequent predicted changes from the shared physics and the fitted pace clock. Both start at
-          the same predicted time. The brake windows still use the compound physics trace.</p>
+          the same predicted time. Brake windows use the compound physics trace.</p>
+          {pace_clock_comparison(fit)}
           <p>For context, the existing shared-grip elapsed-pace forecast scores {shared_pace:.3f} s per lap
           on the final-stint holdout. This comparison reuses the Barcelona benchmark.</p>"""
     sensitivity = table(["Compound", "Estimated loss per lap", "Leaving out one set"],
@@ -316,6 +341,9 @@ def workspace(d):
                                  ("overlap", "Ranges overlap", b["overlap"])) if count)
     forecast_key = ('<span class="forecast-key">Estimated compound pace</span>'
                     if "predictions" in study.get("compound_grip", {}) else "")
+    shared_toggle = ('<label class="shared-pace-key"><input id="sharedPaceToggle" type="checkbox"> '
+                     'Compare shared-grip pace</label>'
+                     if "shared_predictions" in study.get("compound_grip", {}) else "")
     trends = trend_panels() if "trends" in study else ""
     sources = """<details><summary>How wear and heat are estimated</summary><div class="stint-fold">
       <h3>Tyre grip</h3><p>Compound and starting tyre age come from the stint record. Each race lap adds one
@@ -354,7 +382,7 @@ def workspace(d):
         <div id="stintPacePlot"></div>
         <div class="plot-key"><span class="recorded-key">Recorded pace</span>
           <span class="median-key">Early / late median</span>
-          <span class="period-key">Neutralised laps</span>{forecast_key}</div>
+          <span class="period-key">Neutralised laps</span>{forecast_key}{shared_toggle}</div>
         <p class="stint-caption" id="paceSelection"></p>
         <div class="stint-heading subchart"><h3>Time change by corner</h3>
           <label class="stint-filter">Traffic<select id="phaseTraffic"><option value="all">All gaps</option>
