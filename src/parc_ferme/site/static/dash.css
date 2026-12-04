@@ -399,3 +399,15 @@ table { border-collapse: collapse; width: 100%; }
 
 .forecast-key::before {width:16px; border-top:2px dashed var(--s3);}
 .recorded-key::before {width:16px; border-top:2px solid var(--driver-trace);}
+
+.medium-finals {margin-top:14px;}
+.medium-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;}
+.medium-grid article {min-width:0;border-top:1px solid var(--line);padding-top:12px;}
+.medium-grid small {color:var(--ink2);}
+.medium-grid svg {width:100%;height:auto;display:block;margin:8px 0;}
+.medium-grid svg text {fill:var(--ink2);font:9px var(--data);}
+.medium-grid p {font-size:14px;margin:6px 0;}
+.medium-grid b {color:var(--ink);font-weight:500;}
+.medium-grid button {min-height:44px;background:var(--raise);border:1px solid var(--axis);padding:6px 12px;cursor:pointer;}
+.actual-key::before {width:16px;border-top:2px solid var(--ink);}
+@media(max-width:740px){.medium-grid {grid-template-columns:minmax(0,1fr);}}

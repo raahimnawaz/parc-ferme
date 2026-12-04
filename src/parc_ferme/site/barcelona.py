@@ -174,6 +174,70 @@ def compound_panel(study):
       {sensitivity}</details></section>"""
 
 
+def final_medium_panel(d):
+    fit = d["barcelona"].get("compound_grip", {})
+    forecasts = fit.get("predictions", {})
+    changes = {r["driver"]: r for r in fit.get("final_sets", []) if r["tyre"] == "MEDIUM"}
+    series = {}
+    for code, rows in d.get("timeline", {}).get("drivers", {}).items():
+        assigned = [r for r in rows if r.get("stint") is not None]
+        if not assigned or assigned[-1]["compound"] != "MEDIUM":
+            continue
+        final_set = assigned[-1]["stint"]
+        forecast = {int(n): v for n, v in forecasts.get(code, {}).items()}
+        matched = [(r["lap"], r["time"], forecast[r["lap"]]) for r in assigned
+                   if r["stint"] == final_set and r.get("green") and r["time"] is not None and r["lap"] in forecast]
+        if matched:
+            series[code] = sorted(matched)
+    if not series:
+        return ""
+    from math import ceil, floor
+
+    points = [p for laps in series.values() for p in laps]
+    lo = floor(min(min(p[1:]) for p in points))
+    hi = max(lo+1, ceil(max(max(p[1:]) for p in points)))
+    start, end = min(p[0] for p in points), max(p[0] for p in points)
+
+    def x(n):
+        return 34 + 220*(n-start)/max(1, end-start)
+
+    def y(seconds):
+        return 89 - 72*(seconds-lo)/(hi-lo)
+
+    cards = []
+    for code, laps in series.items():
+        svg = []
+        for v in [lo, (lo+hi)/2, hi]:
+            svg.append(f'<path d="M34 {y(v)}h220" stroke="var(--line)"/>'
+                       f'<text x="29" y="{y(v)+3}" text-anchor="end">{v:g}</text>')
+        for n in (start, (start+end)//2, end):
+            svg.append(f'<text x="{x(n)}" y="108" text-anchor="middle">L{n}</text>')
+        for index, colour, dash in [(1, "var(--ink)", ""), (2, "var(--s3)", "4 3")]:
+            path = []
+            previous = None
+            for point in laps:
+                n = point[0]
+                path.append(f'{"L" if previous == n-1 else "M"}{x(n):.1f} {y(point[index]):.1f}')
+                svg.append(f'<circle cx="{x(n):.1f}" cy="{y(point[index]):.1f}" r="1.6" fill="{colour}"/>')
+                previous = n
+            svg.append(f'<path d="{" ".join(path)}" fill="none" stroke="{colour}" stroke-width="1.6" '
+                       f'stroke-dasharray="{dash}"/>')
+        change = changes.get(code)
+        note = (f'Recorded <b>{change["lap_time"]:+.3f} s</b> · forecast <b>{change["forecast"]:+.3f} s</b>'
+                if change else "Too few laps for an early-to-late comparison.")
+        name = escape(d["cars"][code]["last"])
+        cards.append(f'<article><h3>{name}</h3><small>{len(laps)} matched green laps</small>'
+                     f'<svg viewBox="0 0 268 115" role="img" aria-label="{name} recorded and forecast lap times">'
+                     f'{"".join(svg)}</svg><p>{note}</p><button type="button" data-medium-driver="{escape(code)}" '
+                     f'data-start="{laps[0][0]}">Inspect {name}’s laps</button></article>')
+    return f"""<section class="stint-panel medium-finals"><div class="stint-heading"><h2>Final medium stints</h2>
+      <div class="plot-key"><span class="actual-key">Recorded</span>
+      <span class="forecast-key">Corrected forecast</span></div></div>
+      <p class="stint-caption">Lap time in seconds. Gaps mark laps outside the comparison.
+      The change below each chart compares the last third with the first third.</p>
+      <div class="medium-grid">{''.join(cards)}</div></section>"""
+
+
 def trend_panels():
     return """<div class="stint-charts stint-trends">
       <section class="stint-panel wear-panel" aria-labelledby="wearHeading">
@@ -279,6 +343,7 @@ def workspace(d):
       <div id="tyreStrip" role="group" aria-label="Select a tyre stint"></div>
       <div class="stint-axis" id="tyreAxis"></div>
     </section>
+    {final_medium_panel(d)}
     {trends}
     {compound_panel(study)}
     <div class="stint-charts">

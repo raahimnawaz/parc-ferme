@@ -324,6 +324,15 @@ function createStintWorkspace(D, esc, lift) {
     selectStint(preferredLap);
   }
 
+  for (const button of get('ws-stint').querySelectorAll('[data-medium-driver]')) {
+    button.onclick = () => {
+      driver.value = button.dataset.mediumDriver;
+      selectDriver(Number(button.dataset.start));
+      get('paceSelection').tabIndex = -1;
+      get('paceSelection').focus({preventScroll:true});
+      get('paceSelection').scrollIntoView({block:'center'});
+    };
+  }
   get('tyreStrip').onclick = e => {
     const button = e.target.closest('button');
     if (button) { stint.value = button.value; selectStint(); }
