@@ -120,25 +120,33 @@ def offset_bounds(track: Track, car_width: float, margin: float = 0.3) -> tuple[
     return np.minimum(-(track.width_right - half), 0.0), np.maximum(track.width_left - half, 0.0)
 
 
-def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3) -> np.ndarray:
-    """Offsets of the minimum-curvature path: the largest radius through every corner, ignoring the car."""
+def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, start: np.ndarray | None = None,
+                          free: np.ndarray | None = None) -> np.ndarray:
+    """Offsets of the minimum-curvature path: the largest radius through every corner, ignoring the car. Given
+    `start` and a `free` mask, only the free points move and the others keep their starting offsets."""
     x, y = track.x, track.y
     nx, ny = track.normals()
     lo, hi = offset_bounds(track, car_width, margin)
     cx = np.roll(x, 1) - 2 * x + np.roll(x, -1)
     cy = np.roll(y, 1) - 2 * y + np.roll(y, -1)
+    a0 = np.zeros(len(x)) if start is None else np.asarray(start, float)
+    free = np.ones(len(x), bool) if free is None else np.asarray(free, bool)
 
-    def objective(a):
+    def objective(v):
+        a = a0.copy()
+        a[free] = v
         px, py = a * nx, a * ny
         dx = cx + np.roll(px, 1) - 2 * px + np.roll(px, -1)
         dy = cy + np.roll(py, 1) - 2 * py + np.roll(py, -1)
         lx = np.roll(dx, 1) - 2 * dx + np.roll(dx, -1)
         ly = np.roll(dy, 1) - 2 * dy + np.roll(dy, -1)
-        return float(np.sum(dx * dx + dy * dy)), 2.0 * (nx * lx + ny * ly)
+        return float(np.sum(dx * dx + dy * dy)), (2.0 * (nx * lx + ny * ly))[free]
 
-    res = minimize(objective, np.zeros(len(x)), jac=True, method="L-BFGS-B",
-                   bounds=list(zip(lo, hi, strict=True)), options={"maxiter": 5000})
-    return res.x
+    res = minimize(objective, np.clip(a0[free], lo[free], hi[free]), jac=True, method="L-BFGS-B",
+                   bounds=list(zip(lo[free], hi[free], strict=True)), options={"maxiter": 5000})
+    a = a0.copy()
+    a[free] = res.x
+    return a
 
 
 LINE_SMOOTH_M = 16.0

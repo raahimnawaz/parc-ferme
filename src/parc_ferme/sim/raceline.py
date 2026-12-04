@@ -1,7 +1,10 @@
 """Minimum-time racing line: lateral offsets chosen to minimise the lap sim's own lap time.
 
 A small penalty on steering activity (curvature rate) keeps the line from drifting where lap time is flat, as on a
-straight; it is scaled to 0.02 s on the starting line, so it decides nothing that lap time decides.
+straight; it is scaled to 0.02 s on the starting line, so it decides nothing that lap time decides. It is too weak
+to stop a weave the search leaves on a straight, which costs less than the search's 0.1 ms step but can use up the
+grip of a slower car in straight mode. So inside each straight-mode zone the finished line takes the least-curvature
+path between the zone's ends wherever that keeps lap time within the same 0.1 ms.
 
 The minimum-curvature line maximises the radius through every corner, which ignores that the car's acceleration
 is limited. Where a corner leads onto a straight, the faster line gives up some minimum speed for a later apex and
@@ -28,6 +31,8 @@ from .lapsim import deploy_threshold, kernel_args, qss_speed
 
 PENALTY_S_PER_M2 = 50.0
 STEERING_WEIGHT_S = 0.02
+TOLERANCE_S = 1e-4
+TRIM_M = 20.0
 
 
 @dataclass
@@ -85,8 +90,41 @@ class OffsetLapTime:
         return self.time_and_steering(a)[1]
 
 
+def mask_runs(mask: np.ndarray) -> list[np.ndarray]:
+    """Index runs of a closed-loop mask, ordered by first index; a run through the last point continues at 0."""
+    mask = np.asarray(mask, bool)
+    if mask.all():
+        return [np.arange(len(mask))]
+    idx = np.roll(np.arange(len(mask)), -int(np.argmin(mask)))
+    edges = np.flatnonzero(np.diff(np.r_[0, mask[idx].astype(int), 0]))
+    return sorted((idx[a:b] for a, b in zip(edges[::2], edges[1::2], strict=True)), key=lambda r: r[0])
+
+
+def straighten_zones(lap_time, ref: Track, a: np.ndarray, zones: np.ndarray, car_width: float,
+                     margin: float = 0.3) -> tuple[np.ndarray, int]:
+    """Least-curvature offsets inside each straight-mode zone, between ends that keep their searched offsets. Where
+    lap time rises by more than the tolerance, a corner exit or entry reaches into the zone: hand the ends back to the
+    search 20 m at a time. Returns the offsets and the number of lap-time solves."""
+    runs = mask_runs(zones)
+    if not runs:
+        return a, 0
+    best, solves = lap_time(a), 1
+    trim = max(1, int(round(TRIM_M / ref.ds)))
+    for run in runs:
+        for k in range(0, (len(run) + 1) // 2, trim):
+            free = np.zeros(len(a), bool)
+            free[run[k:len(run) - k]] = True
+            b = min_curvature_offsets(ref, car_width, margin, start=a, free=free)
+            t = lap_time(b)
+            solves += 1
+            if t <= best + TOLERANCE_S:
+                a, best = b, min(best, t)
+                break
+    return a, solves
+
+
 def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweeps: int = 8,
-                   tol_s: float = 1e-4) -> tuple[np.ndarray, float, int]:
+                   tol_s: float = TOLERANCE_S) -> tuple[np.ndarray, float, int]:
     """Coordinate pattern search: try each control +-h, keep any improvement, shrink h when a sweep stalls.
     Lap time has kinks wherever the speed profile switches between grip, power and braking limits, which stalls
     gradient methods; this needs only function values."""
@@ -135,5 +173,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
         p, _, n = pattern_search(objective, np.zeros(basis.shape[1]))
         evals += n
         a = np.clip(base + basis @ p, lo, hi)
+    a, n = straighten_zones(lap_time, ref, a, zones, car_width, margin)
+    evals += n
     line = line_from_offsets(ref, a, f"{ref.name} min-time")
     return LineResult(line, a, lap_time(a), t0, evals, start)
