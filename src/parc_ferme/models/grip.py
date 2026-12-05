@@ -105,6 +105,16 @@ def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int,
     return FieldFit(fitted, table)
 
 
+def fit_field_car(fixed, search, start: Car, v_target: pd.Series) -> tuple[object, FieldFit]:
+    """The field car and the circuit model whose line it drives. The line depends on the car and the car fit on the
+    line, and alternating the two does not settle: the search jumps on changes in the car too small for the fit to
+    tell apart. So fit on `fixed`, a line no car shapes, search once for that car, and fit again on the searched
+    line; on a fixed line the fit has one answer from any start."""
+    car = fit_car(fixed.line, fixed.zones, start, fixed.corner_fraction, v_target).car
+    model = search(car)
+    return model, fit_car(model.line, model.zones, car, model.corner_fraction, v_target)
+
+
 def _design(minima: pd.DataFrame, w: pd.Series) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray]:
     ref = minima.groupby("corner").v.median()
     wc = minima.corner.map(w).to_numpy()
@@ -241,17 +251,14 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
     wx = s.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
     car = Car(fuel_kg=FUEL_AVG_KG, rho=rho)
-    model = circuit_model(s, car, laps)
-    samples = placed_samples(s.car_data, s.location, laps[laps.green], model.reference)
-    all_minima = corner_minima(samples, model.corner_fraction)
+    shape = circuit_model(s, None, laps)
+    samples = placed_samples(s.car_data, s.location, laps[laps.green], shape.reference)
+    all_minima = corner_minima(samples, shape.corner_fraction)
     minima = grip_limited(all_minima)
     if "gap_ahead" in laps:
         minima = with_dirty_air(minima, laps)
     v_ref = minima.groupby("corner").v.median()
-    for _ in range(2):  # the line depends on the car: fit, search the line for the fitted car, fit again
-        car = fit_car(model.line, model.zones, car, model.corner_fraction, v_ref).car
-        model = circuit_model(s, car, laps)
-    field = fit_car(model.line, model.zones, car, model.corner_fraction, v_ref)
+    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps), car, v_ref)
     w = pd.Series(aero_share(v_ref, field.car.mu, field.car.cla_corner, car.mass, rho), index=v_ref.index)
     rel = relative_grip(minima, w)
 

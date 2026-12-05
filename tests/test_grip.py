@@ -1,9 +1,13 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from parc_ferme.bench import grip as bench
+from parc_ferme.core import track as T
 from parc_ferme.core.car import Car, air_density
 from parc_ferme.models import grip
+from parc_ferme.sim.raceline import min_time_line
 
 
 @pytest.fixture(scope="module")
@@ -27,6 +31,25 @@ def test_fit_car_recovers_mu_and_downforce_on_the_true_line(run):
     assert fit.car.cla_corner == pytest.approx(a_cla, rel=0.04)
     assert fit.rms_kph < 1.0
 
+
+
+def test_field_car_does_not_depend_on_the_starting_guess():
+    track, corner_fraction = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
+
+    def model(line):
+        return SimpleNamespace(line=line, zones=np.zeros(len(line.s), bool), corner_fraction=corner_fraction)
+
+    def search(car):
+        return model(min_time_line(track, car, np.zeros(len(track.s), bool), 1.9, spacings_m=(80.0, 40.0)).line)
+
+    truth = Car(fuel_kg=grip.FUEL_AVG_KG, mu=1.40, cla_corner=5.0)
+    driven = search(truth)
+    v_ref = grip.sim_corner_minima(driven.line, truth, driven.zones, corner_fraction)
+    fixed = model(T.racing_line(track, 1.9))
+    cars = [grip.fit_field_car(fixed, search, Car(fuel_kg=grip.FUEL_AVG_KG, mu=mu, cla_corner=cla), v_ref)[1].car
+            for mu, cla in [(1.75, 3.8), (1.2, 7.0)]]
+    assert cars[0].mu == pytest.approx(cars[1].mu, rel=1e-3)
+    assert cars[0].cla_corner == pytest.approx(cars[1].cla_corner, rel=1e-3)
 
 def test_relative_grip_recovers_each_team(run):
     r = bench.recovery(run)
