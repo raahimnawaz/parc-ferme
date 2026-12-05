@@ -58,9 +58,9 @@ percentile of earlier leave-one-driver-out timing errors at each exit.
 
 | Held-out sample | Scored laps | Usual traffic MAE | Rejoin MAE | Usual / rejoin slowdown MAE |
 |---|---:|---:|---:|---:|
-| Drivers after a stop | 196 | 1.247 s | 1.256 s | 0.598 / 0.570 s on 11 sets |
-| Final stints | 204 | 0.768 s | 0.774 s | 0.371 / 0.391 s on 9 sets |
-| First replacement set before lap 17 | 72 | 1.608 s | 1.613 s | 0.895 / 0.894 s on 4 sets |
+| Drivers after a stop | 196 | 1.258 s | 1.266 s | 0.605 / 0.577 s on 11 sets |
+| Final stints | 204 | 0.781 s | 0.786 s | 0.376 / 0.397 s on 9 sets |
+| First replacement set before lap 17 | 72 | 1.616 s | 1.621 s | 0.917 / 0.915 s on 4 sets |
 
 Across the field all 17 early stops received a forecast. Bottas completed only the out-lap on that set,
 leaving 16 early stops with a green lap to score. The early held-out row is a subset of the main

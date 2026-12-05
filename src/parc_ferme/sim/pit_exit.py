@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 from ..core import track
-from ..laps import LAP_KEY, OUTLIER_FACTOR, thirds
+from ..laps import LAP_KEY, OUTLIER_FACTOR, TIMING_COLUMNS, thirds
 from ..models import track_traffic
 from ..models.state import max_travel_m
 from ..telemetry import moving_fixes
@@ -140,6 +140,22 @@ def traffic_weight(train, past_issues):
     return np.clip((4*proxy+by_set.xy.sum())/(4+by_set.xx.sum()), 0., 1.), len(by_set)
 
 
+def completed_history(session, cutoff, available, observed):
+    """An adjacent car's completed in-lap can precede its pit-log timestamp. Rebuild set labels as of exit."""
+    completed = session.laps[available.le(cutoff)]
+    last = completed.groupby("driver_number").lap_number.max()
+    known = session.stints[session.stints.lap_start <= session.stints.driver_number.map(last)]
+    pits = session.pit[session.pit.date.le(cutoff)]
+    sets = tyre_transitions(known, pits)
+    control = session.race_control[session.race_control.date.le(cutoff)]
+    rows = confirmed_laps(completed, sets, pits, control)
+    rows = rows[(rows.lap_number > 1) & ~rows.pit_in & ~rows.pit_out & ~rows.neutralised].dropna(
+        subset=["tyre_age", "compound"]).copy()
+    rows["team"] = rows.driver_number.map(session.teams)
+    rows["available"] = rows.date_start + pd.to_timedelta(rows.lap_time+1.5, unit="s")
+    return rows.join(observed, on=LAP_KEY, validate="one_to_one")
+
+
 def issue(stop, history, train_sets, series, length, teams, acronyms, past_issues):
     # A crossing near the end of a lap may require a second location fix up to 1.5 s later.
     past = history[history.available <= stop.date].copy()
@@ -206,22 +222,20 @@ def score(rows, total, sets):
 def study(session, selected):
     sets = tyre_transitions(session.stints, session.pit)
     train_sets = selected.loc[selected.split.eq("train"), SET].drop_duplicates()
-    laps = confirmed_laps(session.laps, sets, session.pit, session.race_control)
-    laps = laps[(laps.lap_number > 1) & ~laps.pit_in & ~laps.pit_out & ~laps.neutralised].dropna(
-        subset=["lap_time", "date_start", "tyre_age", "compound"]).copy()
+    timed = session.laps.rename(columns=TIMING_COLUMNS).dropna(subset=["date_start", "lap_time"])
+    timed = timed[[*LAP_KEY, "date_start", "lap_time"]].copy()
     # Fixed circuit outline is available before the race and independent of the held-out drivers.
     circuit = session.circuit
     ref = track.build(circuit.name, circuit.outline.x, circuit.outline.y)
     tree = cKDTree(np.c_[ref.x, ref.y])
     idx = tree.query(circuit.corners[["x_m", "y_m"]])[1]
     corners = dict(zip(circuit.corners.number, ref.s[idx]/ref.length, strict=True))
-    gaps = track_traffic.corner_gaps(session.location, laps, ref, corners)
+    gaps = track_traffic.corner_gaps(session.location, timed, ref, corners)
     exp = gaps.assign(exposure=exposure(gaps.corner_gap)).groupby(LAP_KEY).exposure.agg(["count", "mean"])
-    laps = laps.join(exp["mean"].where(exp["count"] >= len(corners)/2).rename("exposure"), on=LAP_KEY)
+    observed = exp["mean"].where(exp["count"] >= len(corners)/2).rename("exposure").to_frame()
     entry = gaps.loc[gaps.corner.eq(1)].set_index(LAP_KEY).corner_gap
-    laps = laps.join(exposure(entry).rename("entry"), on=LAP_KEY)
-    laps["available"] = laps.date_start + pd.to_timedelta(laps.lap_time+1.5, unit="s")
-    laps["team"] = laps.driver_number.map(session.teams)
+    observed["entry"] = exposure(entry)
+    available = session.laps.date_start + pd.to_timedelta(session.laps.lap_duration+1.5, unit="s")
     series = location_series(session.location, ref)
     issued, scored, past_issues = {}, [], []
     training_keys = set(train_sets.itertuples(index=False, name=None))
@@ -233,7 +247,8 @@ def study(session, selected):
         elif pd.isna(stop.compound) or pd.isna(stop.tyre_age_at_start):
             item = {"reason": "Compound or starting tyre age unavailable."}
         else:
-            item = issue(stop, laps, train_sets, series, ref.length, session.teams, session.acronyms, past_issues)
+            history = completed_history(session, stop.date, available, observed)
+            item = issue(stop, history, train_sets, series, ref.length, session.teams, session.acronyms, past_issues)
         issued.setdefault(session.acronyms[number], {})[int(stint)] = item
         if "laps" not in item:
             continue
@@ -242,8 +257,8 @@ def study(session, selected):
                 [{"driver_number": number, "stint_number": stint, "lap_number": n, "usual": item["usual"],
                   "adjustment": v["adjustment"]} for n, v in item["laps"].items()]))
         # Attach measurements only after issuing every forecast lap through the scheduled finish.
-        actual = selected[selected.driver_number.eq(number) & selected.stint_number.eq(stint)].merge(
-            laps[[*LAP_KEY, "exposure"]], on=LAP_KEY, validate="one_to_one")
+        actual = selected[selected.driver_number.eq(number) & selected.stint_number.eq(stint)].join(
+            observed.exposure, on=LAP_KEY, validate="one_to_one")
         for r in actual.itertuples():
             point = item["laps"][int(r.lap_number)]
             point.update(actual=r.lap_time, observed=r.exposure)
