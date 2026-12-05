@@ -3,9 +3,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from parc_ferme.bench import grip as bench
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
-from parc_ferme.models.grip import sim_corner_minima
+from parc_ferme.models.grip import FUEL_AVG_KG, sim_corner_minima
 from parc_ferme.sim.lapsim import deploy_threshold, simulate
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
@@ -147,3 +148,14 @@ def test_straightening_may_not_move_a_corner_minimum():
     straightened, _ = straighten_zones(lambda b: 80.0, ref, a, zones, 1.9, corner_speeds=corners)
     assert np.array_equal(straightened[ends], a[ends])
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
+
+
+@pytest.mark.xfail(strict=True, reason="the pattern search stops in another local optimum when mu moves by 1e-6")
+def test_line_search_moves_continuously_with_the_car():
+    track, _ = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
+    no_zones = np.zeros(len(track.s), bool)
+    car = Car(fuel_kg=FUEL_AVG_KG, mu=1.43, cla_corner=8.44)
+    base = min_time_line(track, car, no_zones, 1.9)
+    for d in (1e-6, 1e-5, 1e-4):
+        moved = min_time_line(track, replace(car, mu=car.mu * (1 + d)), no_zones, 1.9)
+        assert np.abs(moved.offsets - base.offsets).max() < 0.01

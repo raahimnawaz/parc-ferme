@@ -32,8 +32,9 @@ def test_fit_car_recovers_mu_and_downforce_on_the_true_line(run):
     assert fit.rms_kph < 1.0
 
 
-
 def test_field_car_does_not_depend_on_the_starting_guess():
+    """For this car and these sections the line search holds still; for other cars on the same track it jumps
+    (test_line_search_moves_continuously_with_the_car)."""
     track, corner_fraction = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
 
     def model(line):
@@ -50,6 +51,7 @@ def test_field_car_does_not_depend_on_the_starting_guess():
             for mu, cla in [(1.75, 3.8), (1.2, 7.0)]]
     assert cars[0].mu == pytest.approx(cars[1].mu, rel=1e-3)
     assert cars[0].cla_corner == pytest.approx(cars[1].cla_corner, rel=1e-3)
+
 
 def test_relative_grip_recovers_each_team(run):
     r = bench.recovery(run)

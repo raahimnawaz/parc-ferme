@@ -107,9 +107,11 @@ def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int,
 
 def fit_field_car(fixed, search, start: Car, v_target: pd.Series) -> tuple[object, FieldFit]:
     """The field car and the circuit model whose line it drives. The line depends on the car and the car fit on the
-    line, and alternating the two does not settle: the search jumps on changes in the car too small for the fit to
-    tell apart. So fit on `fixed`, a line no car shapes, search once for that car, and fit again on the searched
-    line; on a fixed line the fit has one answer from any start."""
+    line, and alternating the two does not settle. So fit on `fixed`, a line no car shapes, search once for that car,
+    and fit again on the searched line. The fit on a fixed line has one answer from any start, but the search still
+    jumps on car changes that small (test_line_search_moves_continuously_with_the_car), so the result can depend on
+    `start`: at Barcelona, starting from mu 1.70 / ClA 4.0 rather than 1.75 / 3.8 ends at 1.05 / 9.41, not 1.18 / 7.97.
+    """
     car = fit_car(fixed.line, fixed.zones, start, fixed.corner_fraction, v_target).car
     model = search(car)
     return model, fit_car(model.line, model.zones, car, model.corner_fraction, v_target)
