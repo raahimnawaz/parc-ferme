@@ -420,3 +420,19 @@ table { border-collapse: collapse; width: 100%; }
 #trafficTurns .close {border-color:var(--s3);}
 #trafficTurns span,#trafficTurns b {display:block;font:10px var(--data);line-height:1.7;}
 #trafficTurns b {color:var(--ink);}
+.pit-exit {margin-top:18px;}
+.pit-exit h3 {margin:14px 0 8px;}
+.pit-exit details {margin-top:14px;}
+.pit-exit details summary,.exit-example {cursor:pointer;}
+.exit-example {font:inherit; font-size:13px; background:var(--hover); color:var(--ink);
+  border:1px solid var(--detail-line); border-radius:3px; padding:7px 10px;}
+#exitPlot {margin-top:12px;}
+#exitPlot svg {display:block; width:100%; max-width:100%;}
+#exitPlot text {font:11px var(--data); fill:var(--ink2);}
+[data-exit-lap] {cursor:pointer;}
+.exit-band-key::before {content:""; display:inline-block; width:16px; height:8px; background:var(--s3); opacity:.4;}
+.exit-traffic-row {display:grid; grid-template-columns:65px 1fr; align-items:center; gap:5px;
+  margin:4px 0; font:12px var(--data); color:var(--ink2);}
+.exit-traffic-row > div {display:flex; gap:1px;}
+.exit-traffic-row [data-exit-lap] {min-width:0; min-height:16px; flex:1; text-align:center; line-height:16px;
+  background:color-mix(in srgb,var(--s3) calc(var(--intensity)*100%),var(--hover));}

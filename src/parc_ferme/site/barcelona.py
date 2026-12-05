@@ -291,6 +291,51 @@ def trend_panels():
     </div>"""
 
 
+def pit_exit_panel(study):
+    if "pit_exit" not in study:
+        return ""
+    scores = study["pit_exit"]["scores"]
+    rows, changes = [], []
+    for key, label in (("driver", "Held-out drivers"), ("stint", "Final stints"), ("early_held", "Early · held out")):
+        r = scores[key]
+        band = f'{r["in_band"]}/{r["band_laps"]}'
+        rows.append([label, r["laps"], f'{r["baseline"]["lap"]:.3f}', f'{r["pace"]["lap"]:.3f}', band])
+        changes.append([label, r["changes"], f'{r["baseline"]["change"]:.3f}', f'{r["pace"]["change"]:.3f}'])
+    times = table(["Sample", "Count", "Usual traffic", "Rejoin", "Inside band"], rows)
+    trends = table(["Sample", "Count", "Usual traffic", "Rejoin"], changes)
+    early, driver = scores["early_all"], scores["driver"]
+    return f"""<section class="stint-panel pit-exit" id="pit-exit">
+      <div class="stint-heading"><h2>Forecast at pit exit</h2>
+        <button type="button" class="exit-example" id="earlyExit">Inspect HAM’s first stop</button></div>
+      <p class="stint-figure" id="exitTitle"></p><p class="stint-caption" id="exitContext"></p>
+      <div id="exitVisual"><div class="plot-key"><span class="recorded-key">Recorded green lap</span>
+        <span class="forecast-key">Rejoin forecast</span><span class="exit-band-key">Estimated 90% band</span>
+        <label class="shared-pace-key"><input id="exitBaseline" type="checkbox"> Usual traffic</label></div>
+        <div id="exitPlot"></div><p id="exitSelected" class="stint-caption" aria-live="polite"></p>
+        <h3>Traffic through the stint</h3><div id="exitTraffic"></div>
+        <p class="stint-caption">Brighter cells mean closer running. Exposure averages how close the car was
+          inside a two-second gap at each timed turn. A dash marks missing telemetry.</p></div>
+      <details class="more"><summary>Held-out results and forecast method</summary><div class="stint-fold">
+        <h3>Lap-time error · seconds</h3>{times}
+        <h3>Early-to-late change error · seconds</h3>{trends}
+        <p>Both tables show mean absolute error. Both forecasts use the same pace fit.
+          The usual-traffic forecast uses the driver’s earlier average exposure. The rejoin forecast adds the
+          estimated gap to the car ahead and recent available pace, then lets that signal fade.
+          The unweighted exit projection scored {scores["driver"]["raw"]["lap"]:.3f} s on unseen drivers and
+          {scores["stint"]["raw"]["lap"]:.3f} s on final stints. Weighting uses earlier corner telemetry and
+          completed training laps after earlier stops.</p>
+        <p>All {driver["eligible_laps"]} original driver-holdout laps were checked. {driver["opening"]} were on
+          starting tyres. The final-stint comparison includes all {scores["stint"]["laps"]} laps.
+          Early means a first replacement set started before lap 17. Across the field,
+          {early["issued"]}/{early["eligible_sets"]} early stops received forecasts and {early["sets"]} had scored
+          green laps. The early held-out row overlaps the main comparison.</p>
+        <p>Each forecast is fixed at pit exit for green running on that set. Pace is fitted to completed training
+          laps, pooling teams and compounds when a driver or tyre has little history. The shaded band uses the
+          90th percentile of earlier cross-driver pace errors. Its observed coverage is shown above.
+          Stops, out-laps and neutralised laps have no recorded comparison point.</p></div></details>
+      </section>"""
+
+
 def workspace(d):
     study = d.get("barcelona")
     if not study:
@@ -384,6 +429,7 @@ def workspace(d):
       <div id="tyreStrip" role="group" aria-label="Select a tyre stint"></div>
       <div class="stint-axis" id="tyreAxis"></div>
     </section>
+    {pit_exit_panel(study)}
     {final_medium_panel(d)}
     {trends}
     {compound_panel(study)}

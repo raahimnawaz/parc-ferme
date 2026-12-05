@@ -35,6 +35,40 @@ The command writes the 20 forecasts and eligible observations to `reports/11307/
 The companion JSON includes training counts, lap-time errors, fitted wear, traffic contrasts and the
 calibration and audit results for each compound and traffic band. The experimental command writes local reports.
 
+## Barcelona pit-exit forecast in Tyres & brakes
+
+The dashboard issues a separate green-pace forecast through scheduled lap 66 at each confirmed exit.
+Select a replacement tyre set to see its forecast, provisional lap-time band, recorded flying laps and
+expected versus observed corner traffic. The chart ends at the recorded set boundary. The prediction
+receives no future stop, neutralisation, lap time or traffic reading.
+
+The position at exit defines a gate on the circuit outline. The most recent supported passage of
+another active car through the same point supplies the rejoin gap, including lapped traffic.
+Recent pace for that car, when available in training, estimates the closing rate. Persistence comes
+from consecutive earlier training laps. The weight given to rejoin traffic comes from turn-one gaps
+and whole-lap exposure on earlier training laps, updated as earlier training exits accumulate.
+Whole-lap exposure is the mean of `max(0, 1 − gap / 2 s)` over at least seven timed turns.
+
+Both traffic options share a robust, regularised lap-time fit. It pools compound wear slopes and team
+and driver pace, with a nominal race-progress fuel benefit of 0.03 s/lap as a prior. This lets it issue
+early forecasts before the separate whole-stint S6 solver can identify tyre wear. The baseline carries
+forward the driver's earlier mean traffic exposure. Driver and final-set assignments match the Barcelona
+lap benchmark. No held-out driver or final-set lap time enters a pace fit. The band uses the 90th
+percentile of earlier leave-one-driver-out timing errors at each exit.
+
+| Held-out sample | Scored laps | Usual traffic MAE | Rejoin MAE | Usual / rejoin slowdown MAE |
+|---|---:|---:|---:|---:|
+| Drivers after a stop | 196 | 1.247 s | 1.256 s | 0.598 / 0.570 s on 11 sets |
+| Final stints | 204 | 0.768 s | 0.774 s | 0.371 / 0.391 s on 9 sets |
+| First replacement set before lap 17 | 72 | 1.608 s | 1.613 s | 0.895 / 0.894 s on 4 sets |
+
+Across the field all 17 early stops received a forecast. Bottas completed only the out-lap on that set,
+leaving 16 early stops with a green lap to score. The early held-out row is a subset of the main
+comparison. The remaining 83 of the 279 driver-holdout laps were on starting tyres. The provisional
+band covered 59/72 early held-out laps, 177/196 post-stop driver laps and 197/204 final-stint laps.
+The rejoin estimate improved the drivers' early-to-late trend, while usual traffic remained slightly
+closer on absolute lap times in each group.
+
 ## Forecast at the stop
 
 The forecast matches the reported first lap on the new set to a unique pit visit on the preceding lap.
