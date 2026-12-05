@@ -231,7 +231,81 @@ function createStintWorkspace(D, esc, lift) {
       ${dots.join('')}${hits.join('')}</svg>`;
   }
 
+  const exitPlot = get('exitPlot'), exitBaseline = get('exitBaseline');
+  function drawExit() {
+    if (!exitPlot) return;
+    const item = D.barcelona.pitExits?.[driver.value]?.[stint.value];
+    get('exitVisual').hidden = !item?.laps;
+    if (!item?.laps) {
+      get('exitTitle').textContent = +stint.value === 1 ? 'Starting tyres' : 'Forecast unavailable';
+      get('exitContext').textContent = item?.reason || (+stint.value === 1
+        ? 'Choose a replacement set to see the forecast issued at its pit exit.' : 'No confirmed pit exit for this set.');
+      return;
+    }
+    get('exitTitle').textContent = driver.value+' · '+(rows[0]?.compound || '')+' · out-lap '+item.first;
+    const clock = new Date(item.cutoff).toISOString().slice(11,19)+' UTC';
+    const rejoin = item.gap == null ? 'Rejoin gap unavailable. Using earlier traffic.' :
+      'Rejoined an estimated '+item.gap.toFixed(1)+' s behind '+item.ahead+'.';
+    get('exitContext').textContent = clock+' · '+rejoin+' Pace fit used '+item.training+' earlier training laps, '+
+      item.compound_laps+' on this compound.';
+    const pts = Object.entries(item.laps).map(([n,v]) => ({n:+n,...v})).filter(r => r.n > item.first);
+    if (!pts.length) {
+      get('exitVisual').hidden = true;
+      get('exitContext').textContent += ' This set ended before a flying lap.';
+      return;
+    }
+    const point = item.laps[lap.value];
+    const showBase = exitBaseline.checked, radius = item.radius ?? 0;
+    get('exitSelected').textContent = point && +lap.value > item.first
+      ? 'Lap '+lap.value+' · Forecast '+point.pace.toFixed(3)+' s'+
+        (point.actual == null ? ' · Outside the scored green laps' : ' · Recorded '+point.actual.toFixed(3)+' s')+
+        (showBase ? ' · Usual traffic '+point.baseline.toFixed(3)+' s' : '')
+      : 'Out-lap · The forecast covers subsequent flying laps.';
+    const width = exitPlot.clientWidth;
+    if (!width) return;
+    const left = 42, right = width-14, top = 16, bottom = 139, height = 166;
+    const first = pts[0].n, last = pts.at(-1).n;
+    const x = n => last === first ? (left+right)/2 : left+(right-left)*(n-first)/(last-first);
+    const times = pts.flatMap(p => [p.pace-radius,p.pace+radius,p.actual,showBase ? p.baseline : null]).filter(Number.isFinite);
+    const lo = Math.floor(Math.min(...times)*2)/2, hi = Math.max(lo+.5, Math.ceil(Math.max(...times)*2)/2);
+    const y = v => bottom-(v-lo)/(hi-lo)*(bottom-top);
+    const line = (a,key,offset=0) => a.map((p,i) => (i?'L':'M')+x(p.n)+' '+y(p[key]+offset)).join(' ');
+    const parts = [];
+    for (const v of [lo,(lo+hi)/2,hi]) {
+      parts.push(`<path d="M${left} ${y(v)}H${right}" stroke="var(--line)"/><text x="${left-5}" y="${y(v)+3}" text-anchor="end">${Number(v.toFixed(2))} s</text>`);
+    }
+    const upper = line(pts,'pace',radius), lower = line([...pts].reverse(),'pace',-radius).replace('M','L');
+    parts.push(`<path d="${upper} ${lower} Z" fill="var(--s3)" opacity=".15"/>`);
+    if (showBase) parts.push(`<path class="exit-base" d="${line(pts,'baseline')}" fill="none" stroke="var(--s2)" stroke-width="2" stroke-dasharray="2 4"/>`);
+    parts.push(`<path d="${line(pts,'pace')}" fill="none" stroke="var(--s3)" stroke-width="2" stroke-dasharray="6 3"/>`);
+    if (pts.length === 1) parts.push(`<circle cx="${x(first)}" cy="${y(pts[0].pace)}" r="3" fill="var(--s3)"/>`);
+    if (+lap.value >= first && +lap.value <= last) parts.push(`<path d="M${x(+lap.value)} ${top}V${bottom}" stroke="var(--ink2)" stroke-dasharray="2 3"/>`);
+    for (const p of pts.filter(r => Number.isFinite(r.actual))) {
+      parts.push(`<circle class="exit-actual" cx="${x(p.n)}" cy="${y(p.actual)}" r="3.5" fill="var(--driver-trace)"/>`);
+    }
+    for (const n of new Set([first,Math.round((first+last)/2),last])) {
+      parts.push(`<text x="${x(n)}" y="${height-6}" text-anchor="middle">L${n}</text>`);
+    }
+    const step = (right-left)/Math.max(1,last-first);
+    for (const p of pts) {
+      const l = Math.max(left,x(p.n)-step/2), r = Math.min(right,x(p.n)+step/2);
+      parts.push(`<rect data-exit-lap="${p.n}" x="${l}" y="${top}" width="${r-l}" height="${bottom-top}" fill="transparent"><title>Lap ${p.n} · forecast ${p.pace.toFixed(3)} s</title></rect>`);
+    }
+    exitPlot.innerHTML = `<svg role="img" aria-label="Pit-exit forecast and recorded green lap times in seconds" viewBox="0 0 ${width} ${height}">${parts.join('')}</svg>`;
+    get('exitTraffic').innerHTML = [['traffic','Expected'],['observed','Observed']].map(([key,name]) =>
+      '<div class="exit-traffic-row"><span>'+name+'</span><div>'+pts.map(p => {
+        const value = p[key], known = Number.isFinite(value);
+        const title = 'Lap '+p.n+' · '+name+' exposure '+(known ? (100*value).toFixed(0)+'%' : 'unavailable');
+        return `<div data-exit-lap="${p.n}" title="${title}" aria-label="${title}" style="--intensity:${known ? .1+.9*value : 0}">${known ? '' : '–'}</div>`;
+      }).join('')+'</div></div>').join('');
+    if (point && +lap.value > item.first) {
+      const fmt = v => Number.isFinite(v) ? Math.round(100*v)+'%' : 'unavailable';
+      get('exitSelected').textContent += ' · Traffic exposure '+fmt(point.traffic)+' expected / '+fmt(point.observed)+' observed';
+    }
+  }
+
   function drawCharts() {
+    drawExit();
     drawPace();
     if (wearPlot) {
       drawTrend(wearPlot, 'grip_loss_pct', '%', 'Estimated grip loss');
@@ -360,6 +434,20 @@ function createStintWorkspace(D, esc, lift) {
     const hit = e.target.closest('[data-pace-lap]');
     if (hit) { lap.value = hit.dataset.paceLap; selectLap(); }
   };
+  if (exitPlot) {
+    exitBaseline.onchange = drawExit;
+    get('earlyExit').onclick = () => {
+      driver.value = 'HAM';
+      const first = D.barcelona.pitExits.HAM[2].first;
+      selectDriver(first+1);
+    };
+    for (const el of [exitPlot,get('exitTraffic')]) el.onclick = e => {
+      const hit = e.target.closest('[data-exit-lap]');
+      if (hit && rows.some(r => r.lap === +hit.dataset.exitLap)) {
+        lap.value = hit.dataset.exitLap; selectLap();
+      }
+    };
+  }
   if (sharedToggle) sharedToggle.onchange = selectLap;
   driver.onchange = () => selectDriver();
   stint.onchange = () => selectStint();
@@ -370,6 +458,7 @@ function createStintWorkspace(D, esc, lift) {
   selectDriver(driver.value === 'HAM' ? 44 : undefined);
   const observer = new ResizeObserver(drawCharts);
   observer.observe(plot);
+  if (exitPlot) observer.observe(exitPlot);
   for (const chart of [wearPlot, heatPlot].filter(Boolean)) {
     observer.observe(chart);
     chart.onclick = e => {
