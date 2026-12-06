@@ -98,23 +98,34 @@ def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int,
     res = minimize(misfit, np.log([car.mu, car.cla_corner]), method="Nelder-Mead",
                    options={"xatol": 1e-4, "fatol": 1e-6, "maxiter": 400})
     fitted = replace(car, mu=float(np.exp(res.x[0])), cla_corner=float(np.exp(res.x[1])))
-    v_sim = sim_corner_minima(line, fitted, zones, corners, v_star)
+    return corner_fit(line, zones, fitted, corners, v_target, v_star)
+
+
+def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float], v_target: pd.Series,
+               v_star: float | None = None) -> FieldFit:
+    """`car` with its per-corner misfit on `line` against `v_target` [m/s]."""
+    corners = {n: corner_fraction[n] for n in v_target.index}
+    v_sim = sim_corner_minima(line, car, zones, corners, v_star)
     table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(),
                           "sim_kph": 3.6 * v_sim.reindex(v_target.index).to_numpy()})
     table["diff_kph"] = table.sim_kph - table.real_kph
-    return FieldFit(fitted, table)
+    return FieldFit(car, table)
 
 
 def fit_field_car(fixed, search, start: Car, v_target: pd.Series) -> tuple[object, FieldFit]:
     """The field car and the circuit model whose line it drives. The line depends on the car and the car fit on the
-    line, and alternating the two does not settle. So fit on `fixed`, a line no car shapes, search once for that car,
-    and fit again on the searched line. The fit on a fixed line has one answer from any start, but the search still
+    line, and alternating the two does not settle. So fit on `fixed`, a line no car shapes, search for that car, fit
+    again on the searched line, and search once more, so the returned line is the one searched for the returned car;
+    the misfit is reported on that line. The fit on a fixed line has one answer from any start, but the search still
     jumps on car changes that small (test_line_search_moves_continuously_with_the_car), so the result can depend on
-    `start`: at Barcelona, starting from mu 1.70 / ClA 4.0 rather than 1.75 / 3.8 ends at 1.05 / 9.41, not 1.18 / 7.97.
+    `start`: on Barcelona's training laps, starting from mu 1.70 / ClA 4.0 rather than 1.75 / 3.8 ends at 1.14 / 8.37,
+    not 1.22 / 7.52.
     """
     car = fit_car(fixed.line, fixed.zones, start, fixed.corner_fraction, v_target).car
     model = search(car)
-    return model, fit_car(model.line, model.zones, car, model.corner_fraction, v_target)
+    car = fit_car(model.line, model.zones, car, model.corner_fraction, v_target).car
+    model = search(car)
+    return model, corner_fit(model.line, model.zones, car, model.corner_fraction, v_target)
 
 
 def _design(minima: pd.DataFrame, w: pd.Series) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray]:
@@ -260,7 +271,7 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
     if "gap_ahead" in laps:
         minima = with_dirty_air(minima, laps)
     v_ref = minima.groupby("corner").v.median()
-    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps), car, v_ref)
+    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps, guard=list(v_ref.index)), car, v_ref)
     w = pd.Series(aero_share(v_ref, field.car.mu, field.car.cla_corner, car.mass, rho), index=v_ref.index)
     rel = relative_grip(minima, w)
 

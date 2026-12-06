@@ -32,9 +32,11 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
     return np.interp(line.s / line.length, ref.s / ref.length, mask_ref.astype(float), period=1.0) > 0.5
 
 
-def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None) -> CircuitModel:
+def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
+                  guard: list[int] | None = None) -> CircuitModel:
     """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
-    with no car, the minimum-curvature line, which no car's performance shapes."""
+    with no car, the minimum-curvature line, which no car's performance shapes. `guard` names the corners whose
+    lowest speeds straightening the straight-mode zones may not move (default all)."""
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
@@ -50,7 +52,8 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None)
         mc = line = T.racing_line(ref, width)
         evaluations = 0
     else:
-        best = min_time_line(ref, car, zones_ref, width, corners=list(fractions.values()))
+        best = min_time_line(ref, car, zones_ref, width,
+                             corners=[fractions[n] for n in (fractions if guard is None else guard)])
         mc, line, evaluations = best.min_curvature, best.line, best.evaluations
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)

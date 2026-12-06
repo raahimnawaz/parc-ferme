@@ -60,7 +60,9 @@ but only by assuming mechanical grip holds steady while teams change wing level 
 [model limits](limits.md) for that and for what the feed can't separate in S4–S7.
 
 The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones: mu 1.45 and ClA 4.94 m²
-at the race's air density, on the minimum-time line re-searched for the fitted car. The misfit is 12 km/h rms and it
+at the race's air density. The fit starts on the minimum-curvature line, which no car shapes, is repeated on the
+minimum-time line searched for that car, and the line is then searched once more for the result, which drives it.
+The misfit is 12 km/h rms and it
 has a pattern. The sim is too fast where a corner is the second half of a sequence (Turn 2 +18 km/h, Turn 8 +17) and
 at the fast, blind Turn 9 (+15), which is where a point mass driven at the limit is least like a driver. It is too
 slow at every corner in the section rebuilt since the width survey (Turns 10, 12, 13, 14: −11 to −19 km/h), where the

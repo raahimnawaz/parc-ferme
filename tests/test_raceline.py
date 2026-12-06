@@ -10,7 +10,7 @@ from parc_ferme.models.grip import FUEL_AVG_KG, sim_corner_minima
 from parc_ferme.sim.lapsim import deploy_threshold, simulate
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
-    corner_speeds,
+    fit_measure,
     mask_runs,
     min_time_line,
     pattern_search,
@@ -97,11 +97,9 @@ def test_least_curvature_fill_moves_only_the_free_points():
 def test_straightening_a_zone_keeps_lap_time_and_removes_the_weave():
     ref, car = short_stadium(), Car()
     a, zones = wavy_top_straight(ref)
-    line = T.line_from_offsets(ref, a, "weave")
-    objective = OffsetLapTime(ref, car, zones, deploy_threshold(line, car, np.zeros(len(line.s), bool)),
-                              n=len(line.s))
-    straightened, solves = straighten_zones(objective, ref, a, zones, 1.9)
-    assert solves >= 2 and objective(straightened) <= objective(a) + 1e-4
+    measure = fit_measure(ref, car, zones, [])
+    straightened, solves = straighten_zones(measure, ref, a, zones, 1.9)
+    assert solves >= 2 and measure(straightened)[0] <= measure(a)[0] + 1e-4
     out = T.line_from_offsets(ref, straightened, "straightened")
     assert np.abs(out.kappa[(out.y > 39) & (np.abs(out.x) < 120)]).max() < 2e-4
     assert np.array_equal(straightened[~zones], a[~zones])
@@ -113,27 +111,26 @@ def test_straightening_gives_up_the_ends_of_a_zone_where_lap_time_depends_on_the
     run = np.flatnonzero(zones)
     ends = np.r_[run[:10], run[-10:]]  # the first and last 20 m of the zone
 
-    def lap_time(b):
-        return 80.0 + float(np.any(b[ends] != a[ends]))
+    def measure(b):
+        return 80.0 + float(np.any(b[ends] != a[ends])), np.array([])
 
-    straightened, _ = straighten_zones(lap_time, ref, a, zones, 1.9)
+    straightened, _ = straighten_zones(measure, ref, a, zones, 1.9)
     assert np.array_equal(straightened[ends], a[ends])
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
 
 
-def test_corner_speeds_read_the_car_fits_corner_minima():
+def test_fit_measure_reads_the_car_fits_lap_and_corner_minima():
     ref, car = short_stadium(), Car()
     ref = replace(ref, start_s=float(ref.s[np.argmin(np.where(ref.y > 0, np.abs(ref.x), np.inf))]))
     a = T.min_curvature_offsets(ref, 1.9)
     line = T.line_from_offsets(ref, a, "line")
     no_zones = np.zeros(len(line.s), bool)
-    v_star = deploy_threshold(line, car, no_zones)
-    objective = OffsetLapTime(ref, car, np.zeros(len(ref.s), bool), v_star, n=len(line.s))
     apex = ref.s[np.argmax(ref.x)]
     corners = {1: float(ref.lap_distance(apex) / ref.length),  # and a window in the braking zone before it,
                2: float(ref.lap_distance(apex - 40.0) / ref.length)}  # where a few metres change the minimum
-    want = sim_corner_minima(line, car, no_zones, corners, v_star).to_numpy()
-    assert np.allclose(corner_speeds(objective, ref, list(corners.values()))(a), want, rtol=1e-3)
+    lap_time, speeds = fit_measure(ref, car, np.zeros(len(ref.s), bool), list(corners.values()))(a)
+    assert lap_time == pytest.approx(simulate(line, car, no_zones).lap_time, rel=1e-12)
+    assert np.allclose(speeds, sim_corner_minima(line, car, no_zones, corners).to_numpy(), rtol=1e-12)
 
 
 def test_straightening_may_not_move_a_corner_minimum():
@@ -142,15 +139,17 @@ def test_straightening_may_not_move_a_corner_minimum():
     run = np.flatnonzero(zones)
     ends = np.r_[run[:10], run[-10:]]
 
-    def corners(b):  # a corner whose lowest speed depends on the first and last 20 m of the zone
-        return np.array([30.0 + float(np.abs(b[ends] - a[ends]).sum())])
+    def measure(b):  # a corner whose lowest speed depends on the first and last 20 m of the zone
+        return 80.0, np.array([30.0 + float(np.abs(b[ends] - a[ends]).sum())])
 
-    straightened, _ = straighten_zones(lambda b: 80.0, ref, a, zones, 1.9, corner_speeds=corners)
+    straightened, _ = straighten_zones(measure, ref, a, zones, 1.9)
     assert np.array_equal(straightened[ends], a[ends])
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
 
 
-@pytest.mark.xfail(strict=True, reason="the pattern search stops in another local optimum when mu moves by 1e-6")
+@pytest.mark.xfail(strict=True, reason="the search stops in another local optimum when mu moves by 1e-6. Here one "
+                   "speed sample crosses the MGU-K deploy threshold v*, where 350 kW switches on in one step; the "
+                   "search's 0.1 ms accept threshold also moves lines with no switch on the lap")
 def test_line_search_moves_continuously_with_the_car():
     track, _ = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
     no_zones = np.zeros(len(track.s), bool)
