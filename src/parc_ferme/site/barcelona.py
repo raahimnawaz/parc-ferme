@@ -375,17 +375,21 @@ def workspace(d):
         return table(["Held out", "Count", *labels, *(["Expected pace"] if forecast else [])], rows)
 
     same_laps = ""
-    if ("lap_s", "driver", "published_pace") in scores:
+    if ("lap_s", "driver", "pace_same_laps") in scores:
         rows = []
         for metric, unit in (("lap_s", "lap time"), ("lap_change_s", "early-to-late change")):
             for split, group in (("driver", "Drivers"), ("stint", "Final stints")):
                 values = [scores[metric, split, m] for m in
-                          ("published_physics", "calibrated", "published_pace", "pace")]
+                          ("published_physics", "calibrated_same_laps", "published_pace", "pace_same_laps")]
                 rows.append([f"{group} · {unit}", values[0]["n"], *[f'{r["mae"]:.3f}' for r in values]])
         matched = table(["Test", "Count", "Prior physics", "New physics", "Prior pace", "New pace"], rows)
+        unscored = sum(scores["lap_s", split, "calibrated"]["n"] - scores["lap_s", split, "published_physics"]["n"]
+                       for split in ("driver", "stint"))
+        left_out = (f"{unscored} held-out laps are left out: they come from tyre sets whose boundaries the pit log "
+                    "has since corrected, which the previous release never forecast. " if unscored else "")
         same_laps = f"""<details class="more" id="matched-release"><summary>Previous release on the same green laps
           </summary><p>Mean absolute error in seconds. Both releases use the same drivers, tyre sets and timed laps.
-          The filter checks each car from lap start to finish against the race-control clock.
+          {left_out}The filter checks each car from lap start to finish against the race-control clock.
           Both sides use the first and last thirds of the remaining laps.</p>{matched}</details>"""
 
     ham = study["ham44"]

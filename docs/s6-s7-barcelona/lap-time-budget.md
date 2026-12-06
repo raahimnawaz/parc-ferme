@@ -131,7 +131,8 @@ as a percentage of available power. That quantity can fall while the recorded pe
 
 The previous release's held-out physics and pace clocks are frozen in `bench/barcelona_9bc83a4.csv`.
 The backtest joins them by driver number, lap, stint and assignment, then recomputes all four clocks
-on the surviving laps, including early-to-late thirds.
+on the surviving laps, including early-to-late thirds. Sets whose boundaries the pit log has since
+moved have no frozen clock (Bearman's final set), so all four clocks leave them out.
 
 | Mean absolute error on the same green laps | Physical replay, `9bc83a4` → current | Expected pace, `9bc83a4` → current |
 |---|---:|---:|

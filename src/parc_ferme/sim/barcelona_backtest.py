@@ -32,7 +32,8 @@ from .stint import confirmed_laps, tyre_transitions
 
 TYRE_CORNERS = (5, 10, 12)
 # Lap clocks scored beside the variants: stint pace on the corrected replay, and the frozen 9bc83a4 release.
-CLOCKS = ("pace", "published_physics", "published_pace")
+ARCHIVED = ["published_physics", "published_pace"]
+CLOCKS = ("pace", *ARCHIVED)
 
 
 def split_laps(session):
@@ -270,9 +271,14 @@ def scores(laps, phases, windows, changes):
         for name in ("nominal", *VARIANTS):
             record("lap_s", name, test[name] - test.lap_time)
         delta = changes[changes.split.eq(split) & changes.metric.eq("lap")]
-        for clock in CLOCKS:
-            record("lap_s", clock, test[clock] - test.lap_time)
-            record("lap_change_s", clock, delta[clock] - delta.measured)
+        record("lap_s", "pace", test.pace - test.lap_time)
+        record("lap_change_s", "pace", delta.pace - delta.measured)
+        # The archived release, and the current clocks beside it, only where that release made a forecast.
+        same, same_delta = test.dropna(subset=ARCHIVED), delta.dropna(subset=ARCHIVED)
+        for name, clock in (*zip(ARCHIVED, ARCHIVED, strict=True), ("calibrated_same_laps", "calibrated"),
+                            ("pace_same_laps", "pace")):
+            record("lap_s", name, same[clock] - same.lap_time)
+            record("lap_change_s", name, same_delta[clock] - same_delta.measured)
         for name in VARIANTS:
             for corner, g in phases[phases.split.eq(split)].groupby("corner"):
                 record(f"T{corner}_s", name, g[name] - g.time_s)
@@ -361,7 +367,9 @@ def run(session, out):
     # Score the preceding release on precisely the surviving laps and recomputed stint thirds.
     archived = pd.read_csv(files("parc_ferme.bench").joinpath("barcelona_9bc83a4.csv"))
     pred = pred.merge(archived, on=[*LAP, "split", "stint_number"], how="left", validate="one_to_one")
-    if pred[["published_physics", "published_pace"]].isna().any().any():
+    # That release never forecast the sets whose boundaries the pit log has since moved; any other gap is a change.
+    _, moved = reconcile_stints(session.stints, session.pit, session.laps)
+    if not pred.driver_number[pred[ARCHIVED].isna().any(axis=1)].isin(list(moved)).all():
         raise ValueError("the Barcelona benchmark driver or stint assignments changed")
     final_section_errors(pred, sections).to_csv(out / "final_sections.csv", index=False)
     print("Isolating race conditions on the same held-out laps and braking windows", flush=True)

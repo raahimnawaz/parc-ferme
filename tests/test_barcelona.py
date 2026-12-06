@@ -7,7 +7,7 @@ import pytest
 
 from parc_ferme.bench.grip import rounded_rectangle
 from parc_ferme.sim import barcelona_backtest as backtest
-from parc_ferme.sim.barcelona import BarcelonaCalibration, load_setup, save_setup
+from parc_ferme.sim.barcelona import VARIANTS, BarcelonaCalibration, load_setup, save_setup
 from parc_ferme.sim.lapsim import BrakingModel, simulate
 
 
@@ -30,6 +30,26 @@ def test_test_pace_cannot_change_training_selection(monkeypatch):
     rows.loc[rows.set_index(backtest.LAP).index.isin(test_keys), "lap_time"] *= 2
     again = backtest.split_laps(session)
     pd.testing.assert_frame_equal(fit.reset_index(drop=True), again.reset_index(drop=True))
+
+
+def test_previous_release_is_scored_only_on_the_laps_it_forecast():
+    one = {name: [81.] for name in VARIANTS}
+    laps = pd.DataFrame({"split": "stint", "lap_time": 80., "nominal": 81.,
+                         **{name: [81., 81., 81., 83.] for name in VARIANTS}, "pace": [80.5, 80.5, 80.5, 82.],
+                         "published_physics": [82., 82., 82., np.nan], "published_pace": [80.2, 80.2, 80.2, np.nan]})
+    phases = pd.DataFrame({"split": ["stint"], "corner": [10], "time_s": [80.], **one})
+    windows = pd.DataFrame({"split": ["stint"], "corner": [10], "low_mj": [0.], "high_mj": [90.], **one})
+    changes = pd.DataFrame({"split": "stint", "metric": "lap", "measured": .5,
+                            **{name: [.6, .9] for name in VARIANTS}, "pace": [.6, .9],
+                            "published_physics": [.7, np.nan], "published_pace": [.4, np.nan]})
+    scored = backtest.scores(laps, phases, windows, changes).set_index(["metric", "model"])
+    assert scored.loc[("lap_s", "calibrated"), "n"] == 4 and scored.loc[("lap_s", "published_physics"), "n"] == 3
+    assert scored.loc[("lap_s", "calibrated"), "mae"] == pytest.approx(1.5)
+    assert scored.loc[("lap_s", "calibrated_same_laps"), "mae"] == pytest.approx(1.)
+    assert scored.loc[("lap_s", "published_physics"), "mae"] == pytest.approx(2.)
+    assert scored.loc[("lap_s", "pace_same_laps"), "mae"] == pytest.approx(.5)
+    assert scored.loc[("lap_change_s", "pace"), "mae"] == pytest.approx(.25)
+    assert scored.loc[("lap_change_s", "pace_same_laps"), "mae"] == pytest.approx(.1)
 
 
 def test_partial_simulated_segments_wrap_through_timing_line():

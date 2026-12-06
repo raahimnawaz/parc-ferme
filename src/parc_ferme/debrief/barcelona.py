@@ -145,7 +145,8 @@ def assemble(session, telemetry, timeline, out, phase, changes, windows, roster)
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
                     scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace",
-                                        "published_physics", "published_pace"])]
+                                        "published_physics", "published_pace", "calibrated_same_laps",
+                                        "pace_same_laps"])]
     pred = pd.read_csv(out / "lap_predictions.csv")
     ham = pred[pred.driver.eq("HAM") & pred.lap_number.eq(44)].iloc[0]
     replay = sims["HAM"]["fastest"]
