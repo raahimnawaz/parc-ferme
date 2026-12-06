@@ -51,6 +51,28 @@ def corner_minima(samples: pd.DataFrame, corner_fraction: dict[int, float]) -> p
     return pd.concat(out, ignore_index=True)
 
 
+def apex_offsets(samples: pd.DataFrame, corner_fraction: dict[int, float], length: float) -> dict[int, float]:
+    """Distance [m] from each corner marker to the slowest point of the field's median speed, searched in 10 m bins
+    over two window widths either side. A corner whose slowest point sits on the search edge has no apex of its
+    own (it lies on another corner's approach or exit) and is left out, and so is a corner whose slowest point is
+    a nearer corner's apex."""
+    f, v = samples.f.to_numpy(), samples.v.to_numpy()
+    out = {}
+    for n, fc in corner_fraction.items():
+        rel = ((f - fc + 0.5) % 1.0 - 0.5) * length
+        near = np.abs(rel) < 2 * WINDOW * length
+        profile = pd.Series(v[near]).groupby(np.round(rel[near] / 10.0)).median()
+        i = int(np.argmin(profile.to_numpy()))
+        if 0 < i < len(profile) - 1:
+            out[n] = 10.0 * float(profile.index[i])
+    kept: dict[int, float] = {}
+    for n, offset in sorted(out.items(), key=lambda item: abs(item[1])):
+        at = corner_fraction[n] + offset / length
+        if all(abs((at - p + 0.5) % 1.0 - 0.5) >= WINDOW for p in kept.values()):
+            kept[n] = at
+    return {n: out[n] for n in sorted(kept)}
+
+
 def grip_limited(minima: pd.DataFrame) -> pd.DataFrame:
     """Only the corners drivers lift for. Where the median lap stays above FLAT_OUT_THROTTLE, the minimum speed
     is set by power and drag, not grip."""
@@ -243,15 +265,24 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
     car = Car(fuel_kg=FUEL_AVG_KG, rho=rho)
     model = circuit_model(s, car, laps)
     samples = placed_samples(s.car_data, s.location, laps[laps.green], model.reference)
-    all_minima = corner_minima(samples, model.corner_fraction)
-    minima = grip_limited(all_minima)
+    # Windows sit on the field's apex, real and simulated alike. Corners without one stay out of the fit.
+    apex = apex_offsets(samples, model.corner_fraction, model.reference.length)
+    ref_len = model.reference.length
+    all_minima = corner_minima(samples, {n: (fc + apex.get(n, 0.0) / ref_len) % 1.0
+                                         for n, fc in model.corner_fraction.items()})
+    lifted = grip_limited(all_minima)
+    minima = lifted[lifted.corner.isin(apex)]
     if "gap_ahead" in laps:
         minima = with_dirty_air(minima, laps)
     v_ref = minima.groupby("corner").v.median()
+
+    def apexes(m):
+        return {n: ((m.line.lap_distance(m.corner_s[n]) + apex[n]) / m.line.length) % 1.0 for n in v_ref.index}
+
     for _ in range(2):  # the line depends on the car: fit, search the line for the fitted car, fit again
-        car = fit_car(model.line, model.zones, car, model.corner_fraction, v_ref).car
+        car = fit_car(model.line, model.zones, car, apexes(model), v_ref).car
         model = circuit_model(s, car, laps)
-    field = fit_car(model.line, model.zones, car, model.corner_fraction, v_ref)
+    field = fit_car(model.line, model.zones, car, apexes(model), v_ref)
     w = pd.Series(aero_share(v_ref, field.car.mu, field.car.cla_corner, car.mass, rho), index=v_ref.index)
     rel = relative_grip(minima, w)
 
@@ -267,6 +298,6 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
                              "driven_m": path_lengths(samples, model.reference.s[anchors], model.reference.length),
                              "line_m": line_lengths(model.line, model.reference, anchors)})
     sections["line_short_m"] = sections.driven_m - sections.line_m
-    flat = sorted(int(c) for c in set(all_minima.corner) - set(minima.corner))
+    flat = sorted(int(c) for c in set(all_minima.corner) - set(lifted.corner))
     corner_kph = 3.6 * all_minima.groupby("corner").v.median()
     return GripAnalysis(rho, field, rel, w, minima, flat, sections, model, clean, corner_kph)

@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from parc_ferme.bench import grip as bench
@@ -32,3 +33,11 @@ def test_relative_grip_recovers_each_team(run):
     r = bench.recovery(run)
     assert np.all(np.abs(r.mech_err) <= bench.TOLERANCE_PCT["mech"])
     assert np.all(np.abs(r.downforce_err) <= bench.TOLERANCE_PCT["downforce"])
+
+
+def test_corner_windows_sit_on_each_corners_own_apex():
+    f = np.arange(20000) / 20000
+    v = 50 + 20 * f - 30 * np.exp(-((f - 0.3) * 5000 / 25) ** 2)
+    samples = pd.DataFrame({"f": np.tile(f, 3), "v": np.tile(v, 3)})
+    # Turn 1's apex is 30 m past its marker, Turn 2 shares it from 50 m away, Turn 3 has no slowest point of its own.
+    assert grip.apex_offsets(samples, {1: 0.294, 2: 0.31, 3: 0.6}, 5000.0) == {1: 30.0}
