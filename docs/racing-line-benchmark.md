@@ -4,6 +4,10 @@ On the 2026 Barcelona race, the racing-line search took **9.86 s** after the cha
 The search evaluated the same 18,135 candidates and produced exactly the same lateral offsets, track geometry
 and simulated speed trace. The nominal car's simulated lap was **74.173871 s** in both versions.
 
+These are the figures of the 2026-11-28 build. The search is not reproducible across changes to the car or the code
+([roadmap step 1b](../README.md#roadmap)), so later builds evaluate a different number of candidates and end on a
+different line. The comparison held everything else fixed.
+
 | Timed operation | Before (median) | After (median) | Speedup | Wall time saved |
 |---|---:|---:|---:|---:|
 | Racing-line search, `min_time_line` | 18.15 s | 9.86 s | 1.84× | 45.7% |

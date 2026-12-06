@@ -59,12 +59,13 @@ truth 93% of the time. The split into tyre grip and downforce is in
 but only by assuming mechanical grip holds steady while teams change wing level from circuit to circuit; see
 [model limits](limits.md) for that and for what the feed can't separate in S4–S7.
 
-The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones: mu 1.45 and ClA 4.94 m²
-at the race's air density, on the minimum-time line re-searched for the fitted car. The misfit is 12 km/h rms and it
-has a pattern. The sim is too fast where a corner is the second half of a sequence (Turn 2 +18 km/h, Turn 8 +17) and
-at the fast, blind Turn 9 (+15), which is where a point mass driven at the limit is least like a driver. It is too
-slow at every corner in the section rebuilt since the width survey (Turns 10, 12, 13, 14: −11 to −19 km/h), where the
-widths are the database median.
+The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones, at the race's air density,
+on the minimum-time line re-searched twice as the car fit changes. Each corner's window is centred on the field's own
+apex. Turns 2 and 8 share Turns 1 and 7's apex, Turns 11 and 13 show none near their markers and Turn 6 is taken
+flat, so nine corners are fitted: mu 1.68 and ClA 3.49 m², with a misfit of 8.7 km/h rms. The sim is too fast at Turn 1 (+17 km/h) and too
+slow at Turns 12 and 14 (−9 and −13), in the section rebuilt since the width survey, where the widths are the
+database median. These figures are one draw: the line search stops in local optima, and the fit's starting guess
+alone moved the misfit on the earlier windows between 10.3 and 13.7 km/h (README roadmap step 1b).
 
 ### Telemetry checks
 

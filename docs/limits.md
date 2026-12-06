@@ -65,10 +65,11 @@ than teams sharing an engine do. Across families, drag and engine power can't be
 It ignores load transfer, yaw inertia, the differential, and aero sensitivity to pitch, roll and ride height,
 including the switch between straight and corner mode.
 
-**Evidence at Barcelona.** The fitted field car misses corner minimum speeds by 12 km/h rms, too fast where
-transients and commitment matter most (the second half of sequences, Turn 2 +18 and Turn 8 +17; the blind Turn 9
-+15). Straight-line braking plateaus at about 3.5 g above 250 km/h, consistent with the wings still closing from
-straight mode.
+**Evidence at Barcelona.** The fitted field car misses corner minimum speeds by 10.3 km/h rms on the page, but the
+windows at Turns 2, 5, 8 and 11 held no apex, so those targets were braking-zone speeds. With each window on the
+field's own apex the misfit is 8.7 km/h, 17 km/h fast at Turn 1 and 9 to 13 km/h slow at Turns 12 and 14. Both are
+single draws of a line search that is not yet reproducible (README roadmap step 1b). Straight-line braking plateaus
+at about 3.5 g above 250 km/h, consistent with the wings still closing from straight mode.
 
 **How it's handled.**
 

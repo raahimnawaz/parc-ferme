@@ -68,13 +68,18 @@ alone. Each 95% interval is fixed at the stop, and they are wide: Hamilton's ran
 measured +1.44 s. At Barcelona they held 12 of 14 slowdowns, both misses within half a standard error of the edge.
 Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop, because the forecast is unavailable
 for all 16 first stops before lap 17. At Spielberg, where the first stops came later, they held 6 of 12 first-stop slowdowns.
+The page's separate pit-exit forecast does cover the early Barcelona stops, but it has no synthetic bench yet, so its
+band is marked unbenched.
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
 0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
 
-**Lap sim.** The fitted field car misses corner minimum speeds by 12 km/h rms, with a pattern: too fast in the second
-half of sequences and at the blind Turn 9, too slow in the section rebuilt since the width survey. Roadmap steps 2
-and 4 go after it.
+**Lap sim.** The fitted field car misses corner minimum speeds by 10.3 km/h rms on the page. Four of its corner
+windows held no apex, so those targets were braking-zone speeds. With each window on the field's own apex (not yet
+on the page), Turns 2, 8, 11 and 13 drop out and the misfit is 8.7 km/h: the sim is 17 km/h fast at Turn 1 and 9 and
+13 km/h slow at Turns 12 and 14. Each of these is one draw of a line search that stops in local optima. On the
+page's windows the fit's starting guess alone moves the misfit between 10.3 and 13.7 km/h. Roadmap step 1b makes
+the search reproducible, then steps 2 and 4 go after the misfit.
 
 The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
 [the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
@@ -103,9 +108,10 @@ flowchart LR
 | | Step | What it does | It counts when |
 |---|---|---|---|
 | 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
-| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and cuts the 12 km/h corner misfit |
+| 1b | Reproducible racing line | The line search stops in local optima, so every line-dependent number is one draw: a 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. Two causes are known. The MGU-K adds its full 350 kW in one step below the deploy threshold v*, so lap time jumps when one speed sample crosses it, and the search's 0.1 ms accept threshold flips on small changes. Fading deployment over v* ± 1 m/s held the line still for 1e-5 changes but took the grip bench out of calibration | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated |
+| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws |
 | 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
-| 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then cuts the misfit |
+| 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then lowers the misfit in the same paired comparison |
 | 5 | More circuits | Publish Spielberg, then add circuits with a different spread of corner speeds. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves |
 | 6 | Car vector | Mechanical grip per team, an aero map along the wing range and a wing level per circuit, predicted for circuits not yet run | It predicts a circuit left out of the fit |
 | 7 | Monte Carlo race (S9) | Safety cars, pit losses, starts, overtakes and strategy on top of the pace model, with a lap-by-lap replay of the strategy calls | Brier score on finishing positions, and real stops and undercuts |
