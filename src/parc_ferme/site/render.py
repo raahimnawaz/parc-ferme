@@ -324,6 +324,17 @@ def pace_workspace(d: dict) -> str:
 
 # ---------------- car model ----------------
 
+def replay_car_note(d: dict) -> str:
+    car = d.get("barcelona", {}).get("replay_car")
+    if not car:
+        return ""
+    field = d["grip"]["field"]
+    return (f'<p class="dim">This card uses the field car fitted to {d["grip"]["laps"]:,} laps: '
+            f'μ {field["mu"]:.3f}, ClA {field["cla"]:.2f} m². The Barcelona replays, overlay, Tyres &amp; brakes '
+            f'and held-out scores drive the backtest car fitted to {car["laps"]:,} training laps: '
+            f'μ {car["mu"]:.3f}, ClA {car["cla"]:.2f} m².</p>')
+
+
 def car_workspace(d: dict) -> str:
     cm, g, cars = d["car_model"], d["grip"], d["cars"]
     badge = {"Rules": "rules", "Fitted": "fit", "Measured": "meas", "Nominal": "nom"}
@@ -378,7 +389,7 @@ def car_workspace(d: dict) -> str:
       <div class="badges dim"><span class="badge rules">Rules</span> 2026 regulations ·
         <span class="badge meas">Measured</span> from this session ·
         <span class="badge fit">Fitted</span> to this session's corner speeds ·
-        <span class="badge nom">Nominal</span> not fitted yet</div>
+        <span class="badge nom">Nominal</span> not fitted yet</div>{replay_car_note(d)}
     </div>
     <div class="card span2">
       <div class="card-h"><span>Cornering grip by team</span>

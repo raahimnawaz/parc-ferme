@@ -69,9 +69,11 @@ def level_study(laps, conditions):
         fold["gain"] = (fold.previous-fold.lap_time).abs() - (fold.previous-fold.level_s-fold.lap_time).abs()
         folds.append(fold)
     validated = pd.concat(folds).groupby(["compound", *SET]).gain.mean()
-    audit = validated.groupby("compound").agg(["mean", "count"])
+    audit = validated.groupby("compound").agg(["mean", "sem", "count"])
+    # A compound's offset is enabled only when its set-averaged gain is resolved from zero.
+    audit["approved"] = (audit["mean"]-1.96*audit["sem"]).gt(0)
     clocks, latest = compare_clocks(train, rows)
-    approved = clocks.compound.map(audit["mean"]).gt(0)
+    approved = clocks.compound.map(audit["approved"]).eq(True)
     clocks["forecast"] = clocks.previous-clocks.level_s.where(approved, 0.)
     if not np.isfinite(clocks.forecast).all():
         raise ValueError("incomplete Barcelona compound pace forecast")

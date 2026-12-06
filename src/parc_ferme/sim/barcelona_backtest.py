@@ -8,7 +8,7 @@ import pandas as pd
 
 from ..core.car import Car
 from ..core.track import Registration
-from ..laps import OUTLIER_FACTOR, thirds
+from ..laps import OUTLIER_FACTOR, reconcile_stints, thirds
 from ..models import brakes, corner_phases, grip
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
@@ -36,7 +36,8 @@ CLOCKS = ("pace", "published_physics", "published_pace")
 
 
 def split_laps(session):
-    sets = tyre_transitions(session.stints, session.pit)
+    stints, _ = reconcile_stints(session.stints, session.pit, session.laps)
+    sets = tyre_transitions(stints, session.pit)
     rows = confirmed_laps(session.laps, sets, session.pit, session.race_control)
     rows = rows[(rows.lap_number > 1) & ~rows.pit_in & ~rows.pit_out].dropna(
         subset=["lap_time", "tyre_age", "compound"]).copy()

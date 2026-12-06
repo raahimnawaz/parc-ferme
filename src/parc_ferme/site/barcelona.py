@@ -1,6 +1,7 @@
 """The Barcelona lap benchmark and S6/S7 stint inspection workspace."""
 
 from html import escape
+from math import isfinite
 
 HAM_REPLAY = "#ws=lap&amp;a=HAM&amp;b=LEC&amp;lap=fastest&amp;sim=1"
 
@@ -93,16 +94,20 @@ def pace_clock_comparison(fit):
     scores = table(["Held out", "Metric (s)", "Count", "Shared pace", "Previous", "Running offset", "Fixed offset"],
                    rows)
     offsets = fit["offsets"]
-    enabled = ", ".join(k.title() for k, v in fit["level_validation"].items() if v["mean"] > 0)
+    validation = fit["level_validation"]
+    enabled = ", ".join(k.title() for k, v in validation.items() if v.get("approved"))
+    gains = "; ".join(f'{k.title()} {v["mean"]:+.3f} ± {1.96*v["sem"]:.3f} s over {v["count"]:.0f} sets'
+                      for k, v in validation.items() if v.get("sem") is not None and isfinite(v["sem"]))
     traffic = ""
     if "traffic_scores" in fit:
-        comparison = table(["Held out", "Laps", "Actual corner gaps (s)", "Typical corner gaps (s)"],
+        comparison = table(["Held out", "Laps", "Actual corner gaps (s)", "Average traffic (s)"],
                            [["Drivers" if r["split"] == "driver" else "Final stints", r["n"],
                              f'{r["telemetry"]:.3f}', f'{r["typical"]:.3f}'] for r in fit["traffic_scores"]])
         traffic = f"""<h3>How much do the observed gaps help?</h3><p>Lap-time mean absolute error.
-          The control replaces the gaps on held-out laps with the training median at each turn, keeping the
-          weather and fuel inputs fixed. The replay uses each gap locally. The pace clock also uses average
-          proximity around the lap. Both forecasts describe a lap with known conditions.</p>{comparison}"""
+          The control replaces the gaps on held-out laps with the gap that gives each turn’s mean training
+          exposure, keeping the weather and fuel inputs fixed. A median gap would sit above the two-second
+          cut-off at every turn and so describe clear air. The replay uses each gap locally. The pace clock also
+          uses average proximity around the lap. Both forecasts describe a lap with known conditions.</p>{comparison}"""
     return f"""<h3>Combining the two pace forecasts</h3>{scores}
       <p>A stint can start at the wrong predicted pace and still slow down by the right amount. On the final-stint
       laps, the average size of the previous forecast’s stint offset was {offsets["previous"]["level"]:.3f} s.
@@ -112,8 +117,9 @@ def pace_clock_comparison(fit):
       These measured offsets are used to explain the errors after scoring.</p>
       <p>At a late start, the fixed-offset forecast uses comparable training sets to estimate how far apart
       the shared and compound clocks will run. A direction and size are estimated once for the set.
-      The adjustment is enabled when it reduces set-averaged lap error in training folds that leave out
-      one driver at a time and have at least two reference drivers. This test selected {enabled or "no compound"}.
+      The adjustment is enabled when its reduction in set-averaged lap error, in training folds that leave out
+      one driver at a time and have at least two reference drivers, is more than 1.96 standard errors above
+      zero. Validated gains: {gains or "none"}. This test selected {enabled or "no compound"}.
       A running offset can also change the predicted slowdown as the set progresses.</p>{traffic}"""
 
 
@@ -303,14 +309,20 @@ def pit_exit_panel(study):
         changes.append([label, r["changes"], f'{r["baseline"]["change"]:.3f}', f'{r["pace"]["change"]:.3f}'])
     times = table(["Sample", "Count", "Usual traffic", "Rejoin", "Inside band"], rows)
     trends = table(["Sample", "Count", "Usual traffic", "Rejoin"], changes)
+    horizon = table(["Sample", "Laps since exit", "Count", "Inside band", "Usual traffic", "Rejoin"],
+                    [[label if i == 0 else "", b["since"], b["laps"], f'{b["in_band"]}/{b["band_laps"]}',
+                      f'{b["history_error"]:.3f}', f'{b["traffic_error"]:.3f}']
+                     for key, label in (("driver", "Held-out drivers"), ("stint", "Final stints"),
+                                        ("early_held", "Early · held out"))
+                     for i, b in enumerate(scores[key].get("by_since", []))])
     early, driver = scores["early_all"], scores["driver"]
     return f"""<section class="stint-panel pit-exit" id="pit-exit">
       <div class="stint-heading"><h2>Forecast at pit exit</h2>
         <button type="button" class="exit-example" id="earlyExit">Inspect HAM’s first stop</button></div>
       <p class="stint-figure" id="exitTitle"></p><p class="stint-caption" id="exitContext"></p>
       <div id="exitVisual"><div class="plot-key"><span class="recorded-key">Recorded green lap</span>
-        <span class="forecast-key">Rejoin forecast</span><span class="exit-band-key">Estimated 90% band</span>
-        <label class="shared-pace-key"><input id="exitBaseline" type="checkbox"> Usual traffic</label></div>
+        <span class="forecast-key">Usual-traffic forecast</span><span class="exit-band-key">Unbenched 90% band</span>
+        <label class="shared-pace-key"><input id="exitRejoin" type="checkbox"> Rejoin forecast</label></div>
         <div id="exitPlot"></div><p id="exitSelected" class="stint-caption" aria-live="polite"></p>
         <h3>Traffic through the stint</h3><div id="exitTraffic"></div>
         <p class="stint-caption">Brighter cells mean closer running. Exposure averages how close the car was
@@ -318,9 +330,11 @@ def pit_exit_panel(study):
       <details class="more"><summary>Held-out results and forecast method</summary><div class="stint-fold">
         <h3>Lap-time error · seconds</h3>{times}
         <h3>Early-to-late change error · seconds</h3>{trends}
-        <p>Both tables show mean absolute error. Both forecasts use the same pace fit.
-          The usual-traffic forecast uses the driver’s earlier average exposure. The rejoin forecast adds the
-          estimated gap to the car ahead and recent available pace, then lets that signal fade.
+        <h3>Band coverage and traffic-exposure error by laps since exit</h3>{horizon}
+        <p>The tables show mean absolute error. Both forecasts use the same pace fit.
+          The usual-traffic forecast uses the driver’s earlier average exposure and is the one drawn by default.
+          The rejoin forecast adds the estimated gap to the car ahead and recent available pace, then lets that
+          signal fade. A car that catches the one ahead is taken to pass it.
           The unweighted exit projection scored {scores["driver"]["raw"]["lap"]:.3f} s on unseen drivers and
           {scores["stint"]["raw"]["lap"]:.3f} s on final stints. Weighting uses earlier corner telemetry and
           completed training laps after earlier stops.</p>
@@ -330,8 +344,12 @@ def pit_exit_panel(study):
           {early["issued"]}/{early["eligible_sets"]} early stops received forecasts and {early["sets"]} had scored
           green laps. The early held-out row overlaps the main comparison.</p>
         <p>Each forecast is fixed at pit exit for green running on that set. Pace is fitted to completed training
-          laps, pooling teams and compounds when a driver or tyre has little history. The shaded band uses the
-          90th percentile of earlier cross-driver pace errors. Its observed coverage is shown above.
+          laps, pooling teams and compounds when a driver or tyre has little history. No synthetic bench covers
+          this forecast yet, so the shaded band is provisional. It combines the 90th percentiles of earlier
+          cross-driver pace errors and of their trends per lap, so it widens with laps since exit. Its observed
+          coverage is shown above. On early held-out laps the usual-traffic forecast averaged
+          {scores["early_held"]["baseline"]["bias"]:+.2f} s per lap against the recorded time (positive is slower).
+          The fit has no term for the step onto a fresh set, and the laps before the first stops cannot identify one.
           Stops, out-laps and neutralised laps have no recorded comparison point.</p></div></details>
       </section>"""
 

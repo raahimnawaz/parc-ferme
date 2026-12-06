@@ -173,6 +173,8 @@ def assemble(session, telemetry, timeline, out, phase, changes, windows, roster)
     change_cols = ["driver", "compound", "measured", "fixed", "calibrated", "pace"]
     return {"compound_grip": compound_grip.study(selected, setup, conditions, out),
             "pit_exit": pit_exit.study(session, selected),
+            "replay_car": {"mu": setup[0].field_mu, "cla": setup[0].field_cla,
+                           "laps": int(selected.split.eq("train").sum())},
             "median_final_time_added_s": path_gap, "final_changes_improved": int(closer),
             "final_sections": pd.read_csv(out / "final_sections.csv").to_dict("records"),
             "final_changes": final[change_cols].to_dict("records"),

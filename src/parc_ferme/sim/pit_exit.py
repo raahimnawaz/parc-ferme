@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 from ..core import track
-from ..laps import LAP_KEY, OUTLIER_FACTOR, TIMING_COLUMNS, thirds
+from ..laps import LAP_KEY, OUTLIER_FACTOR, TIMING_COLUMNS, reconcile_stints, thirds
 from ..models import track_traffic
 from ..models.state import max_travel_m
 from ..telemetry import moving_fixes
@@ -101,15 +101,22 @@ def predict(model, rows):
 
 
 def prior_band(train):
-    """Provisional lap band from cross-driver errors available at this exit, without future gaps."""
-    errors = []
+    """Provisional lap band from cross-driver errors available at this exit, without future gaps.
+
+    Returns the 90th percentiles of the absolute error and of each driver's error trend per lap."""
+    errors, trends = [], []
     for number, held in train.groupby("driver_number"):
         others = train[train.driver_number.ne(number)]
         if others.driver_number.nunique() < 2:
             continue
-        expected = predict(fit_pace(others), held.assign(exposure=others.exposure.mean()))
-        errors.extend(abs(held.lap_time-expected))
-    return float(np.quantile(errors, .9, method="higher")) if errors else None
+        error = held.lap_time-predict(fit_pace(others), held.assign(exposure=others.exposure.mean()))
+        errors.extend(abs(error))
+        if held.lap_number.nunique() >= 5:
+            trends.append(abs(np.polyfit(held.lap_number, error, 1)[0]))
+    if not errors:
+        return None, 0.
+    trend = float(np.quantile(trends, .9, method="higher")) if trends else 0.
+    return float(np.quantile(errors, .9, method="higher")), trend
 
 
 def traffic_memory(train):
@@ -146,6 +153,7 @@ def completed_history(session, cutoff, available, observed):
     last = completed.groupby("driver_number").lap_number.max()
     known = session.stints[session.stints.lap_start <= session.stints.driver_number.map(last)]
     pits = session.pit[session.pit.date.le(cutoff)]
+    known, _ = reconcile_stints(known, pits, completed)
     sets = tyre_transitions(known, pits)
     control = session.race_control[session.race_control.date.le(cutoff)]
     rows = confirmed_laps(completed, sets, pits, control)
@@ -181,26 +189,31 @@ def issue(stop, history, train_sets, series, length, teams, acronyms, past_issue
         # A slower car ahead can be caught. Only its recent completed training laps can contribute pace.
         recent = train[train.driver_number.eq(ahead)].sort_values("available").tail(3)
         closing = 0. if recent.empty else (recent.lap_time.median()-baseline[0])
-        projected_gap = np.maximum(0., gap - closing*offsets)
-        expected += traffic_memory(train)**offsets * (exposure(projected_gap)-usual)
+        projected_gap = gap - closing*offsets
+        # A car that catches the one ahead is taken to pass it, after which usual traffic resumes.
+        expected += np.where(projected_gap < 0, 0., traffic_memory(train)**offsets * (exposure(projected_gap)-usual))
     raw = predict(model, future.assign(exposure=expected))
     adjustment = expected-usual
     expected = usual + weight*adjustment
     forecast = predict(model, future.assign(exposure=expected))
-    band = prior_band(train)
+    band, trend = prior_band(train)
+    # The band widens with laps since exit by the spread of the drivers' error trends.
+    radius = [None]*len(offsets) if band is None else np.hypot(band, trend*offsets).tolist()
     return dict(first=first, cutoff=stop.date.isoformat(), gap=gap, ahead=acronyms.get(ahead), usual=usual,
                 training=len(train), last_training=train.available.max().isoformat(),
-                weight=weight, prior_exits=prior_exits, radius=band,
+                weight=weight, prior_exits=prior_exits, radius=band, radius_trend=trend,
                 compound_laps=int(train.compound.eq(stop.compound).sum()),
-                laps={int(n): dict(pace=p, baseline=b, traffic=e, raw=u, adjustment=a) for n, p, b, e, u, a in
-                      zip(future.lap_number, forecast, baseline, expected, raw, adjustment, strict=True)})
+                laps={int(n): dict(pace=p, baseline=b, traffic=e, raw=u, adjustment=a, radius=r)
+                      for n, p, b, e, u, a, r in
+                      zip(future.lap_number, forecast, baseline, expected, raw, adjustment, radius, strict=True)})
 
 
 def score(rows, total, sets):
     result = dict(eligible_laps=len(total), laps=len(rows), eligible_sets=len(sets),
                   sets=rows.groupby(SET).ngroups, changes=0)
     for name in ("pace", "baseline", "raw"):
-        difference = (rows[name]-rows.lap_time).abs()
+        signed = rows[name]-rows.lap_time
+        difference = signed.abs()
         changes = []
         for _, g in rows.groupby(SET):
             early, late = thirds(g.lap_number)
@@ -208,19 +221,26 @@ def score(rows, total, sets):
                 delta = g[g.lap_number.isin(late)][[name, "lap_time"]].median()
                 delta -= g[g.lap_number.isin(early)][[name, "lap_time"]].median()
                 changes.append(abs(delta[name]-delta.lap_time))
-        result[name] = dict(lap=difference.mean(), change=np.mean(changes) if changes else None)
+        result[name] = dict(lap=difference.mean(), bias=signed.mean(), change=np.mean(changes) if changes else None)
         result["changes"] = len(changes)
+    rows = rows.assign(inside=(rows.baseline-rows.lap_time).abs() <= rows.radius.astype(float),
+                       rejoin_error=(rows.traffic-rows.observed).abs(), usual_error=(rows.usual-rows.observed).abs())
     bands = rows.dropna(subset=["radius"])
-    result.update(band_laps=len(bands), in_band=int(((bands.pace-bands.lap_time).abs() <= bands.radius).sum()))
+    result.update(band_laps=len(bands), in_band=int(bands.inside.sum()))
     with_traffic = rows.dropna(subset=["observed"])
-    result.update(traffic_laps=len(with_traffic),
-                  traffic_error=(with_traffic.traffic-with_traffic.observed).abs().mean(),
-                  history_error=(with_traffic.usual-with_traffic.observed).abs().mean())
+    result.update(traffic_laps=len(with_traffic), traffic_error=with_traffic.rejoin_error.mean(),
+                  history_error=with_traffic.usual_error.mean())
+    since = pd.cut(rows.since, [0, 5, 10, 20, RACE_LAPS], labels=["1–5", "6–10", "11–20", "21+"])
+    result["by_since"] = [dict(since=str(k), laps=len(g), in_band=int(g.inside.sum()),
+                               band_laps=int(g.radius.notna().sum()), traffic_laps=int(g.observed.notna().sum()),
+                               traffic_error=g.rejoin_error.mean(), history_error=g.usual_error.mean())
+                          for k, g in rows.groupby(since, observed=True)]
     return result
 
 
 def study(session, selected):
-    sets = tyre_transitions(session.stints, session.pit)
+    stints, _ = reconcile_stints(session.stints, session.pit, session.laps)
+    sets = tyre_transitions(stints, session.pit)
     train_sets = selected.loc[selected.split.eq("train"), SET].drop_duplicates()
     timed = session.laps.rename(columns=TIMING_COLUMNS).dropna(subset=["date_start", "lap_time"])
     timed = timed[[*LAP_KEY, "date_start", "lap_time"]].copy()
@@ -264,8 +284,8 @@ def study(session, selected):
             point.update(actual=r.lap_time, observed=r.exposure)
             scored.append(dict(driver_number=number, stint_number=stint, lap_number=r.lap_number, split=r.split,
                                early=stint == 2 and stop.lap_start < 17, lap_time=r.lap_time,
-                               radius=item["radius"], usual=item["usual"], **point))
-        # The stored display ends with this set. No such boundary enters the issued forecasts.
+                               since=r.lap_number-item["first"], usual=item["usual"], **point))
+        # The stored display ends with the set on the pit-log timeline. No such boundary enters the issued forecasts.
         end = int(stop.lap_end)
         item["laps"] = {n: v for n, v in item["laps"].items() if n <= end}
     rows = pd.DataFrame(scored)

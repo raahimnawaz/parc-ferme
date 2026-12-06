@@ -39,12 +39,13 @@ calibration and audit results for each compound and traffic band. The experiment
 
 The dashboard issues a separate green-pace forecast through scheduled lap 66 at each confirmed exit.
 Select a replacement tyre set to see its forecast, provisional lap-time band, recorded flying laps and
-expected versus observed corner traffic. The chart ends at the recorded set boundary. The prediction
+expected versus observed corner traffic. The chart ends at the set boundary on the pit-log timeline. The prediction
 receives no future stop, neutralisation, lap time or traffic reading.
 
 The position at exit defines a gate on the circuit outline. The most recent supported passage of
 another active car through the same point supplies the rejoin gap, including lapped traffic.
-Recent pace for that car, when available in training, estimates the closing rate. Persistence comes
+Recent pace for that car, when available in training, estimates the closing rate. A car that catches the
+one ahead is taken to pass it, after which usual traffic resumes. Persistence comes
 from consecutive earlier training laps. The weight given to rejoin traffic comes from turn-one gaps
 and whole-lap exposure on earlier training laps, updated as earlier training exits accumulate.
 Whole-lap exposure is the mean of `max(0, 1 − gap / 2 s)` over at least seven timed turns.
@@ -52,22 +53,29 @@ Whole-lap exposure is the mean of `max(0, 1 − gap / 2 s)` over at least seven 
 Both traffic options share a robust, regularised lap-time fit. It pools compound wear slopes and team
 and driver pace, with a nominal race-progress fuel benefit of 0.03 s/lap as a prior. This lets it issue
 early forecasts before the separate whole-stint S6 solver can identify tyre wear. The baseline carries
-forward the driver's earlier mean traffic exposure. Driver and final-set assignments match the Barcelona
-lap benchmark. No held-out driver or final-set lap time enters a pace fit. The band uses the 90th
-percentile of earlier leave-one-driver-out timing errors at each exit.
+forward the driver's earlier mean traffic exposure and is the forecast the chart draws by default. Driver
+and final-set assignments match the Barcelona lap benchmark, with set boundaries from the pit log. No held-out
+driver or final-set lap time enters a pace fit. No synthetic bench covers this forecast yet. Its provisional
+band combines the 90th percentiles of earlier leave-one-driver-out timing errors and of those errors' trends
+per lap at each exit, so it widens with laps since exit.
 
 | Held-out sample | Scored laps | Usual traffic MAE | Rejoin MAE | Usual / rejoin slowdown MAE |
 |---|---:|---:|---:|---:|
-| Drivers after a stop | 196 | 1.258 s | 1.266 s | 0.605 / 0.577 s on 11 sets |
-| Final stints | 204 | 0.781 s | 0.786 s | 0.376 / 0.397 s on 9 sets |
-| First replacement set before lap 17 | 72 | 1.616 s | 1.621 s | 0.917 / 0.915 s on 4 sets |
+| Drivers after a stop | 196 | 1.267 s | 1.267 s | 0.610 / 0.624 s on 11 sets |
+| Final stints | 214 | 0.782 s | 0.784 s | 0.307 / 0.312 s on 9 sets |
+| First replacement set before lap 17 | 72 | 1.616 s | 1.613 s | 0.917 / 0.921 s on 4 sets |
 
 Across the field all 17 early stops received a forecast. Bottas completed only the out-lap on that set,
 leaving 16 early stops with a green lap to score. The early held-out row is a subset of the main
 comparison. The remaining 83 of the 279 driver-holdout laps were on starting tyres. The provisional
-band covered 59/72 early held-out laps, 177/196 post-stop driver laps and 197/204 final-stint laps.
-The rejoin estimate improved the drivers' early-to-late trend, while usual traffic remained slightly
-closer on absolute lap times in each group.
+band covered 72/72 early held-out laps, 193/196 post-stop driver laps and 208/214 final-stint laps.
+Traffic-exposure error was 0.224 with usual traffic and 0.212 with rejoin for drivers, 0.164 and 0.165
+for final stints, and 0.215 and 0.204 for early held-out stops. The two traffic options differ by less
+than 0.003 s on lap time in every group, which these samples cannot resolve.
+
+Both forecasts run slow after early stops. On early held-out laps they averaged +1.62 s per lap slower
+than recorded, from +1.28 s in the first five laps after the exit to +2.19 s after 20. The pace fit has
+no term for the step onto a fresh set, and the laps before the first stops cannot identify one.
 
 ## Forecast at the stop
 

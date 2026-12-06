@@ -5,9 +5,11 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import least_squares
 
+from ..models.pace import CLEAR_AIR_S
 from . import compound_pace
 from .barcelona import fuel
 from .barcelona_sections import LAP, SET, segment_sums
+from .race_conditions import exposure
 
 CORNERS = ("T4", "T5–T6", "T7–T8", "T9", "T10–T12")
 
@@ -111,7 +113,8 @@ def study(selected, setup, conditions, out):
     # Replace only held-out traffic. Keep training observations, weather and track geometry identical.
     typical = conditions.copy()
     held = ~all_laps.split.eq("train")
-    reference = gaps.loc[train.set_index(LAP).index].median()
+    # Each turn's gap gives the training mean exposure there; a median gap above the cut-off would mean clear air.
+    reference = CLEAR_AIR_S*(1-exposure(gaps.loc[train.set_index(LAP).index]).mean())
     typical.loc[all_laps.loc[held].set_index(LAP).index, gaps.columns] = reference.to_numpy()
     control = all_laps.copy()
     control.loc[held, ["shared", "compound_s"]] = [

@@ -15,6 +15,7 @@ def test_test_pace_cannot_change_training_selection(monkeypatch):
     rows = pd.DataFrame([{"driver_number": driver, "lap_number": lap, "stint_number": 1 + (lap > 4),
                           "compound": "HARD", "tyre_age": lap % 4, "pit_in": False, "pit_out": False,
                           "neutralised": False, "lap_time": 85.} for driver in range(10) for lap in range(2, 8)])
+    monkeypatch.setattr(backtest, "reconcile_stints", lambda *args: (None, {}))
     monkeypatch.setattr(backtest, "tyre_transitions", lambda *args: None)
     monkeypatch.setattr(backtest, "confirmed_laps", lambda *args: rows)
     names = {n: f"A{n}" for n in range(10)}
