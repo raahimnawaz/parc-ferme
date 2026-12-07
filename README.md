@@ -21,8 +21,8 @@ Barcelona has a published debrief. Spielberg is used so far to test the tyre for
 | | Model | Status | Where it stands |
 |---|---|---|---|
 | S1 | Track | Built | 2026 layout from the timing feed (1,035 green laps at Barcelona), with elevation and surveyed widths where they match |
-| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [9.9 s, was 18.2 s](docs/racing-line-benchmark.md) |
-| S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.3–1.9 points. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
+| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [9.9 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car |
+| S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.5–2.0 and 0.5–2.6 points, including the uncertainty in the field car's downforce. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
@@ -37,10 +37,11 @@ they narrow an interval on the bench.
 
 ## What it has found so far
 
-**Grip.** Mercedes and Ferrari had the most cornering grip at Barcelona, relative to the mean team: +4.9 ± 1.0% and
-+4.1 ± 1.2% in slow corners, +3.7 ± 1.4% and +3.9 ± 0.9% in fast ones. Cadillac had the least in fast corners
-(−4.2 ± 0.6%). Comparing every team with the field at the same corner cancels the corner radius, which the feed can't
-show.
+**Grip.** Mercedes and Ferrari had the most cornering grip at Barcelona, relative to the mean team: +5.2 ± 1.2% and
++3.9 ± 1.5% in slow corners, +6.5 ± 2.0% and +6.0 ± 2.1% in fast ones. Cadillac had the least in fast corners
+(−6.0 ± 2.3%). Comparing every team with the field at the same corner cancels the corner radius, which the feed can't
+show. Much of the fast-corner uncertainty is the field car's downforce, which nine corner speeds missed by 9 km/h
+leave loose. Across eight line-search draws no team's fast-corner figure moved by more than 1.1 points.
 
 **Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.03 ± 0.17 s a lap.
 Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap.
@@ -74,12 +75,13 @@ band is marked unbenched.
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
 0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
 
-**Lap sim.** The fitted field car misses corner minimum speeds by 10.3 km/h rms on the page. Four of its corner
-windows held no apex, so those targets were braking-zone speeds. With each window on the field's own apex (not yet
-on the page), Turns 2, 8, 11 and 13 drop out and the misfit is 9.3 km/h: the sim is 15 km/h fast at Turn 1 and 8, 9
-and 18 km/h slow at Turns 5, 12 and 14. Each of these is one draw of a line search that stops in local optima. On the
-page's windows the fit's starting guess alone moves the misfit between 10.3 and 13.7 km/h. Roadmap step 1b makes
-the search reproducible, then steps 2 and 4 go after the misfit.
+**Lap sim.** The fitted field car misses corner minimum speeds by 9.9 km/h rms, over the nine corners whose windows
+sit on the field's own apex. The line search stops short of the fastest line, at a point its sweep order sets, so the
+line and everything fitted on it is one draw. Over eight sweep orders the misfit ran from 7.9 to 10.1 km/h (mean 9.2)
+and the field car's ClA from 2.5 to 3.8 m². On every draw the sim is too fast at Turn 1 (+18 ± 4 km/h) and too slow
+at Turns 4, 5 and 12 (−4, −8 and −9 km/h, standard deviation at most 1.3). Turns 3, 9 and 14 change sign with the line
+(standard deviation 4 to 10 km/h). A 1e-5 change to the car no longer moves the line (roadmap step 1b). Steps 2 and 4
+go after the misfit.
 
 The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
 [the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
@@ -108,8 +110,8 @@ flowchart LR
 | | Step | What it does | It counts when |
 |---|---|---|---|
 | 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
-| 1b | Reproducible racing line | The line search stops in local optima, so every line-dependent number is one draw: a 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. Two causes are known. The MGU-K adds its full 350 kW in one step below the deploy threshold v*, so lap time jumps when one speed sample crosses it, and the search's 0.1 ms accept threshold flips on small changes. Fading deployment over v* ± 1 m/s held the line still for 1e-5 changes but took the grip bench out of calibration | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated |
-| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws |
+| 1b | Reproducible racing line, **done** | A 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. The MGU-K added its full 350 kW in one step below the deploy threshold v*, so lap time jumped whenever a speed sample crossed it. Deployment now ends where the speed crosses v*, and v* is placed exactly, so lap time moves smoothly with the car (0.1–0.4 ms for a 1e-5 change). The field-car fit also depended on where it started, with two basins on the training laps. It now scans a fixed grid and refines the best car, so its answer depends only on the line and the targets. The search still stops short of the fastest line, at a point its sweep order sets. At 1e-4 a few of its 19,808 accept decisions flip and the line moves up to 3.0 m, with 95% of it within 0.4 m. So a seed draws the order, and line-dependent numbers are given over draws. Tried and dropped: fading deployment over v* ± 1 m/s (took the grip bench out of calibration; ± 0.1 m/s left the line moving 0.5 m); searching on until no step helps (0.17 s faster at Barcelona for 6.7 times the time); the best of several draws (moved 1.8 m at 1e-4); a gradient polish (moved 0.3 m at 1e-5); refitting the car on each new line until it settles (seven rounds moved ClA between 2.5 and 3.6 m²) | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated. Met: 0.0 m at Barcelona and on the test rectangle, and the bench passes with the field car's error carried in |
+| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws (point mass: 9.2 ± 0.8 km/h over eight draws) |
 | 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
 | 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then lowers the misfit in the same paired comparison |
 | 5 | More circuits | Publish Spielberg, then add circuits with a different spread of corner speeds. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves |

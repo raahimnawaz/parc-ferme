@@ -4,9 +4,12 @@ On the 2026 Barcelona race, the racing-line search took **9.86 s** after the cha
 The search evaluated the same 18,135 candidates and produced exactly the same lateral offsets, track geometry
 and simulated speed trace. The nominal car's simulated lap was **74.173871 s** in both versions.
 
-These are the figures of the 2026-11-28 build. The search is not reproducible across changes to the car or the code
-([roadmap step 1b](../README.md#roadmap)), so later builds evaluate a different number of candidates and end on a
-different line. The comparison held everything else fixed.
+These are the figures of the 2026-11-28 build. Since [roadmap step 1b](../README.md#roadmap) a 1e-5 change to the
+car leaves the line where it was, but the search still stops short of the fastest line, at a point set by its sweep
+order, so a change to the code or a larger change to the car can end it on a different line after a different number
+of candidates. On 2026-12-06 it took 10.9 s and 19,811 candidates for the field car then fitted (μ 1.65, ClA
+3.59 m²). Searching on until no step helps reached a lap 0.17 s faster after 135,612 candidates and 72.7 s, so it
+isn't used. The comparison held everything else fixed.
 
 | Timed operation | Before (median) | After (median) | Speedup | Wall time saved |
 |---|---:|---:|---:|---:|
