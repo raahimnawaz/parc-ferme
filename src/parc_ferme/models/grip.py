@@ -22,7 +22,7 @@ from scipy.optimize import minimize
 
 from ..core.car import Car, G
 from ..core.track import Track
-from ..sim.lapsim import deploy_threshold, simulate
+from ..sim.lapsim import simulate
 
 WINDOW = 0.012
 FLAT_OUT_THROTTLE = 95.0
@@ -33,6 +33,9 @@ DIRTY_AIR_GAP_S = 1.0
 # from ~4 Hz samples. The identifiability bench measures it on clean synthetic laps (rms over 12 races, points);
 # leave-one-corner-out can't see it, because it doesn't vary from corner to corner. Added in quadrature.
 MODEL_ERROR_PCT = {"mech": 0.20, "downforce": 0.65, "slow_corner": 0.15, "fast_corner": 0.20}
+# Where the field-car fit looks first: wide enough for any fit seen so far, log-spaced.
+GRID_MU = np.exp(np.linspace(np.log(1.0), np.log(3.5), 11))
+GRID_CLA = np.exp(np.linspace(np.log(0.25), np.log(12.0), 11))
 
 
 def lap_window(f: np.ndarray, centre: float, half_width: float = WINDOW) -> np.ndarray:
@@ -86,10 +89,9 @@ def aero_share(v, mu: float, cla: float, mass: float, rho: float) -> np.ndarray:
     return aero / (mass * G + aero)
 
 
-def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction: dict[int, float],
-                      v_star: float | None = None) -> pd.Series:
-    """The lap sim's lowest speed [m/s] through each corner."""
-    lap = simulate(line, car, zones, v_star)
+def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction: dict[int, float]) -> pd.Series:
+    """The lap sim's lowest speed [m/s] through each corner, on the car's energy-neutral lap."""
+    lap = simulate(line, car, zones)
     f = lap.trace.distance.to_numpy() / line.length
     v = lap.trace.v_kph.to_numpy() / 3.6
     return pd.Series({n: float(v[lap_window(f, fc)].min()) for n, fc in corner_fraction.items()})
@@ -107,27 +109,30 @@ class FieldFit:
 
 def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
             v_target: pd.Series) -> FieldFit:
-    """mu and ClA of `car` that make the lap sim's corner minimum speeds on `line` match `v_target` [m/s] in the
-    least-squares sense. Every other parameter is held. The line's radii can't be checked against the feed,
-    so the per-corner misfit is returned with the car."""
-    v_star = deploy_threshold(line, car, zones)
+    """mu and ClA that make the lap sim's corner minimum speeds on `line` match `v_target` [m/s] in the
+    least-squares sense, each candidate driving its own energy-neutral lap. `car` gives every other parameter; its
+    mu and ClA aren't used. The misfit runs along a long, flat valley where more mu trades for less ClA, sometimes
+    with more than one basin, so a local search stops at a point that depends on where it began (on Barcelona's
+    fixed line, up to 4e-4 apart from six starts, or in the other basin). So the fit scans a fixed grid of cars and
+    refines the best one, and its answer depends only on the line and the targets. The line's radii can't be checked
+    against the feed, so the per-corner misfit is returned with the car."""
     corners = {n: corner_fraction[n] for n in v_target.index}
 
     def misfit(p):
         c = replace(car, mu=float(np.exp(p[0])), cla_corner=float(np.exp(p[1])))
-        return float(np.sum((sim_corner_minima(line, c, zones, corners, v_star) - v_target) ** 2))
+        return float(np.sum((sim_corner_minima(line, c, zones, corners) - v_target) ** 2))
 
-    res = minimize(misfit, np.log([car.mu, car.cla_corner]), method="Nelder-Mead",
-                   options={"xatol": 1e-4, "fatol": 1e-6, "maxiter": 400})
+    start = min(((m, c) for m in np.log(GRID_MU) for c in np.log(GRID_CLA)), key=misfit)
+    res = minimize(misfit, start, method="Nelder-Mead", options={"xatol": 1e-8, "fatol": np.inf, "maxiter": 2000})
     fitted = replace(car, mu=float(np.exp(res.x[0])), cla_corner=float(np.exp(res.x[1])))
-    return corner_fit(line, zones, fitted, corners, v_target, v_star)
+    return corner_fit(line, zones, fitted, corners, v_target)
 
 
-def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float], v_target: pd.Series,
-               v_star: float | None = None) -> FieldFit:
+def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
+               v_target: pd.Series) -> FieldFit:
     """`car` with its per-corner misfit on `line` against `v_target` [m/s]."""
     corners = {n: corner_fraction[n] for n in v_target.index}
-    v_sim = sim_corner_minima(line, car, zones, corners, v_star)
+    v_sim = sim_corner_minima(line, car, zones, corners)
     table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(),
                           "sim_kph": 3.6 * v_sim.reindex(v_target.index).to_numpy()})
     table["diff_kph"] = table.sim_kph - table.real_kph
@@ -136,13 +141,12 @@ def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[i
 
 def fit_field_car(fixed, search, start: Car, v_target: pd.Series, windows=None) -> tuple[object, FieldFit]:
     """The field car and the circuit model whose line it drives. The line depends on the car and the car fit on the
-    line, and alternating the two does not settle. So fit on `fixed`, a line no car shapes, search for that car, fit
-    again on the searched line, and search once more, so the returned line is the one searched for the returned car;
-    the misfit is reported on that line. `windows(model)` gives the lap fraction of each corner's window on the
-    model's line (default: its `corner_fraction`). The fit on a fixed line has one answer from any start, but the
-    search still jumps on car changes that small (test_line_search_moves_continuously_with_the_car), so the result can
-    depend on `start`: on Barcelona's training laps, with windows on the corner markers, starting from mu 1.70 /
-    ClA 4.0 rather than 1.75 / 3.8 ended at 1.14 / 8.37, not 1.22 / 7.52.
+    line, and alternating the two does not settle: on Barcelona's laps five rounds moved ClA between 2.46 and
+    3.63 m², and the misfit on each car's own line between 8.3 and 11.6 km/h. So fit on `fixed`, a line no car
+    shapes, search for that car, fit again on the searched line, and search once more, so the returned line is the
+    one searched for the returned car; the misfit is reported on that line. `windows(model)` gives the lap fraction
+    of each corner's window on the model's line (default: its `corner_fraction`). `start` gives every parameter but
+    mu and ClA, which the fits find on their own, so the result doesn't depend on a starting guess.
     """
     windows = windows or (lambda m: m.corner_fraction)
     car = fit_car(fixed.line, fixed.zones, start, windows(fixed), v_target).car
