@@ -65,9 +65,9 @@ def aero_share(v, mu: float, cla: float, mass: float, rho: float) -> np.ndarray:
 
 
 def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction: dict[int, float],
-                      v_star: float | None = None) -> pd.Series:
+                      v_star: float | None = None, *, two_track=None) -> pd.Series:
     """The lap sim's lowest speed [m/s] through each corner."""
-    lap = simulate(line, car, zones, v_star)
+    lap = simulate(line, car, zones, v_star, two_track=two_track)
     f = lap.trace.distance.to_numpy() / line.length
     v = lap.trace.v_kph.to_numpy() / 3.6
     return pd.Series({n: float(v[lap_window(f, fc)].min()) for n, fc in corner_fraction.items()})
@@ -84,21 +84,21 @@ class FieldFit:
 
 
 def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
-            v_target: pd.Series) -> FieldFit:
+            v_target: pd.Series, *, two_track=None) -> FieldFit:
     """mu and ClA of `car` that make the lap sim's corner minimum speeds on `line` match `v_target` [m/s] in the
     least-squares sense. Every other parameter is held. The line's radii can't be checked against the feed,
     so the per-corner misfit is returned with the car."""
-    v_star = deploy_threshold(line, car, zones)
+    v_star = deploy_threshold(line, car, zones, two_track=two_track)
     corners = {n: corner_fraction[n] for n in v_target.index}
 
     def misfit(p):
         c = replace(car, mu=float(np.exp(p[0])), cla_corner=float(np.exp(p[1])))
-        return float(np.sum((sim_corner_minima(line, c, zones, corners, v_star) - v_target) ** 2))
+        return float(np.sum((sim_corner_minima(line, c, zones, corners, v_star, two_track=two_track) - v_target) ** 2))
 
     res = minimize(misfit, np.log([car.mu, car.cla_corner]), method="Nelder-Mead",
                    options={"xatol": 1e-4, "fatol": 1e-6, "maxiter": 400})
     fitted = replace(car, mu=float(np.exp(res.x[0])), cla_corner=float(np.exp(res.x[1])))
-    v_sim = sim_corner_minima(line, fitted, zones, corners, v_star)
+    v_sim = sim_corner_minima(line, fitted, zones, corners, v_star, two_track=two_track)
     table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(),
                           "sim_kph": 3.6 * v_sim.reindex(v_target.index).to_numpy()})
     table["diff_kph"] = table.sim_kph - table.real_kph

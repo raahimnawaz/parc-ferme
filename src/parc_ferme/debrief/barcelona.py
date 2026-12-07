@@ -173,6 +173,7 @@ def assemble(session, telemetry, timeline, out, phase, changes, windows, roster)
     change_cols = ["driver", "compound", "measured", "fixed", "calibrated", "pace"]
     return {"compound_grip": compound_grip.study(selected, setup, conditions, out),
             "pit_exit": pit_exit.study(session, selected),
+            "phase_backtest": phase_backtest(),
             "median_final_time_added_s": path_gap, "final_changes_improved": int(closer),
             "final_sections": pd.read_csv(out / "final_sections.csv").to_dict("records"),
             "final_changes": final[change_cols].to_dict("records"),
@@ -186,6 +187,16 @@ def assemble(session, telemetry, timeline, out, phase, changes, windows, roster)
             "tyre_resets": {"count": len(resets), "faster": resets.lt(0).sum(), "median_s": resets.median()},
             "braking_change": fuel_change.to_dict("index"),
             "green_laps": phase[patterns.LAP].drop_duplicates().shape[0]}
+
+
+def phase_backtest():
+    """Embed completed comparison summaries in the debrief snapshot."""
+    summaries = {}
+    for key, label in ((11307, "Barcelona"), (11315, "Spielberg")):
+        path = REPORTS / str(key) / "s6_phase_backtest_summary.csv"
+        if path.is_file():
+            summaries[label] = pd.read_csv(path).to_dict("records")
+    return summaries
 
 
 def study(session, telemetry, timeline):

@@ -39,7 +39,7 @@ def stagger(panel, starts, future):
     return table
 
 
-def generate(template, future, response, shares, seed):
+def generate(template, future, response, shares, seed, *, with_phases=False, allow_unresolved_air=False):
     """Same seeds give the paired layouts identical car, tyre, track, traffic and observation draws."""
     rng = np.random.default_rng(seed)
     driver = future.driver.iloc[0]
@@ -86,7 +86,11 @@ def generate(template, future, response, shares, seed):
     w = shares.to_numpy()
     effective = np.exp(grip + noise)[:, None]
     aero = np.exp(local_bands @ dirty) * response.car_mass / (response.car_mass - burn*(race_lap[:, None] - 25))
-    v_ratio = np.sqrt(effective * (1-w) / (1 - w*effective*aero))
+    denominator = 1 - w*effective*aero
+    # The grip-only equilibrium has no finite speed where aero supports the turn on its own.
+    # Treat those samples as missing, just like an unsupported speed measurement in the feed.
+    v_ratio = np.sqrt(np.divide(effective * (1-w), denominator, out=np.full_like(denominator, np.nan),
+                                where=denominator > 0))
     speed = np.linspace(32., 72., nc) * v_ratio * np.exp(rng.normal(0, .007, (len(drivers), nc))[car])
     # A missed apex biases a sampled minimum upward by a local speed slope times the random sample phase.
     speed += rng.uniform(0, .135, (n, nc)) * rng.uniform(2., 10., nc)
@@ -100,13 +104,32 @@ def generate(template, future, response, shares, seed):
     long["corner"] = np.tile(shares.index, len(use))
     long["v"] = speed[use].ravel()
     long["corner_gap"] = gaps[use].ravel()
-    obs, got_dirty = tyres.lap_grip(laps.iloc[use], long, shares, response.burn/response.car_mass)
+    obs, got_dirty = tyres.lap_grip(laps.iloc[use], long, shares, response.burn/response.car_mass,
+                                   allow_unresolved_air=allow_unresolved_air)
     # Mimic observing only timed racing laps after the out-lap; no information from the real held-out stint.
     score = (np.arange(len(future)) > 0) & (rng.random(len(future)) > .06)
     score[[1, -1]] = True  # Calibrate a full horizon with both the first flying lap and final lap observed.
     truth = dict(zip(compounds, rate, strict=True))
     observed = pd.Series(lap_time[len(template):][score], index=future.lap_number[score])
-    return obs, got_dirty, truth, dirty, true_traffic, observed
+    result = (obs, got_dirty, truth, dirty, true_traffic, observed)
+    if not with_phases:
+        return result
+
+    # The synthetic phase clock shares grip and traffic with the speed clock, but has its own
+    # line offsets, entry/exit sensitivities, gate noise, sampled apex and missing passages.
+    phase_rng = np.random.default_rng(seed + 1_000_000)
+    nominal = 100 / np.linspace(32., 72., nc)
+    variation = np.log(v_ratio) + (local_bands @ np.array([-.014, -.004]))
+    line = phase_rng.normal(0., .035, (len(drivers), nc))[car]
+    entry = nominal * np.exp(line - phase_rng.uniform(.65, 1.2, nc) * variation)
+    exit = nominal * np.exp(line - phase_rng.uniform(.4, 1., nc) * variation)
+    split_error = phase_rng.uniform(-.125, .125, (n, nc))
+    entry += split_error + phase_rng.normal(0., .025, (n, nc))
+    exit -= split_error + phase_rng.normal(0., .025, (n, nc))
+    measured = phase_rng.random((n, nc))[use].ravel() > .15
+    phases = long[[*tyres.LAP_KEY, "corner", "corner_gap"]].assign(
+        entry_to_apex_s=entry[use].ravel(), apex_to_exit_s=exit[use].ravel())
+    return (*result, phases.loc[measured])
 
 
 def audit(panel, future, starts, response, shares, circuit, car, races, *, staggered=True):

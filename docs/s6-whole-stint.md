@@ -279,6 +279,55 @@ both ran at once.
 
 The stop-level CSVs then add each interval, its synthetic audit coverage and whether it held.
 
+## Early stops and the corner-phase comparison
+
+The comparison issues the same 20-lap horizon at every confirmed stop. It scores four forecasts from the
+same stop-time telemetry: the regularised lap-time pace model, the original S6 fit and rollout, a pooled
+grip fit, and that same pooled fit with measured corner phases. The pooled fits share the first-lap estimate
+from the pace model. Both shrink compound wear toward the field slope and the two track slopes toward zero.
+On a compound the field has yet to run, the forecast uses the common wear slope. Early pace can be forecast
+under these assumptions while the separate contributions of tyre wear and track change remain uncertain.
+
+The phase run measures fixed gates around lifted corners on completed laps. Entry and exit times contribute
+in proportion to their typical durations to reduce sensitivity to the speed-minimum sample. Relative times
+are converted to a grip proxy within each driver and corner, with the same fuel and dirty-air correction as
+the speed observations. The proxy receives 25% weight on laps with timed splits at at least half the lifted
+corners (minimum two). Elsewhere the pooled fit uses the corner speeds alone.
+
+When the corner observations cannot resolve a local dirty-air correction, both pooled fits use a zero
+local correction and retain the traffic term in the pace model. The synthetic tests still vary dirty-air
+effects at those stops. The stop CSV flags when this fallback was used.
+
+Every model sees the same synthetic races. The phase clock adds independent gate noise, an uncertain split
+and missing passages, with the same underlying grip and traffic as the speed clock. The 95% interval for
+pace change uses a separate calibration and audit split at each stop. A failed calibration fit contributes
+infinite error. The reports count failures and unbounded intervals separately from finite intervals that
+cover the observed trend. Shorter stints can score lap times and the trend over their own observed span.
+
+| First replacement sets before lap 17 | Barcelona | Spielberg |
+|---|---:|---:|
+| Pooled forecasts issued | 17/17 | 4/4 |
+| Median lap-time error, pace alone | 1.419 s | 0.730 s |
+| Median lap-time error, pooled grip | 0.943 s | 0.389 s |
+| Median lap-time error, pooled grip with phases | 0.940 s | 0.376 s |
+| Real 20-lap slowdowns held, either pooled interval | 8/8 | 2/2 |
+
+The original S6 fit issued zero of these 21 early forecasts. The phase variant improved the 20-lap slowdown
+estimate on 13 of 22 paired Barcelona stints and 26 of 29 Spielberg stints. The median absolute slowdown
+error moved from 0.655 to 0.649 s at Barcelona and from 0.708 to 0.699 s at Spielberg. Median finite interval
+width increased from 3.85 to 3.94 s and from 2.88 to 3.00 s, respectively. Pace alone had a 0.340 s median
+slowdown error across the same 29 Spielberg stints. The 10 early stints with full-horizon timing provide
+limited evidence about 95% coverage. Both pooled models remain experimental.
+
+```sh
+.venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4
+.venv/bin/parc-ferme tyre-phase-backtest 11315 --bench-races 100 --workers 4
+.venv/bin/parc-ferme debrief 11307
+```
+
+Each run writes lap, stop and summary CSVs with the `s6_phase_backtest` prefix. Rebuild the Barcelona debrief
+to include both summaries in Tyres & brakes.
+
 ## Where lap time changed on Hamilton’s last Barcelona set
 
 `parc-ferme tyre-phases 11307 --driver HAM --stint 4` produced 294 corner passages on 21 confirmed

@@ -16,14 +16,15 @@ from scipy.spatial import cKDTree
 
 from .. import checks as data_checks
 from .. import jolpica
+from ..bench import ggv, identifiability
 from ..bench import grip as grip_bench
-from ..bench import identifiability
 from ..bench import pace as pace_bench
 from ..core.car import rules
 from ..core.track import FEED_UNITS_PER_M, Track
 from ..models import grip, pace
+from ..paths import REPORTS
 from ..session import Session
-from . import barcelona, channels, energy, state, summary, timeline
+from . import barcelona, channels, energy, profiles, state, summary, timeline
 
 CIRCUIT_NAMES = {15: "Circuit de Barcelona-Catalunya"}
 MAP_STEP_M = 10.0
@@ -232,5 +233,13 @@ def build(s: Session) -> dict:
     if s.key == 11307 and all(c.passed or not c.gating for c in checks):
         d["timeline"] = timeline.race_timeline(s, t)
         d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"])
+        out = REPORTS / str(s.key) / "lap_backtest"
+        d["profiles"] = profiles.study(s, out)
+        energy_report = out.parent / "optimal_energy" / "summary.json"
+        if energy_report.is_file():
+            d["optimal_energy"] = json.loads(energy_report.read_text())
+        field_corners = ggv.score(g, g.minima.assign(split="full field"))
+        corners = pd.concat([field_corners, pd.read_csv(out / "s2_heldout_corners.csv")], ignore_index=True)
+        d["ggv"] = {"corners": _records(corners), "summary": ggv.summary(corners)}
     d["summary"] = summary.findings(d)
     return d

@@ -108,7 +108,7 @@ def green_stint_laps(session, driver, stint):
     return selected
 
 
-def prepare(session, driver, stint):
+def prepare(session, driver, stint, *, min_driver_laps=pace.MIN_LAPS, require_seen_compound=True):
     number = next((n for n, name in session.acronyms.items() if name == driver), None)
     sets = tyre_transitions(session.stints, session.pit)
     target_set = sets[(sets.driver_number == number) & (sets.stint_number == stint)]
@@ -133,8 +133,8 @@ def prepare(session, driver, stint):
     train = history[history.green & history[list(pace.SECTORS)].notna().all(axis=1)].copy()
     train["standings_gap"] = pace.gap_ahead(train, session.intervals[session.intervals.date < cutoff])
     train = train.dropna(subset=["standings_gap", "tyre_age", "compound"])
-    train = train[train.groupby("driver").driver.transform("size") >= pace.MIN_LAPS]
-    if driver not in train.driver.unique() or stop.compound not in train.compound.unique():
+    train = train[train.groupby("driver").driver.transform("size") >= min_driver_laps]
+    if driver not in train.driver.unique() or (require_seen_compound and stop.compound not in train.compound.unique()):
         raise ValueError("driver or target compound has insufficient pre-stop observations")
     offset = np.arange(HORIZON)
     future = pd.DataFrame({"driver": driver, "stint_number": stint, "compound": stop.compound,
@@ -241,10 +241,11 @@ def traffic_check(scored):
     return result
 
 
-def prepare_panel(session, train, cutoff):
+def prepare_panel(session, train, cutoff, *, min_driver_laps=pace.MIN_LAPS, allow_unresolved_air=False):
     minima, shares, response, circuit, car, corners = physics(session, train, cutoff)
-    panel, dirty = tyres.lap_grip(train, minima, shares, response.burn/response.car_mass)
-    enough = panel.groupby("driver").driver.transform("size") >= pace.MIN_LAPS
+    panel, dirty = tyres.lap_grip(train, minima, shares, response.burn/response.car_mass,
+                                 allow_unresolved_air=allow_unresolved_air)
+    enough = panel.groupby("driver").driver.transform("size") >= min_driver_laps
     return panel[enough].copy(), dirty, shares, response, circuit, car, corners
 
 

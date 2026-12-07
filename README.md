@@ -21,12 +21,12 @@ Barcelona has a published debrief. Spielberg is used so far to test the tyre for
 | | Model | Status | Where it stands |
 |---|---|---|---|
 | S1 | Track | Built | 2026 layout from the timing feed (1,035 green laps at Barcelona), with elevation and surveyed widths where they match |
-| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [9.9 s, was 18.2 s](docs/racing-line-benchmark.md) |
+| S2 | 2026 car, lap sim and racing line | Built | Quasi-steady point mass and [experimental two-track grip envelope](docs/s2-barcelona.md), with a [minimum-time racing line](docs/racing-line-benchmark.md) |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.3–1.9 points. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
-| S6 | Tyres and whole-stint forecast | Barcelona corner phases published | Tested at two circuits with mixed results (below). Its 95% intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast. Barcelona stint reports measure entry, minimum speed and exit |
+| S6 | Tyres and whole-stint forecast | Early-stop and corner-phase backtest | The original S6 intervals held 12 of 14 real Barcelona stints. A pooled fit extends the comparison to first stops before lap 17 |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. Brake load index not built |
 | S9 | Race simulation | Planned | [Roadmap](#roadmap) step 7 |
 | S10 | Anomaly detection | Planned | [Roadmap](#roadmap) step 8 |
@@ -66,8 +66,14 @@ Errors are medians, and both forecasts get the same on-track gaps. At Barcelona 
 median slowdown error but predicted the slowdown better on only 6 of 13 stints, and its lap-time error matches pace
 alone. Each 95% interval is fixed at the stop, and they are wide: Hamilton's ran from −0.26 to +3.14 s around a
 measured +1.44 s. At Barcelona they held 12 of 14 slowdowns, both misses within half a standard error of the edge.
-Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop, because the forecast is unavailable
-for all 16 first stops before lap 17. At Spielberg, where the first stops came later, they held 6 of 12 first-stop slowdowns.
+Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop, because the original fit is unavailable
+for all 16 first stops before lap 17 in that comparison. At Spielberg, where the first stops came later, the intervals
+held 6 of 12 first-stop slowdowns.
+
+The experimental pooled fit issued all 21 forecasts for first replacements before lap 17 across both races.
+Its 95% intervals held all 10 of those stints with enough timing to score the full 20 laps. Adding corner phases
+reduced slowdown error in 39 of 51 paired stints, with a change in median error under 0.01 s at each circuit.
+[Early-stop and corner-phase backtest](docs/s6-whole-stint.md#early-stops-and-the-corner-phase-comparison)
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
 0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
@@ -85,9 +91,14 @@ The race-conditions replay adds corner gaps, lap-start air temperature, pressure
 
 ## Roadmap
 
-The next stage replaces the point-mass lap with a hybrid. A quasi-steady solve plans the whole lap (line, speed and
-battery use), and a model predictive contouring controller (MPCC) re-drives each corner with a dynamic car to price
-what the quasi-steady solve can't see.
+The lap simulator tests changes to fuel, grip, drag and deployment. The goal is to use those same physics to
+predict an unseen circuit. At Barcelona, the quasi-steady-state (QSS) model sets the tyre-force limits on a
+reconstructed line with distance, curvature and elevation. The energy solver chooses speed, engine power,
+electric deployment, recovery and braking while keeping battery charge within bounds and returning it to its
+starting value. Summing each segment's distance divided by its average speed gives lap time. The reference lap
+assumes 35 kg of fuel and eight-lap-old tyres. The race replay uses an assumed 70 kg starting fuel load, fuel burn
+and age-dependent grip. Actual fuel loads, battery traces, engine maps, wing settings, tyre temperatures and
+exact tow exposure remain uncertain. [Barcelona model and assumptions](docs/barcelona-optimal-energy.md)
 
 ```mermaid
 flowchart LR
@@ -102,15 +113,57 @@ flowchart LR
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
-| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
-| 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and cuts the 12 km/h corner misfit |
-| 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
-| 4 | MPCC corners | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. Starts from engine-map-pinn's controller, which doesn't complete a lap yet | It reproduces the quasi-steady corner times on the same envelope, then cuts the misfit |
-| 5 | More circuits | Publish Spielberg, then add circuits with a different spread of corner speeds. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves |
-| 6 | Car vector | Mechanical grip per team, an aero map along the wing range and a wing level per circuit, predicted for circuits not yet run | It predicts a circuit left out of the fit |
+| 1 | [Tyres (S6), backtested](docs/s6-whole-stint.md) | Both pooled variants covered all 10 measurable early-stop slowdowns across Barcelona and Spielberg | More early stops are needed to assess 95% coverage |
+| 2 | [S2 grip envelope, tested at Barcelona](docs/s2-barcelona.md) | Four-wheel, load-sensitive tyres and rear drive. Refitting grip and aero reduced the error across 13 corners on both holdouts | Matched zero-transfer benchmark passes. T2 remains the largest held-out miss |
+| 3 | [Energy-optimal lap, tested at Barcelona](docs/barcelona-optimal-energy.md) | QSS grip and a charge-neutral CasADi/IPOPT solve. Whole-lap deployment gained 0.275–0.335 s in simulation against the speed-gated policy | The observed per-car battery/drag split remains unresolved across spatial meshes |
+| 4 | [Barcelona hybrid lap and T2 entry, tested](docs/barcelona-hybrid-lap.md) | The controller drives all 11 sections continuously. Starting before T1 braking gives a T2 entry near 158 km/h, against measured medians of 127–129 km/h | QSS leads on all three T2 errors and on total lap time. Test T1 braking onset and deceleration on the training laps before revisiting the holdouts |
+| 5 | More circuits | Freeze the Barcelona scoring rules and run the comparison at Spielberg for its debrief. Then add circuits with different corner speeds, high-speed straights and heavy braking. Mexico City or Las Vegas retries the drag bound | Score straight-line transfer at Spielberg and test whether the added circuits narrow the tyre-grip and downforce split |
+| 6 | Car vector | Estimate mechanical grip and relative drag per team across comparable setups. Allow wing level and deployment strategy to vary by weekend within shared constraints | Predict a circuit left out of calibration and beat the straight-line baselines below |
 | 7 | Monte Carlo race (S9) | Safety cars, pit losses, starts, overtakes and strategy on top of the pace model, with a lap-by-lap replay of the strategy calls | Brier score on finishing positions, and real stops and undercuts |
 | 8 | Brakes and anomalies (S7, S10) | Braking energy per zone, a brake load index, and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
 | 9 | **Forward simulation** | Sample each team's car from its uncertainty and drive the next circuit before it runs | Published before the race, scored after |
+
+### Drag and battery validation across circuits
+
+On 1,690 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
+exit-speed error by 0.239 km/h on the 24 m grid and 0.016 km/h on the 12 m grid. Local speed history achieved
+1.983 km/h mean absolute error by capturing repeatable patterns whose causes are still unknown. On 133 matched
+driver-laps, predicting equal times across four straights gave 0.239 s mean absolute error. The two physics
+fits gave 0.247 s and 0.249 s. Barcelona leaves the shares of observed error attributable to drag, deployment
+and other model assumptions unresolved. A charge-neutral lap also misses a push lap funded by energy saved
+on a preceding lap. [Held-out results and per-car breakdown](docs/barcelona-optimal-energy.md#held-out-predictions)
+
+Freeze the fit and scoring before testing on another circuit. Compare exit-speed error against the shared
+drag-and-deployment model and matched straight-time error against equal times. Keep local speed history as a
+benchmark where prior laps at that circuit are available. High-speed straights give more leverage on drag,
+heavy braking changes recovery opportunities, and multiple straights test how a car allocates energy. Start
+with relative drag across comparable setups. In the same-engine benchmark, a true 5% drag difference was
+detected 48% of the time after 15 simulated circuits and 80% after about 40, assuming relative drag stayed
+fixed. [Same-engine benchmark](docs/limits.md#drag-against-same-engine-cars-measured-not-resolved-at-barcelona)
+
+The quadratic drag law gives force as ½ × air density × airspeed² × drag area. The current lap model uses
+ground speed as a proxy for airspeed and a fixed drag area within each aero mode. This assumes still air and
+an instantaneous aero response within the mode. The equation itself allows drag area to vary with setup.
+At 300 km/h in still air at 1.2 kg/m³, reducing drag area by 0.05 m² saves about 17 kW at the wheels. Extra
+deployment could produce the same acceleration at that instant. [Drag equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
+
+The deferred S8 study would use a 38-million-cell CFD model of a generic 2026 regulation car. Integrate
+pressure and skin-friction forces over the car for a reference setup, then repeat across wing levels,
+active-aero modes, front and rear ride heights, and yaw angles. Store drag and downforce together for each
+condition so the lap simulator can interpolate both. A wing change that explains acceleration on a straight
+should also give plausible corner speeds with the downforce predicted for that setup.
+
+For each CFD setup, plot the achieved wall y+ (dimensionless first-cell distance) separately on the
+underfloor, diffuser and wing surfaces. Report the area fraction outside the intended range for the chosen
+wall treatment and where those patches occur. For representative setups, run coarse, medium and fine meshes
+with the same geometry, flow conditions, wall treatment and force averaging. Refine the near-wall layers
+and the floor gap and wing regions. Record total drag and downforce on each mesh and their absolute and
+percentage changes between refinements. Compare those changes with the setup differences the map is meant
+to distinguish. Flag differences comparable to mesh sensitivity as unresolved.
+
+Carry uncertainty about how well the generic car represents each team. Compare the fixed-coefficient model
+and the aero map on a circuit held out of calibration, scoring corner speeds alongside straight-line timing.
+Adopt the map if it narrows calibrated drag intervals on the bench and improves held-out straight-line prediction.
 
 ### Plugging into apex-forecast
 
@@ -136,6 +189,7 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 | Workspace | |
 |---|---|
 | Lap analysis | Any two cars' fastest or typical laps against distance: speed, time gap, throttle, brake, gear and engine speed, under a strip of sectors, corners and straight-mode zones. A track map coloured by who was faster in each of 25 mini-sectors, the lap summary in timing-screen colours, and a reference cursor that measures any stretch. The sim overlay shows speed, controls and energy. Barcelona uses the revised replay for car A’s lap, with measured lap-start weather, observed corner gaps, declining fuel mass, rear regeneration and front brake-disc heat. |
+| Profiles (Barcelona) | Measured corner and straight time differences for 11 teams and 22 drivers. Open a team for all eleven sections, matched and unrestricted teammate comparisons, relative grip and downforce estimates. |
 | Tyres & brakes (Barcelona) | Held-out lap accuracy, Hamilton lap 44 by section, and field patterns. Select a driver and stint to compare corner phases with a traffic filter. Inspect each lap’s wheel and friction work under declining or fixed fuel. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
@@ -163,6 +217,7 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme tyres 11307 --driver HAM --stint 4  # S6: forecast one stint at the stop and score it
 .venv/bin/parc-ferme tyre-phases 11307 --driver HAM --stint 4  # measured phases and early/late stint comparison
 .venv/bin/parc-ferme tyre-backtest 11315  # S6 against race pace at every stop (Spielberg, ingested first)
+.venv/bin/parc-ferme tyre-phase-backtest 11307 --workers 4  # early stops and the paired corner-phase comparison
 .venv/bin/parc-ferme brakes 11307 --driver HAM --lap 44  # S7 braking work by measured corner window
 .venv/bin/parc-ferme brakes 11307 --driver HAM --stint 4  # S7 windows across a confirmed set
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies

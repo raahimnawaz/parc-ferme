@@ -42,14 +42,25 @@ def check(args) -> int:
 
 def sim(args) -> int:
     from .core.car import Car
+    from .sim.ggv import TwoTrack, envelope_table
+    from .sim.lapsim import simulate
     from .sim.model import run
     from .sim.plot import plot, plot_lines
 
     s = Session(args.session_key)
-    model, r = run(s, args.driver, Car(fuel_kg=args.fuel))
+    geometry = TwoTrack() if args.two_track else None
+    car = Car(fuel_kg=args.fuel)
+    model, r = run(s, args.driver, car, two_track=geometry)
     out = REPORTS / str(s.key)
     out.mkdir(parents=True, exist_ok=True)
+    if geometry:
+        out = out / "two_track"
+        out.mkdir(exist_ok=True)
     summary = model.stats | r.summary
+    if geometry:
+        summary["two_track"] = geometry._asdict()
+        summary["point_mass_same_line_s"] = simulate(model.line, car, model.zones).lap_time
+        envelope_table(car, geometry).to_csv(out / "s2_ggv.csv", index=False)
     (out / "sim_vs_real.json").write_text(json.dumps(summary, indent=2, default=float))
     r.corners.to_csv(out / "sim_corners.csv", index=False)
     r.lap.trace.to_csv(out / "sim_lap.csv", index=False)
@@ -70,6 +81,59 @@ def barca_backtest(args) -> int:
 
     run(Session(RACE), BACKTEST_DIR)
     print(f"Report written to {BACKTEST_DIR}")
+    return 0
+
+
+def barca_t1_braking(args) -> int:
+    from .bench.t1_braking import run
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    source = BACKTEST_DIR.parent/"hybrid_lap"
+    if not (source/"hybrid_lap.csv").is_file():
+        raise SystemExit("Run parc-ferme barca-hybrid to prepare the frozen controller plan.")
+    out = BACKTEST_DIR.parent/"t1_braking"
+    stats = run(Session(RACE), source, out)
+    print(stats[stats.selection.eq("original T2 pairs")][
+        ["split", "model", "scored", "mae_brake_m", "mae_decel_ms2", "mae_apex_kph"]].to_string(index=False))
+    print(f"Per-lap braking comparisons written to {out}")
+    return 0
+
+
+def barca_hybrid(args) -> int:
+    from .bench.hybrid import run
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    out = BACKTEST_DIR.parent/"hybrid_lap"
+    scores = run(Session(RACE), out, plot=args.plot)
+    print(scores[scores.section.eq("T2 window")].to_string(index=False))
+    print(f"Full-lap, section and T2 scores written to {out}")
+    return 0
+
+
+def barca_turn2(args) -> int:
+    from .bench.turn2 import run
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    out = BACKTEST_DIR.parent/"turn2_mpcc"
+    print(run(Session(RACE), out, plot=args.plot).to_string(index=False))
+    print(f"Turn 2 traces and paired holdouts written to {out}")
+    return 0
+
+
+def barca_energy(args) -> int:
+    from .sim.barcelona import BACKTEST_DIR, RACE
+    from .sim.barcelona_energy import run
+
+    if not (BACKTEST_DIR/"setup.npz").exists():
+        raise SystemExit("Run parc-ferme barca-backtest to build the training line and section timings.")
+    out = BACKTEST_DIR.parent/"optimal_energy"
+    report = run(Session(RACE), BACKTEST_DIR, out)
+    if args.plot:
+        from .sim.plot import plot_energy_attribution
+
+        plot_energy_attribution(report["drivers"], out/"straight_attribution.png")
+    print(f"Held-out window error {report['validation']['joint']:.2f} km/h across {report['held_windows']} windows.")
+    print(f"Per-car straight times and energy traces written to {out}")
     return 0
 
 
@@ -335,6 +399,26 @@ def tyre_backtest(args) -> int:
     return 0
 
 
+def tyre_phase_backtest(args) -> int:
+    from .bench.phase_stints import run
+    from .bench.tyres import MIN_BENCH_RACES
+
+    if args.bench_races < MIN_BENCH_RACES or args.workers < 1:
+        print(f"Use at least {MIN_BENCH_RACES} races per split and at least one worker", file=sys.stderr)
+        return 1
+    out = REPORTS / str(args.session_key)
+    try:
+        summary = run(Session(args.session_key), out, args.bench_races, args.workers, args.driver)
+    except ValueError as error:
+        print(f"Tyre phase comparison unavailable: {error}", file=sys.stderr)
+        return 1
+    columns = ["group", "model", "issued", "stops", "scored_laps", "median_lap_error_s", "observed_20lap_stints",
+               "tested_20lap_stints", "covered_20lap_stints", "median_interval_width_s"]
+    print(summary[columns].round(3).to_string(index=False))
+    print(out)
+    return 0
+
+
 def debrief(args) -> int:
     from .debrief.build import build, to_json
 
@@ -453,10 +537,22 @@ def main(argv=None) -> int:
     ps.add_argument("session_key", type=int)
     ps.add_argument("--driver", default="HAM")
     ps.add_argument("--fuel", type=float, default=20.0, help="fuel load assumed for the compared lap [kg]")
+    ps.add_argument("--two-track", action="store_true", help="run the four-wheel S2 envelope on the same line")
     ps.set_defaults(func=sim)
 
     backtest = sub.add_parser("barca-backtest", help="fit and score the Barcelona S6/S7 race-lap model")
     backtest.set_defaults(func=barca_backtest)
+    braking = sub.add_parser("barca-t1-braking", help="predict T1 braking from each lap's measured approach speed")
+    braking.set_defaults(func=barca_t1_braking)
+    hybrid = sub.add_parser("barca-hybrid", help="drive the full Barcelona hybrid lap and score its eleven sections")
+    hybrid.add_argument("--plot", action="store_true", help="draw the section map and held-out time errors")
+    hybrid.set_defaults(func=barca_hybrid)
+    turn2 = sub.add_parser("barca-turn2", help="match QSS and score the MPCC corner controller at Barcelona Turn 2")
+    turn2.add_argument("--plot", action="store_true", help="plot model and held-out speeds through Turn 2")
+    turn2.set_defaults(func=barca_turn2)
+    optimal = sub.add_parser("barca-energy", help="solve the energy-optimal Barcelona lap and attribute straight times")
+    optimal.add_argument("--plot", action="store_true", help="write the per-driver mesh comparison figure")
+    optimal.set_defaults(func=barca_energy)
     barca = sub.add_parser("barca-lap", help="simulate a lap with the fitted Barcelona S6/S7 setup")
     barca.add_argument("--driver", required=True, type=str.upper)
     barca.add_argument("--lap-number", required=True, type=int)
@@ -504,6 +600,13 @@ def main(argv=None) -> int:
                     help="races per calibration and audit split for each stop's 95%% interval (0 skips intervals)")
     pf.add_argument("--workers", type=int, default=1, help="stops evaluated in parallel processes")
     pf.set_defaults(func=tyre_backtest)
+
+    phase_test = sub.add_parser("tyre-phase-backtest", help="test early-stop and phase-assisted S6 forecasts")
+    phase_test.add_argument("session_key", type=int)
+    phase_test.add_argument("--driver", type=str.upper, help="score only this driver's tyre changes")
+    phase_test.add_argument("--bench-races", type=int, default=100, help="races per calibration and audit split")
+    phase_test.add_argument("--workers", type=int, default=1, help="stops evaluated in parallel processes")
+    phase_test.set_defaults(func=tyre_phase_backtest)
 
     pe = sub.add_parser("energy", help="S4: conditional wheel power on each driver's fastest green lap")
     pe.add_argument("session_key", type=int)

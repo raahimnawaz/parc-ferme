@@ -97,3 +97,61 @@ def test_fake_telemetry_integrates_to_the_simulated_distance():
     traced = lap_trace(cd, t0, lap.lap_time)
     assert traced.distance.iloc[-1] == pytest.approx(tr.length, rel=0.01)
     assert set(cd.brake.unique()) <= {0, 100} and cd.n_gear.between(1, 8).all()
+
+
+def test_four_wheel_envelope_recovers_point_mass_when_limits_match():
+    from parc_ferme.sim.ggv import TwoTrack, longitudinal
+
+    car = Car()
+    matched = TwoTrack(cg_height=0., front_aero=.46, rear_drive=False)
+    for v in (25., 55., 85.):
+        aero = .5*car.rho*car.cla_corner
+        peak = car.mu*(car.mass*G + aero*v*v)
+        for fraction in (0., .5, .97):
+            kappa = fraction*peak/(car.mass*v*v)
+            for drive in (False, True):
+                force = longitudinal(v, kappa, car.mass, aero, car.mu, matched, drive)
+                assert force == pytest.approx(peak*np.sqrt(1-fraction**2), rel=1e-8)
+    line = stadium()
+    zones = line.s < .2*line.length
+    original = simulate(line, car, zones)
+    result = simulate(line, car, zones, two_track=matched)
+    np.testing.assert_allclose(result.trace.v_kph, original.trace.v_kph, rtol=0, atol=1e-5)
+    assert abs(result.lap_time-original.lap_time) < 1e-6
+
+
+def test_transfer_and_rear_drive_change_the_force_limits():
+    from parc_ferme.sim.ggv import TwoTrack, available, envelope_table
+
+    car = Car()
+    tire = TwoTrack()
+    all_wheel = tire._replace(rear_drive=False)
+    assert 0 < available(0., 0., car.mass, 0., car.mu, tire, True) < available(
+        0., 0., car.mass, 0., car.mu, all_wheel, True)
+    balanced = all_wheel._replace(cg_height=0., front_aero=tire.front_weight)
+    lateral = car.mass*G
+    assert available(0., lateral, car.mass, 0., car.mu, all_wheel, False) < available(
+        0., lateral, car.mass, 0., car.mu, balanced, False)
+    limits = envelope_table(car, tire)
+    assert np.isfinite(limits).all().all()
+    assert limits.drive_tyre_g.ge(0).all() and limits.brake_tyre_g.le(0).all()
+
+
+def test_zero_transfer_rear_drive_matches_analytic_axle_limits():
+    from parc_ferme.sim.ggv import TwoTrack, longitudinal
+
+    car = Car()
+    geometry = TwoTrack(cg_height=0.)
+    aero = .5*car.rho*car.cla_corner
+    for speed in (25., 55., 85.):
+        front = car.mu*(geometry.front_weight*car.mass*G + geometry.front_aero*aero*speed**2)
+        rear = car.mu*(car.mass*G + aero*speed**2) - front
+        lat_max = min(front/geometry.front_weight, rear/(1-geometry.front_weight))
+        for fraction in (0., .5, .97):
+            lateral = fraction*lat_max
+            curvature = lateral/(car.mass*speed**2)
+            front_x = np.sqrt(front**2 - (geometry.front_weight*lateral)**2)
+            rear_x = np.sqrt(rear**2 - ((1-geometry.front_weight)*lateral)**2)
+            for drive, expected in ((True, rear_x), (False, front_x+rear_x)):
+                result = longitudinal(speed, curvature, car.mass, aero, car.mu, geometry, drive)
+                assert result == pytest.approx(expected, rel=1e-8)

@@ -6,6 +6,7 @@ from importlib.resources import files
 import numpy as np
 import pandas as pd
 
+from ..bench import ggv
 from ..core.car import Car
 from ..core.track import Registration
 from ..laps import OUTLIER_FACTOR, thirds
@@ -322,6 +323,7 @@ def run(session, out):
     laps[[*LAP, "driver", "stint_number", "compound", "tyre_age", "split"]].to_csv(out / "split.csv", index=False)
     print(f"Fitting geometry and team cars on {len(train)} training laps", flush=True)
     g = grip.analyse(session, train)
+    ggv.held_out(session, g, test).to_csv(out / "s2_heldout_corners.csv", index=False)
     base = Car(fuel_kg=20.)
     nom = circuit_model(session, base, train)
     nominal_time = simulate(nom.line, base, nom.zones).lap_time

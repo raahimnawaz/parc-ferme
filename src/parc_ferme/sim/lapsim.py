@@ -14,6 +14,7 @@ from numba import njit
 from ..core.car import Car, G
 from ..core.ers import deploy_fraction
 from ..core.track import Track
+from . import ggv
 
 VMAX = 120.0
 VMIN = 5.0
@@ -68,7 +69,7 @@ class Lap:
 
 @njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, ice_w, mguk_w,
-              half_rho, v_star, n_iter=3, brake_utilisation=1.0):
+              half_rho, v_star, n_iter=3, brake_utilisation=1.0, two_track=None, boundaries=None):
     """Quasi-steady speed at each point of a closed path. Segment i runs from point i to i+1 with length ds[i].
     Forward passes are power- and grip-limited (straight-mode aero where zoned); backward passes are grip-limited
     braking in corner mode."""
@@ -79,28 +80,41 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         m = mass[i]
         denom = m * k[i] - mu * half_rho * cla_c[i]
         v_corner[i] = VMAX if denom <= 0 else min(np.sqrt(mu * m * G / denom), VMAX)
+        if two_track is not None:
+            v_corner[i] = ggv.corner_speed(k[i], m, half_rho*cla_c[i], mu, two_track, VMAX)
         v[i] = v_corner[i]
+    first = 0
+    last = n-1
+    if boundaries is not None:
+        # An open section starts at the supplied speed and looks ahead to a downstream cap.
+        v[0] = boundaries[0]
+        v_corner[-1] = min(v_corner[-1], boundaries[1])
+        first, last = 1, n-2
     for _ in range(n_iter):
-        for i in range(n):
+        for i in range(first, n):
             j = i - 1 if i > 0 else n - 1
             vv = v[j]
             m = mass[j]
             f_grip = mu * (m * G + half_rho * cla_z[j] * vv * vv)
             f_lat = m * vv * vv * k[j]
             f_long = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
+            if two_track is not None:
+                f_long = ggv.longitudinal(vv, k[j], m, half_rho*cla_z[j], mu, two_track, True)
             p = ice_w
             if vv < v_star:
                 p += mguk_w * deploy_fraction(vv)
             f = min(eff * p / max(vv, VMIN), f_long)
             a = (f - half_rho * cda_z[j] * vv * vv - rolling[j] - m * G * grade[j]) / m
             v[i] = min(v[i], np.sqrt(max(vv * vv + 2.0 * a * ds[j], VMIN * VMIN)), v_corner[i])
-        for i in range(n - 1, -1, -1):
+        for i in range(last, first-1, -1):
             j = i + 1 if i < n - 1 else 0
             vv = v[j]
             m = mass[i]
             f_grip = mu * (m * G + half_rho * cla_c[j] * vv * vv)
             f_lat = m * vv * vv * k[j]
             f_long = brake_utilisation * np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
+            if two_track is not None:
+                f_long = brake_utilisation * ggv.longitudinal(vv, k[j], m, half_rho*cla_c[j], mu, two_track, False)
             f = f_long + half_rho * cda_c[j] * vv * vv + rolling[i] + m * G * grade[j]
             v[i] = min(v[i], np.sqrt(vv * vv + 2.0 * f / m * ds[i]))
     return v
@@ -123,10 +137,10 @@ def _path_steps(line, step_m):
     return ds, line.grade() * (line.ds / ds)
 
 
-def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> dict:
+def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, two_track=None) -> dict:
     """Speed profile and segment power flows at one deployment threshold, as trace columns."""
     v = qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads), v_star,
-                  brake_utilisation=braking_model.utilisation)
+                  brake_utilisation=braking_model.utilisation, two_track=two_track)
     m = car.mass if loads is None else loads.mass_kg
     v_next = np.roll(v, -1)
     v_mid = 0.5 * (v + v_next)
@@ -167,14 +181,14 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
 
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
-                     braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None) -> float:
+                     braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None, two_track=None) -> float:
     """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap)."""
     ds, grade = _path_steps(line, step_m)
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
     lo, hi = 0.0, VMAX
     for _ in range(iterations):
         v_star = 0.5 * (lo + hi)
-        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads)
+        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads, two_track)
         spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
         budget = min(float((tr["regen_kw"] * tr["t_step"]).sum() / 1e3), cap)
         lo, hi = (v_star, hi) if spent < budget else (lo, v_star)
@@ -182,12 +196,13 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
 
 
 def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,
-             braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None) -> Lap:
+             braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None, two_track=None) -> Lap:
     """Lap with an energy-neutral deployment threshold, or at a given one."""
     if v_star is None:
-        v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads)
+        v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
+                                  two_track=two_track)
     ds, grade = _path_steps(line, step_m)
-    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads))
+    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads, two_track))
     if loads is not None:
         tr["fuel_kg"] = loads.mass_kg - car.rules["mass"]["minimum_kg"]
         friction = np.maximum(0., tr.wheel_brake_kw - tr.regen_kw/car.regen_eff)
