@@ -26,7 +26,7 @@ Barcelona has a published debrief. Spielberg is used so far to test the tyre for
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
-| S6 | Tyres and whole-stint forecast | Barcelona corner phases published | Tested at two circuits with mixed results (below). Its 95% intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast. Barcelona stint reports measure entry, minimum speed and exit |
+| S6 | Tyres and whole-stint forecast | Barcelona corner phases published | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints, but first stops before lap 17 get no forecast. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. Brake load index not built |
 | S9 | Race simulation | Planned | [Roadmap](#roadmap) step 7 |
 | S10 | Anomaly detection | Planned | [Roadmap](#roadmap) step 8 |
@@ -56,21 +56,25 @@ were each tried, and none resolved it. Teammates' estimates disagree more than t
 | | Hamilton's last Barcelona stint | Barcelona, other drivers | Spielberg, all drivers |
 |---|---:|---:|---:|
 | Stints and laps scored | 1 and 19 | 28 and 359 | 33 and 546 |
-| Lap-time error, pace alone | 0.18 s | 0.491 s | 0.789 s |
-| Lap-time error, pace and tyres combined | 0.19 s | 0.485 s | 0.834 s |
-| Slowdown error over 20 laps, pace alone | 0.16 s | 0.421 s | 0.915 s |
-| Slowdown error over 20 laps, combined | 0.01 s | 0.361 s | 0.908 s |
-| Stints where combined predicted the slowdown better | 1 of 1 | 6 of 13 | 12 of 24 |
-| Stints whose slowdown fell inside the 95% interval | 1 of 1 | 11 of 13 | 17 of 24 |
+| Lap-time error, pace alone | 0.19 s | 0.494 s | 0.789 s |
+| Lap-time error, pace and tyres combined | 0.24 s | 0.513 s | 0.834 s |
+| Slowdown error over 20 laps, pace alone | 0.18 s | 0.420 s | 0.915 s |
+| Slowdown error over 20 laps, combined | 0.35 s | 0.440 s | 0.908 s |
+| Stints where combined predicted the slowdown better | 0 of 1 | 4 of 13 | 12 of 24 |
+| Stints whose slowdown fell inside the 95% interval | 1 of 1 | 12 of 13 | 17 of 24 |
 
-Errors are medians, and both forecasts get the same on-track gaps. At Barcelona the combined forecast has the lower
-median slowdown error but predicted the slowdown better on only 6 of 13 stints, and its lap-time error matches pace
-alone. Each 95% interval is fixed at the stop, and they are wide: Hamilton's ran from −0.26 to +3.14 s around a
-measured +1.44 s. At Barcelona they held 12 of 14 slowdowns, both misses within half a standard error of the edge.
-Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop, because the forecast is unavailable
-for all 16 first stops before lap 17. At Spielberg, where the first stops came later, they held 6 of 12 first-stop slowdowns.
-The page's separate pit-exit forecast does cover the early Barcelona stops, but it has no synthetic bench yet, so its
-band is marked unbenched.
+Errors are medians, and both forecasts get the same on-track gaps. At Barcelona the combined forecast no longer beats
+pace alone: its median slowdown error is 0.440 s against 0.420 s, it predicted the slowdown better on 4 of 13 stints,
+and its lap-time error is higher. Before S1 measured distance along the smoothed path it had the lower median
+slowdown error (0.371 s against 0.421 s) but predicted only 6 of 13 stints better. For Hamilton it forecasts +1.79 s
+against a measured +1.44 s, and pace alone +1.62 s; it had already moved from +1.44 s on 12-02 to +1.84 s before S1.
+Each 95% interval is fixed at the stop, and they are wide: Hamilton's ran from +0.09 to +3.49 s (−0.18 to +3.85 s
+before S1). At Barcelona they held 13 of 14 slowdowns (12 before S1); the one miss, Sainz's third set, lay 0.67
+standard errors below the edge. Fourteen stints can't tell 95% from 80% coverage, and only one is a first stop,
+because the forecast is unavailable for all 16 first stops before lap 17. At Spielberg, where the first stops came
+later, they held 6 of 12 first-stop slowdowns; the Spielberg column was not re-run after S1. The page's separate
+pit-exit forecast does cover the early Barcelona stops, but it has no synthetic bench yet, so its band is marked
+unbenched.
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
 0.66–1.72 MJ under the stated braking assumptions. The range is wide because the feed doesn't show how much the MGU-K recovered.
@@ -111,7 +115,7 @@ flowchart LR
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
-| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 12 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
+| 1 | **Finish tyres (S6), next** | Test whether measured corner phases improve the forecast. Its intervals held 13 of 14 real Barcelona stints, but first stops before lap 17 get no forecast | Intervals cover real held-out stints, then it joins the page |
 | 1b | Reproducible racing line, **done** | A 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. The MGU-K added its full 350 kW in one step below the deploy threshold v*, so lap time jumped whenever a speed sample crossed it. Deployment now ends where the speed crosses v*, and v* is placed exactly, so lap time moves smoothly with the car (0.1–0.4 ms for a 1e-5 change). The field-car fit also depended on where it started, with two basins on the training laps. It now scans a fixed grid and refines the best car, so its answer depends only on the line and the targets. The search still stops short of the fastest line, at a point its sweep order sets. At 1e-4 a few of its accept decisions flip and the line moves: up to 3.0 m, with 95% of it within 0.4 m, for the field car fitted then (19,808 decisions), and up to 0.76 m, 95% within 0.15 m, for the page's field car once S1 measured distance along the smoothed path. So a seed draws the order, and line-dependent numbers are given over draws. Tried and dropped, measured before that S1 change: fading deployment over v* ± 1 m/s (took the grip bench out of calibration; ± 0.1 m/s left the line moving 0.5 m); searching on until no step helps (0.17 s faster at Barcelona for 6.7 times the time); the best of several draws (moved 1.8 m at 1e-4); a gradient polish (moved 0.3 m at 1e-5); refitting the car on each new line until it settles (seven rounds moved ClA between 2.5 and 3.6 m²) | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated. Met: 0.0 m at Barcelona and on the test rectangle, before and after the S1 change, and the bench passes with the field car's error carried in |
 | 2 | g-g-v envelope | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws (point mass: 8.4 ± 0.4 km/h over eight draws) |
 | 3 | Energy-optimal lap | Battery charge as a state in the lap solve (CasADi/IPOPT). Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally | Drag is recovered on bench cars with hidden strategies |
