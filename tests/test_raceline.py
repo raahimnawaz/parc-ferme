@@ -46,8 +46,18 @@ def test_offset_objective_matches_the_built_line():
     a = T.min_curvature_offsets(ref, 1.9)
     line = T.line_from_offsets(ref, a, "line")
     v_star = deploy_threshold(line, car, np.zeros(len(line.s), bool))
-    objective = OffsetLapTime(ref, car, zones, v_star, n=len(line.s))
+    objective = OffsetLapTime(ref, car, zones, v_star, start=a)
     assert objective(a) == pytest.approx(simulate(line, car, np.zeros(len(line.s), bool), v_star).lap_time, rel=3e-3)
+
+
+def test_offset_objective_drives_exactly_the_built_line_at_its_start():
+    """At the offsets it starts from, the search's objective drives the line `line_from_offsets` builds: the same
+    step and curvature at the same points. Elsewhere it keeps the start's point counts, so it varies continuously."""
+    ref, car = short_stadium(), Car()
+    a = T.min_curvature_offsets(ref, 1.9)
+    line = T.line_from_offsets(ref, a, "line")
+    _, ds, kappa = OffsetLapTime(ref, car, np.zeros(len(ref.s), bool), 80.0, start=a).speeds(a)
+    assert np.array_equal(ds, np.full(len(line.s), line.ds)) and np.array_equal(kappa, line.kappa)
 
 
 def test_min_time_line_is_no_slower_and_stays_on_track(monkeypatch):

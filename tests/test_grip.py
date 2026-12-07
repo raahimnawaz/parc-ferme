@@ -36,7 +36,10 @@ def test_fit_car_recovers_mu_and_downforce_on_the_true_line(run):
     assert (fits[1].car.mu, fits[1].car.cla_corner) == (fit.car.mu, fit.car.cla_corner)
 
 
-def test_field_car_recovers_the_car_that_drove_the_laps_from_any_start():
+def test_field_car_fit_is_the_same_from_any_start():
+    """Given the laps' own line the fit finds the car that drove them. The field car is fitted on the line searched
+    for the first fit's car, which differs from the laps' own line wherever the search stops elsewhere for that car,
+    so it isn't exact; from any start it is the same car on the same line."""
     track, corner_fraction = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
 
     def model(line):
@@ -48,12 +51,12 @@ def test_field_car_recovers_the_car_that_drove_the_laps_from_any_start():
     truth = Car(fuel_kg=grip.FUEL_AVG_KG, mu=1.40, cla_corner=5.0)
     driven = search(truth)
     v_ref = grip.sim_corner_minima(driven.line, truth, driven.zones, corner_fraction)
+    starts = [Car(fuel_kg=grip.FUEL_AVG_KG, mu=mu, cla_corner=cla) for mu, cla in [(1.75, 3.8), (1.2, 7.0)]]
+    own_line = grip.fit_car(driven.line, driven.zones, starts[0], corner_fraction, v_ref).car
+    assert own_line.mu == pytest.approx(truth.mu, rel=1e-3)
+    assert own_line.cla_corner == pytest.approx(truth.cla_corner, rel=1e-3)
     fixed = model(T.racing_line(track, 1.9))
-    fits = [grip.fit_field_car(fixed, search, Car(fuel_kg=grip.FUEL_AVG_KG, mu=mu, cla_corner=cla), v_ref)
-            for mu, cla in [(1.75, 3.8), (1.2, 7.0)]]
-    (model_a, fit_a), (model_b, fit_b) = fits
-    assert fit_a.car.mu == pytest.approx(truth.mu, rel=1e-3)
-    assert fit_a.car.cla_corner == pytest.approx(truth.cla_corner, rel=1e-3)
+    (model_a, fit_a), (model_b, fit_b) = [grip.fit_field_car(fixed, search, car, v_ref) for car in starts]
     assert (fit_b.car.mu, fit_b.car.cla_corner) == (fit_a.car.mu, fit_a.car.cla_corner)
     assert np.array_equal(model_b.line.x, model_a.line.x) and np.array_equal(model_b.line.y, model_a.line.y)
 

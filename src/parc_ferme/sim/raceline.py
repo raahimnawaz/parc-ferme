@@ -26,8 +26,7 @@ from ..core.track import (
     line_from_offsets,
     min_curvature_offsets,
     offset_bounds,
-    resample_closed,
-    smoothed_geometry,
+    smooth_closed,
 )
 from ..models.grip import lap_window
 from .lapsim import deploy_threshold, kernel_args, qss_speed, simulate
@@ -61,23 +60,26 @@ def periodic_basis(n: int, spacing_pts: int) -> np.ndarray:
 
 class OffsetLapTime:
     """Lap time of the path at offsets `a` from a reference track, built exactly as `line_from_offsets` builds the
-    final line (even arc-length resampling, then smoothing) but with a fixed point count, and with each segment's
-    share of straight mode rather than a mask that flips as points move across a zone's end, so it varies
+    final line (`smooth_closed`) but with the point counts of the line at offsets `start` held fixed, and with each
+    segment's share of straight mode rather than a mask that flips as points move across a zone's end, so it varies
     continuously."""
 
-    def __init__(self, ref: Track, car: Car, zones: np.ndarray, v_star: float, n: int,
+    def __init__(self, ref: Track, car: Car, zones: np.ndarray, v_star: float, start: np.ndarray,
                  smooth_m: float = LINE_SMOOTH_M):
-        self.ref, self.n, self.smooth_m, self.v_star = ref, n, smooth_m, v_star
+        self.ref, self.smooth_m, self.v_star = ref, smooth_m, v_star
         self.nx, self.ny = ref.normals()
         self.z = np.zeros(len(ref.s)) if ref.z is None else ref.z
         self.zones = zones.astype(float)
         self.car = car
+        self.counts = smooth_closed(*self.path(start), ref.ds, smooth_m)[0]
+
+    def path(self, a: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return self.ref.x + a * self.nx, self.ref.y + a * self.ny
 
     def speeds(self, a: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        step, xr, yr, zr, zone = resample_closed(self.ref.x + a * self.nx, self.ref.y + a * self.ny, self.n,
-                                                 self.z, self.zones)
-        _, _, kappa = smoothed_geometry(xr, yr, step, self.smooth_m)
-        ds = np.full(self.n, step)
+        _, step, _, _, kappa, zr, zone = smooth_closed(*self.path(a), self.ref.ds, self.smooth_m, self.z, self.zones,
+                                                       counts=self.counts)
+        ds = np.full(len(kappa), step)
         grade = (np.roll(zr, -1) - zr) / step
         return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone), self.v_star), ds, kappa
 
@@ -185,7 +187,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
     v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
                                                     zones.astype(float), period=1.0))
-    lap_time = OffsetLapTime(ref, car, zones, v_star, n=len(start.s))
+    lap_time = OffsetLapTime(ref, car, zones, v_star, start=a)
     t0, start_steering = lap_time.time_and_steering(a)
     steer_w = STEERING_WEIGHT_S / start_steering
     evals = 0

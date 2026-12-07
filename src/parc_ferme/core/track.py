@@ -7,6 +7,7 @@ signed curvature and elevation.
 from dataclasses import dataclass, field, replace
 
 import numpy as np
+from numba import njit
 from scipy import sparse
 from scipy.signal import savgol_filter
 from scipy.sparse.linalg import spsolve
@@ -23,14 +24,6 @@ def periodic_smooth(a: np.ndarray, w: int) -> np.ndarray:
 def periodic_savgol(a: np.ndarray, w: int, order: int = 3) -> np.ndarray:
     """Savitzky-Golay smoothing on a closed loop. Unlike a moving average it does not shrink tight corners."""
     return savgol_filter(a, w, order, mode="wrap")
-
-
-def smoothed_geometry(x: np.ndarray, y: np.ndarray, step: float, smooth_m: float):
-    """Smoothed closed path and its curvature. Linear in (x, y) up to the curvature formula, so small changes
-    to the path change the result smoothly."""
-    w = _window(step, smooth_m)
-    xs, ys = periodic_savgol(x, w), periodic_savgol(y, w)
-    return xs, ys, periodic_savgol(curvature(xs, ys), w, 2)
 
 
 def curvature(x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -79,6 +72,10 @@ class Track:
         return np.mod(np.asarray(s) - self.start_s, self.length)
 
 
+def closed_length(x, y) -> float:
+    return float(np.hypot(np.diff(np.r_[x, x[0]]), np.diff(np.r_[y, y[0]])).sum())
+
+
 def resample_closed(x, y, n: int, *extra) -> tuple:
     """n points evenly spaced by arc length around a closed polyline, the step, and any `extra` per-point arrays
     interpolated to the same points."""
@@ -90,24 +87,102 @@ def resample_closed(x, y, n: int, *extra) -> tuple:
     return step, *out
 
 
-def build(name: str, x, y, width_left=None, width_right=None, ds: float = 2.0, smooth_m: float = 24.0) -> Track:
-    """Resample a closed (x, y) polyline in metres to a uniform step and compute signed curvature."""
+@njit(cache=True)
+def _periodic_spline(u: np.ndarray, v: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """Values at sorted t in [u[0], u[-1]) of the periodic cubic spline through knots u and rows v (v[-1] = v[0]).
+    The knots' second derivatives solve a cyclic tridiagonal system, here by Sherman-Morrison on the Thomas
+    algorithm; it is diagonally dominant, so no pivoting is needed."""
+    m, k = len(u) - 1, v.shape[1]
+    h = np.empty(m)
+    for i in range(m):
+        h[i] = u[i + 1] - u[i]
+    sub, diag, sup = np.empty(m), np.empty(m), np.empty(m)
+    rhs = np.zeros((m, k + 1))  # the last column solves for Sherman-Morrison's correction
+    for i in range(m):
+        p = m - 1 if i == 0 else i - 1
+        sub[i], sup[i], diag[i] = h[p], h[i], 2.0 * (h[p] + h[i])
+        for j in range(k):
+            rhs[i, j] = 6.0 * ((v[i + 1, j] - v[i, j]) / h[i] - (v[i, j] - v[p, j]) / h[p])
+    corner_lo, corner_hi = sup[m - 1], sub[0]
+    gamma = -diag[0]
+    diag[0] -= gamma
+    diag[m - 1] -= corner_lo * corner_hi / gamma
+    rhs[0, k], rhs[m - 1, k] = gamma, corner_lo
+    cp = np.empty(m)
+    cp[0] = sup[0] / diag[0]
+    for j in range(k + 1):
+        rhs[0, j] /= diag[0]
+    for i in range(1, m):
+        den = diag[i] - sub[i] * cp[i - 1]
+        cp[i] = sup[i] / den
+        for j in range(k + 1):
+            rhs[i, j] = (rhs[i, j] - sub[i] * rhs[i - 1, j]) / den
+    for i in range(m - 2, -1, -1):
+        for j in range(k + 1):
+            rhs[i, j] -= cp[i] * rhs[i + 1, j]
+    denom = 1.0 + rhs[0, k] + corner_hi * rhs[m - 1, k] / gamma
+    second = np.empty((m + 1, k))
+    for j in range(k):
+        f = (rhs[0, j] + corner_hi * rhs[m - 1, j] / gamma) / denom
+        for i in range(m):
+            second[i, j] = rhs[i, j] - f * rhs[i, k]
+        second[m, j] = second[0, j]
+    out = np.empty((len(t), k))
+    i = 0
+    for q in range(len(t)):
+        while i < m - 1 and t[q] > u[i + 1]:
+            i += 1
+        a = (u[i + 1] - t[q]) / h[i]
+        b = 1.0 - a
+        for j in range(k):
+            out[q, j] = (a * v[i, j] + b * v[i + 1, j]
+                         + ((a ** 3 - a) * second[i, j] + (b ** 3 - b) * second[i + 1, j]) * h[i] ** 2 / 6.0)
+    return out
+
+
+def resample_smooth(x, y, n: int, *extra) -> tuple:
+    """n points evenly spaced along the smooth closed curve through (x, y), the step, and any `extra` per-point arrays
+    interpolated to the same points. The curve is a periodic cubic spline in the points' cumulative chord length, so
+    the new points lie on it rather than on the chords between the old ones, and are spaced evenly by its arc length."""
     x, y = np.asarray(x, float), np.asarray(y, float)
-    total = float(np.hypot(np.diff(np.r_[x, x[0]]), np.diff(np.r_[y, y[0]])).sum())
-    n = int(round(total / ds))
-    extra = [w for w in (width_left, width_right) if w is not None]
-    step, xr, yr, *wr_ = resample_closed(x, y, n, *extra)
+    u = np.r_[0.0, np.cumsum(np.hypot(np.diff(np.r_[x, x[0]]), np.diff(np.r_[y, y[0]])))]
+    step = u[-1] / n
     su = np.arange(n) * step
+    p = _periodic_spline(u, np.c_[np.r_[x, x[0]], np.r_[y, y[0]]], su)
+    return step, p[:, 0], p[:, 1], *(np.interp(su, u, np.r_[e, e[0]]) for e in extra)
+
+
+def smooth_closed(x, y, ds: float, smooth_m: float, *extra, counts: tuple[int, int] | None = None) -> tuple:
+    """A closed (x, y) polyline in metres, smoothed over smooth_m and placed evenly along its own smoothed arc length
+    about ds apart, with signed curvature. The polyline is resampled evenly first, since the smoothing window is set
+    in points; smoothing takes out the outline's noise and so shortens the path, so its points are placed again, evenly
+    along the smoothed path. Returns the two point counts, the step, x, y, curvature and each `extra` per-point array
+    carried to the same points. `counts` holds the two point counts fixed, so the result moves smoothly with (x, y)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    n_raw = int(round(closed_length(x, y) / ds)) if counts is None else counts[0]
+    step, xr, yr, *er = resample_closed(x, y, n_raw, *extra)
+    w = _window(step, smooth_m)
+    xs, ys = periodic_savgol(xr, w), periodic_savgol(yr, w)
+    n = int(round(closed_length(xs, ys) / ds)) if counts is None else counts[1]
+    step, xs, ys, *er = resample_smooth(xs, ys, n, *er)
+    return (n_raw, n), step, xs, ys, periodic_savgol(curvature(xs, ys), _window(step, smooth_m), 2), *er
+
+
+def build(name: str, x, y, width_left=None, width_right=None, ds: float = 2.0, smooth_m: float = 24.0) -> Track:
+    """A closed (x, y) polyline in metres as a track: smoothed, with s its smoothed arc length at a uniform step, and
+    signed curvature (`smooth_closed`)."""
+    extra = [w for w in (width_left, width_right) if w is not None]
+    _, step, xs, ys, kappa, *wr_ = smooth_closed(x, y, ds, smooth_m, *extra)
+    n = len(xs)
 
     def resample(a):
         return wr_.pop(0) if a is not None else None
 
-    xs, ys, kappa = smoothed_geometry(xr, yr, step, smooth_m)
     wl = resample(width_left)
     wr = resample(width_right)
     wl = np.full(n, 6.0) if wl is None else wl
     wr = np.full(n, 6.0) if wr is None else wr
-    return Track(name, su, xs, ys, kappa, wl, wr, step)
+    return Track(name, np.arange(n) * step, xs, ys, kappa, wl, wr, step)
 
 
 def from_centreline(name: str, centreline, ds: float = 2.0) -> Track:

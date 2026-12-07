@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.interpolate import CubicSpline
 
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
@@ -22,6 +23,31 @@ def stadium(straight=1200.0, radius=120.0):
     bottom = np.c_[np.linspace(-straight / 2, straight / 2, 600), np.full(600, -radius)]
     p = np.r_[right, top[1:-1], left, bottom[1:-1]]
     return T.build("stadium", p[:, 0], p[:, 1], ds=2.0)
+
+
+def test_s_is_the_arc_length_of_the_smoothed_points():
+    """A measured outline is noisy, so its polyline is longer than the smoothed path the track's points describe.
+    s runs along those points, evenly spaced, so the lap length is the length of the geometry the curvature is
+    taken from."""
+    rng = np.random.default_rng(3)
+    a = np.linspace(0, 2 * np.pi, 3000, endpoint=False)
+    r = 500.0 + rng.normal(0.0, 0.15, len(a))
+    tr = T.build("noisy circle", r * np.cos(a), r * np.sin(a), ds=2.0, smooth_m=40.0)
+    seg = np.hypot(np.diff(np.r_[tr.x, tr.x[0]]), np.diff(np.r_[tr.y, tr.y[0]]))
+    assert tr.length == pytest.approx(seg.sum(), rel=1e-3)
+    assert np.abs(seg / tr.ds - 1).max() < 1e-3
+
+
+def test_even_points_lie_on_the_periodic_spline_through_the_points():
+    rng = np.random.default_rng(5)
+    a = np.sort(rng.uniform(0, 2 * np.pi, 400))
+    x, y = 100 * np.cos(a) + rng.normal(0.0, 0.05, len(a)), 60 * np.sin(a)
+    step, xe, ye, index = T.resample_smooth(x, y, 300, np.arange(len(a), dtype=float))
+    u = np.r_[0.0, np.cumsum(np.hypot(np.diff(np.r_[x, x[0]]), np.diff(np.r_[y, y[0]])))]
+    spline = CubicSpline(u, np.c_[np.r_[x, x[0]], np.r_[y, y[0]]], bc_type="periodic")
+    assert step == pytest.approx(u[-1] / 300, rel=1e-15)
+    assert np.allclose(np.c_[xe, ye], spline(np.arange(300) * step), rtol=0, atol=1e-9)
+    assert np.allclose(index, np.interp(np.arange(300) * step, u, np.r_[np.arange(len(a)), 0.0]), rtol=0, atol=1e-12)
 
 
 def test_circle_speed_matches_friction_circle():
