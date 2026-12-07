@@ -51,10 +51,10 @@ than teams sharing an engine do. Across families, drag and engine power can't be
   brake, losing 322 → 299 km/h: about 0.9 g, where drag alone would give about 0.5 g at a drag area of 1.0 m²
   (estimate). The rest is most likely the MGU-K harvesting. Leclerc coasts 35 m, Verstappen 18 m; Russell, Norris
   and Albon go straight from throttle to brake (median of 15 green laps each).
-- Fuel against tyre wear (estimate). The lap sim's mass sensitivity is 0.028 s per kg (+1% mass costs 0.22 s on the
+- Fuel against tyre wear (estimate). The lap sim's mass sensitivity is 0.018 s per kg (+1% mass costs 0.14 s on the
   fitted car). Burn per lap is 0.6–0.9 kg, from full-throttle time (35% of a green lap) and throttle-weighted time
-  against the 3,000 MJ/h fuel-energy cap. So fuel is worth 0.016–0.026 s a lap, against a raw within-stint Hard
-  slope of +0.066 s a lap: 25–40% of the raw slope, which is why it's fixed from physics rather than fitted.
+  against the 3,000 MJ/h fuel-energy cap. So fuel is worth 0.011–0.016 s a lap, against a raw within-stint Hard
+  slope of +0.066 s a lap: 16–25% of the raw slope, which is why it's fixed from physics rather than fitted.
 - More circuits widen the spread of corner speeds, which helps separate tyre grip from downforce, but only under an
   assumption: teams change wing level from circuit to circuit, so downforce isn't constant across circuits. The
   split across circuits holds mechanical grip per team fixed within an upgrade window and lets downforce vary per
@@ -66,13 +66,15 @@ It ignores load transfer, yaw inertia, the differential, and aero sensitivity to
 including the switch between straight and corner mode.
 
 **Evidence at Barcelona.** With each corner's window on the field's own apex, the fitted field car misses the nine
-fitted corners' minimum speeds by 9.9 km/h rms. That is one draw: the line search stops short of the fastest line, at
-a point its sweep order sets. Over eight orders the misfit ran from 7.9 to 10.1 km/h (mean 9.2 ± 0.8). The sim was
-too fast at Turn 1 on every draw (+18 ± 4 km/h) and too slow at Turns 4, 5 and 12 (−4, −8 and −9 km/h, standard
-deviation at most 1.3), so those biases belong to the point mass and the track, not to one line. Turns 3, 9 and 14
-changed sign from draw to draw (standard deviation 4 to 10 km/h). A 1e-5 change to the car no longer moves the line
-(README roadmap step 1b). Straight-line braking plateaus at about 3.5 g above 250 km/h, consistent with the wings
-still closing from straight mode.
+fitted corners' minimum speeds by 8.0 km/h rms. That is one draw: the line search stops short of the fastest line, at
+a point its sweep order sets. Over eight orders the misfit ran from 8.0 to 9.1 km/h (mean 8.4 ± 0.4). The sim was
+too fast at Turn 1 on every draw (+12 ± 2 km/h) and too slow at Turn 14 (−21 ± 1 km/h) and at Turns 5 and 12 (−3 and
+−4 km/h, standard deviation at most 1.6), so those biases belong to the point mass and the track, not to one line.
+Turn 9 moved most with the line (+4 ± 3 km/h). On the minimum-curvature line, which no car shapes, the field car
+misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran 1.5% long), the same eight draws
+missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard deviation 4 to 10 km/h). A
+1e-5 change to the car doesn't move the line (README roadmap step 1b). Straight-line braking plateaus at about 3.5 g
+above 250 km/h, consistent with the wings still closing from straight mode.
 
 **How it's handled.**
 
@@ -80,7 +82,7 @@ still closing from straight mode.
   shares, cancels. A team-specific weakness, such as instability on brake release, doesn't cancel: it shows up as
   lower effective grip where it bites. So S3 reports effective cornering grip and says so.
 - What doesn't cancel is each corner's downforce share, which comes from the field car's ClA. Nine corner speeds
-  missed by 9 km/h fix that only loosely (±43% at Barcelona), so its standard error from the fit's own misses is
+  missed by 8 km/h fix that only loosely (±37% at Barcelona), so its standard error from the fit's own misses is
   carried through the shares into every team's intervals, and the identifiability bench checks that in a world with
   the same misfit.
 - Corner phases. Each corner is split into entry (brake release to turn-in), apex (minimum speed) and exit
@@ -181,11 +183,11 @@ with the commit they were measured on, and Model health shows them with what eac
 in the tests.
 
 **Grip (S3).** A synthetic 13-corner circuit whose downforce share at the limit spans 0.14–0.54 (Barcelona's fitted
-corners: 0.10–0.48 over line-search draws); 11 teams of two drivers; each driver's line differs by 1.5% in radius at
+corners: 0.07–0.38 over line-search draws); 11 teams of two drivers; each driver's line differs by 1.5% in radius at
 every corner and 0.8% from lap to lap, commitment by 0.7%; compounds, tyre wear that differs by team (25%), fuel from
 70 kg, track evolution, 6% of downforce lost within 1 s of the car ahead, and ~4 Hz samples with dropouts. A second
 world adds line error: each corner's radius 9.5% off the sim's line, the same for every car, so the fitted field car
-misses corner speeds by 8.9 km/h (median of 30 races), as at Barcelona (9.2 over eight line-search draws). Model
+misses corner speeds by 8.8 km/h (median of 30 races), near Barcelona's 8.4 over eight line-search draws. Model
 health quotes the worse of the two worlds for each quantity.
 
 - Found: dirty air made fast-corner intervals too narrow (85% coverage), because teams that spend more laps in
@@ -195,16 +197,18 @@ health quotes the worse of the two worlds for each quantity.
   ~4 Hz samples), about 0.2 points, so on clean laps intervals were 1.6–3.7 times too narrow. That error, measured
   on clean synthetic laps, is now added in quadrature.
 - Found: the field car's ClA, which sets every corner's downforce share, was treated as exact. With line error on,
-  it was off by −11 ± 28% and the shares by up to 0.17, and fast-corner intervals held the truth 80% of the time
-  (errors 1.68 times the stated uncertainty), downforce 88% (1.29). Fixed by carrying the fit's own standard error
-  for ClA, from its corner misses, through the shares into every team's intervals: 94% (1.08) and 93% (1.06). The
-  field car's own interval then holds its ClA 93% of the time (1.11). With no line error the fit's target, the median
-  lap, sits 1.1% above the mean team's mu and 1.7% below its ClA, more than the fit's ± says (its intervals cover 43%
-  and 57%), but that moves no share by more than 0.01 and the team intervals stay calibrated.
-- Now: tyre grip, downforce, slow- and fast-corner grip all calibrated with every confounder on (errors 1.02–1.11
-  times the stated uncertainty, 92–95% coverage), with line error on top (1.06–1.16, 91.5–94%) and on clean laps
-  (0.84–0.94, 94–98%). From no line error to 15% (misfits up to 14 km/h) they stay calibrated, at the edge at 15% (fast
-  corners 1.21, 90%).
+  it is off by −12 ± 27% and the shares by up to 0.17, and fast-corner intervals held the truth 80% of the time
+  (errors 1.68 times the stated uncertainty), downforce 88% (1.29), as measured before S1 measured distance along the
+  smoothed path. Fixed by carrying the fit's own standard error for ClA, from its corner misses, through the shares
+  into every team's intervals: 94% (1.09) and 94% (1.07). The field car's own interval then holds its ClA 93% of the
+  time (1.05). With no line error the fit's target, the median lap, sits 1.2% above the mean team's mu and 2.0% below
+  its ClA, more than the fit's ± says (its intervals cover 30% and 50%), but that moves no share by more than 0.011
+  and the team intervals stay calibrated.
+- Now: tyre grip, downforce, slow- and fast-corner grip all calibrated with every confounder on (errors 1.10–1.21
+  times the stated uncertainty, 91–92% coverage, fast corners nearest the 90% edge at 90.6%), with line error on top
+  (1.07–1.12, 93–94%) and on clean laps (0.83–0.93, 94–98.5%). Before the S1 change the first world read 1.02–1.11
+  and 92–95%. Measured before that change too: from no line error to 15% (misfits up to 14 km/h) they stay
+  calibrated, at the edge at 15% (fast corners 1.21, 90%).
 - Limit: if drivers took exactly the same line every time, corner-grip intervals would be about 1.3 times too
   narrow. Barcelona's own uncertainties before the field car's term (median 0.8 points) are nearer the realistic
   bench (0.5–0.6) than that case (0.15–0.2).
@@ -461,8 +465,8 @@ observed mean; the scenario limits allow zero through maximum flow during those 
 
 At Barcelona the model returned estimates on 1,224 of 1,234 timed car-laps. The median
 of the 1,045 supported green car-laps was 0.976 kg (0.896 kg at the 43 MJ/kg used before `e27675b`). The fitted car at 20 kg fuel gives
-0.02768 s/kg from its +1% mass test, or a 27.0 ms gain from that typical burn, all else
-equal. Five-kilogram perturbations starting at 5, 35 and 60 kg give 0.02637–0.02823 s/kg.
+0.01796 s/kg from its +1% mass test, or a 17.5 ms gain from that typical burn, all else
+equal. Five-kilogram perturbations starting at 5, 35 and 60 kg give 0.01749–0.01855 s/kg.
 The gain at lap start accumulates previous burn relative to the first timing line and
 is withheld after any missing lap estimate. It is a first-order mass-only effect.
 The pace estimator continues to fit the common race-lap trend shared by fuel and track

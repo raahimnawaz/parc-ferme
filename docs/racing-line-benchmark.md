@@ -11,6 +11,10 @@ of candidates. On 2026-12-06 it took 10.9 s and 19,811 candidates for the field 
 3.59 m²). Searching on until no step helps reached a lap 0.17 s faster after 135,612 candidates and 72.7 s, so it
 isn't used. The comparison held everything else fixed.
 
+Once S1 measured distance along the smoothed path (also 2026-12-06), the nominal car's search took 11.5 s for 18,609
+candidates, against 10.6 s for 19,624 on the commit before (medians of four runs each, alternated, by the method
+below): each candidate costs 15% more, for the spline that places the smoothed points evenly.
+
 | Timed operation | Before (median) | After (median) | Speedup | Wall time saved |
 |---|---:|---:|---:|---:|
 | Racing-line search, `min_time_line` | 18.15 s | 9.86 s | 1.84× | 45.7% |
