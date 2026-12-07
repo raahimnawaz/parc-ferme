@@ -12,7 +12,7 @@ from html import escape
 from pathlib import Path
 
 from ..debrief.build import to_json
-from . import barcelona
+from . import barcelona, profiles
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
@@ -24,8 +24,8 @@ UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
 UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
 WORKSPACES = (("lap", "Lap analysis"), ("timeline", "Driver timeline"), ("stint", "Tyres &amp; brakes"),
-              ("state", "Fuel &amp; acceleration"), ("pace", "Race pace"), ("car", "Car model"),
-              ("health", "Model health"))
+              ("state", "Fuel &amp; acceleration"), ("pace", "Race pace"), ("profiles", "Profiles"),
+              ("car", "Car model"), ("health", "Model health"))
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 FRONT_ROWS = 8
@@ -385,6 +385,8 @@ def car_workspace(d: dict) -> str:
     fast = max(g["corners"], key=lambda c: c["w"])
     return f"""<section class="ws" id="ws-car" hidden>
   <div class="ws-grid">
+    {profiles.envelope_panel(d)}
+    {profiles.energy_lap_panel(d)}
     <div class="card span2">
       <div class="card-h"><span>Car model parameters</span>
         <span class="dim">the simulator's 2026 car with {cm['fuel_kg']:g} kg fuel · lap-time effect of +1% on each,
@@ -681,7 +683,8 @@ def page(d: dict) -> str:
     state_panel = state_workspace(d)
     stint_panel = barcelona.workspace(d)
     timeline = timeline_workspace(d)
-    optional = {"timeline": timeline, "stint": stint_panel, "state": state_panel}
+    profile_panel = profiles.workspace(d)
+    optional = {"profiles": profile_panel, "timeline": timeline, "stint": stint_panel, "state": state_panel}
     workspaces = [(key, name) for key, name in WORKSPACES if optional.get(key, True)]
     default_tab = "timeline" if timeline else "lap"
     tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == default_tab else "false"}">{name}'
@@ -703,6 +706,7 @@ def page(d: dict) -> str:
 {stint_panel}
 {state_panel}
 {pace_workspace(d)}
+{profile_panel}
 {car_workspace(d)}
 {health_workspace(d)}
 </main>

@@ -19,12 +19,13 @@ def traffic_bands(gap):
     return np.column_stack((gap < lo, (gap >= lo) & (gap < hi))).astype(float)
 
 
-def lap_grip(laps, minima, shares, burn_per_mass):
+def lap_grip(laps, minima, shares, burn_per_mass, *, allow_unresolved_air=False):
     """Use complete lifted-corner panels so changes in which corners were sampled cannot look like wear.
 
     Project each lap's corner-to-corner pattern onto aero share. Driver/corner offsets absorb stable
     racing-line differences. A change shared by all corners (tyre grip or track evolution) drops out
-    of the aero contrast. Return one effective mechanical grip observation per lap.
+    of the aero contrast. Return one effective mechanical grip observation per lap. In the
+    pooled experiment, a missing air estimate leaves speed grip unadjusted for local traffic.
     """
     speeds = minima.pivot(index=LAP_KEY, columns="corner", values="v").reindex(columns=shares.index)
     gaps = minima.pivot(index=LAP_KEY, columns="corner", values="corner_gap").reindex_like(speeds)
@@ -34,7 +35,8 @@ def lap_grip(laps, minima, shares, burn_per_mass):
     gaps = gaps.loc[speeds.index].to_numpy()
     table = laps.set_index(LAP_KEY).loc[speeds.index].reset_index()
     w = shares.to_numpy()
-    if len(w) < 2 or np.ptp(w) < 0.05:
+    narrow = len(w) < 2 or np.ptp(w) < 0.05
+    if narrow and not allow_unresolved_air:
         raise ValueError("insufficient slow/fast corner spread to estimate dirty air")
     y = 2 * (1 - w) * np.log(speeds.to_numpy() / speeds.median().to_numpy())
     y -= np.outer(table.lap_number * burn_per_mass, w)
@@ -46,10 +48,13 @@ def lap_grip(laps, minima, shares, burn_per_mass):
         joint[rows] -= joint[rows].mean(axis=0)
     joint -= joint.mean(axis=1, keepdims=True)
     x, target = joint[:, :, :2].reshape(-1, 2), joint[:, :, 2].ravel()
-    if np.linalg.matrix_rank(x) < 2:
+    unresolved = narrow or np.linalg.matrix_rank(x) < 2
+    if unresolved and not allow_unresolved_air:
         raise ValueError("traffic bands are not distinguishable in the completed laps")
-    dirty = np.linalg.lstsq(x, target, rcond=None)[0]
-    table["grip"] = (y - aero @ dirty).mean(axis=1)
+    dirty = None if unresolved else np.linalg.lstsq(x, target, rcond=None)[0]
+    if dirty is not None:
+        y -= aero @ dirty
+    table["grip"] = y.mean(axis=1)
     table["gap_ahead"] = gaps.min(axis=1)
     table[["air_under", "air_near"]] = np.average(bands, weights=w, axis=1)
     for i, corner in enumerate(shares.index):

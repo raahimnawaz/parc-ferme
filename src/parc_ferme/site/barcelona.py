@@ -354,6 +354,52 @@ def pit_exit_panel(study):
       </section>"""
 
 
+def phase_backtest_panel(study):
+    summary = study.get("phase_backtest", {})
+    if not summary:
+        return ""
+    labels = {"pace": "Pace alone", "s6": "Original S6", "pooled": "Pooled grip", "phases": "Pooled grip with phases"}
+
+    def seconds(value):
+        return "—" if value is None else f"{value:.2f}"
+
+    rows, audits = [], []
+    for circuit, results in summary.items():
+        for row in results:
+            if row["group"] == "all stops":
+                continue
+            sample = f'{circuit} · {row["group"]}'
+            model = labels[row["model"]]
+            rows.append([sample, model, f'{row["issued"]}/{row["stops"]}', seconds(row["median_lap_error_s"]),
+                         seconds(row["median_observed_span_error_s"]),
+                         f'{row["covered_20lap_stints"]}/{row["observed_20lap_stints"]}',
+                         row["observed_20lap_stints"] - row["tested_20lap_stints"],
+                         seconds(row["median_interval_width_s"])])
+            audits.append([sample, model, row["audit_failures"],
+                           f'{row["audit_covered"]}/{row["audit_races"]}',
+                           seconds(row["median_stop_audit_error_s"])])
+    observed = table(["Sample", "Model", "Forecasts", "Lap error (s)", "Observed-span trend error (s)",
+                      "20-lap coverage", "Without finite interval", "Median interval width (s)"], rows)
+    synthetic = table(["Sample", "Model", "Failed fits", "Audit races covered", "Median trend error (s)"], audits)
+    fallback = sum(row.get("air_fallback_stops", 0) for results in summary.values() for row in results
+                   if row["group"] == "all stops" and row["model"] == "pooled")
+    air_note = (f"<p>Pre-stop telemetry left the local dirty-air correction unresolved at {fallback} stops. "
+                "The pooled versions estimated grip with a zero local correction and kept the traffic term "
+                "in the pace model.</p>" if fallback else "")
+    return f"""<details class="stint-panel more" id="stint-phase-backtest">
+      <summary>20-lap tyre forecast validation</summary><div class="stint-fold">
+        <p>Forecasts use laps and telemetry available at the stop. The phase variant adds measured entry and exit
+          times from completed laps to the same pooled grip fit. Original S6 uses the full lap solver anchored to
+          race pace at the start of the set. Errors are median absolute errors.</p>
+        <h3>Real stints</h3>{observed}
+        <p>Shorter stints test the trend over the observed span. A 95% interval is scored only when the stint has
+          timing through lap 20 of the forecast. Coverage counts stints held by a finite interval.</p>
+        {air_note}
+        <h3>Synthetic audit at the same stops</h3>{synthetic}
+        <p>A calibration fit failure contributes an unbounded error. Width is reported for finite issued intervals.</p>
+      </div></details>"""
+
+
 def workspace(d):
     study = d.get("barcelona")
     if not study:
@@ -452,6 +498,7 @@ def workspace(d):
       <div class="stint-axis" id="tyreAxis"></div>
     </section>
     {pit_exit_panel(study)}
+    {phase_backtest_panel(study)}
     {final_medium_panel(d)}
     {trends}
     {compound_panel(study)}

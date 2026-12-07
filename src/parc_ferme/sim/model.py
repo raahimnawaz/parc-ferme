@@ -87,10 +87,10 @@ class SimResult:
     fake: pd.DataFrame
 
 
-def run(s: Session, driver: str, car: Car, seed: int = 0) -> tuple[CircuitModel, SimResult]:
+def run(s: Session, driver: str, car: Car, seed: int = 0, *, two_track=None) -> tuple[CircuitModel, SimResult]:
     laps = warmup.laps(s)
     model = circuit_model(s, car, laps)
-    lap = simulate(model.line, car, model.zones)
+    lap = simulate(model.line, car, model.zones, two_track=two_track)
 
     best = warmup.fastest_lap(laps, driver)
     cd = s.car_data[s.car_data.driver_number == best.driver_number]

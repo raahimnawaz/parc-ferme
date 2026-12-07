@@ -5,10 +5,12 @@ import pandas as pd
 import pytest
 
 from parc_ferme.bench import pace as pace_bench
+from parc_ferme.bench.phase_stints import interval_scores
 from parc_ferme.bench.tyres import generate
 from parc_ferme.core.track import FEED_UNITS_PER_M
 from parc_ferme.models.track_traffic import corner_gaps
 from parc_ferme.sim.stint import HORIZON, Response, change_scores, forecast, prepare, traffic_check
+from parc_ferme.sim.stint_comparison import compare
 
 
 def test_gap_uses_previous_physical_passage_for_leader():
@@ -175,3 +177,36 @@ def test_a_synthetic_race_the_forecast_cannot_fit_counts_as_an_unbounded_error(m
     assert failed["radius95"] == np.inf and failed["failed"] == 1 + unfitted.count(("clustered", True))
     assert checks["clustered"]["linear"]["pace_change_s"]["failed"] == unfitted.count(("clustered", False))
     assert checks["staggered"]["two_slope"]["simulated_change_s"]["failed"] == unfitted.count(("staggered", True))
+
+
+@pytest.mark.parametrize("resolve_air", [True, False])
+def test_phase_forecast_can_issue_before_the_knot_on_an_unseen_compound(resolve_air):
+    template = pace_bench.race(seed=10).query("lap_number < 12").assign(pit_in=False, compound="MEDIUM")
+    template.compound = template.compound.astype("string[pyarrow]")
+    template.driver = template.driver.astype("string[pyarrow]")
+    shares = pd.Series([.16, .24, .36, .48, .57] if resolve_air else np.linspace(.23, .25, 5))
+    rng = np.random.default_rng(241)
+    for corner in shares.index:
+        template[f"gap_c{corner}"] = template.gap_ahead + rng.uniform(0, 2, len(template))
+    future = pd.DataFrame({"driver": "AAA", "compound": "HARD", "stint_number": 2,
+                           "lap_number": 12 + np.arange(HORIZON), "tyre_age": np.arange(HORIZON)})
+    response = Response(-35., -12., .028, .98, 803.)
+    panel, dirty, *_, phases = generate(template, future, response, shares, 118, with_phases=True,
+                                        allow_unresolved_air=not resolve_air)
+    assert (dirty is not None) == resolve_air
+    preds, reasons, measured = compare(panel, future, response, dirty, shares, phases, None, None)
+    assert set(preds) == {"pace", "pooled", "phases"} and set(reasons) == {"s6"}
+    assert measured and not np.allclose(preds["phases"], preds["pooled"])
+    assert all(len(pred) == HORIZON and np.isfinite(pred).all() for pred in preds.values())
+    altered = future.assign(gap_ahead=0., s1=300., s2=200., s3=400.)
+    again, _, _ = compare(panel, altered, response, dirty, shares, phases, None, None)
+    np.testing.assert_array_equal(again["phases"], preds["phases"])
+    unsupported, _, measured = compare(panel, future, response, dirty, shares, phases.iloc[:0], None, None)
+    assert measured == 0
+    np.testing.assert_array_equal(unsupported["phases"], preds["pooled"])
+
+
+def test_phase_audit_keeps_unbounded_fits_in_the_calibration_and_audit_counts():
+    checks = interval_scores([1.] * 19 + [np.inf] + [1.] * 18 + [np.inf] * 2, 20)
+    assert checks == {"radius95_s": np.inf, "calibration_failures": 1, "audit_failures": 2,
+                      "audit_median_error_s": 1., "audit_covered": 0}

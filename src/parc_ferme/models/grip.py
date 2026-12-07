@@ -89,9 +89,10 @@ def aero_share(v, mu: float, cla: float, mass: float, rho: float) -> np.ndarray:
     return aero / (mass * G + aero)
 
 
-def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction: dict[int, float]) -> pd.Series:
+def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction: dict[int, float],
+                      *, two_track=None) -> pd.Series:
     """The lap sim's lowest speed [m/s] through each corner, on the car's energy-neutral lap."""
-    lap = simulate(line, car, zones)
+    lap = simulate(line, car, zones, two_track=two_track)
     f = lap.trace.distance.to_numpy() / line.length
     v = lap.trace.v_kph.to_numpy() / 3.6
     return pd.Series({n: float(v[lap_window(f, fc)].min()) for n, fc in corner_fraction.items()})
@@ -109,7 +110,7 @@ class FieldFit:
 
 
 def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
-            v_target: pd.Series) -> FieldFit:
+            v_target: pd.Series, *, two_track=None) -> FieldFit:
     """mu and ClA that make the lap sim's corner minimum speeds on `line` match `v_target` [m/s] in the
     least-squares sense, each candidate driving its own energy-neutral lap. `car` gives every other parameter; its
     mu and ClA aren't used. The misfit runs along a long, flat valley where more mu trades for less ClA, sometimes
@@ -121,23 +122,23 @@ def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int,
 
     def misfit(p):
         c = replace(car, mu=float(np.exp(p[0])), cla_corner=float(np.exp(p[1])))
-        return float(np.sum((sim_corner_minima(line, c, zones, corners) - v_target) ** 2))
+        return float(np.sum((sim_corner_minima(line, c, zones, corners, two_track=two_track) - v_target) ** 2))
 
     start = min(((m, c) for m in np.log(GRID_MU) for c in np.log(GRID_CLA)), key=misfit)
     res = minimize(misfit, start, method="Nelder-Mead", options={"xatol": 1e-8, "fatol": np.inf, "maxiter": 2000})
     fitted = replace(car, mu=float(np.exp(res.x[0])), cla_corner=float(np.exp(res.x[1])))
-    return corner_fit(line, zones, fitted, corners, v_target)
+    return corner_fit(line, zones, fitted, corners, v_target, two_track=two_track)
 
 
 def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
-               v_target: pd.Series, step: float = 0.01) -> FieldFit:
+               v_target: pd.Series, step: float = 0.01, *, two_track=None) -> FieldFit:
     """`car` with its per-corner misfit on `line` against `v_target` [m/s], and standard errors of its ln mu and
     ln ClA that treat each corner's miss as an independent error of the size observed (n - 2 degrees of freedom),
     through the misfit's slopes (central differences of `step`)."""
     corners = {n: corner_fraction[n] for n in v_target.index}
 
     def speeds(c):
-        return sim_corner_minima(line, c, zones, corners).reindex(v_target.index).to_numpy()
+        return sim_corner_minima(line, c, zones, corners, two_track=two_track).reindex(v_target.index).to_numpy()
 
     v_sim = speeds(car)
     table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(), "sim_kph": 3.6 * v_sim})

@@ -436,3 +436,27 @@ table { border-collapse: collapse; width: 100%; }
 .exit-traffic-row > div {display:flex; gap:1px;}
 .exit-traffic-row [data-exit-lap] {min-width:0; min-height:16px; flex:1; text-align:center; line-height:16px;
   background:color-mix(in srgb,var(--s3) calc(var(--intensity)*100%),var(--hover));}
+
+.profiles .card {min-width:0;}
+.profiles .profile-team {border-top:1px solid var(--line); padding:0 2px;}
+.profiles .profile-team summary {display:flex; align-items:center; gap:10px; padding:12px 0; cursor:pointer;}
+.profiles .profile-team summary::before {content:"▸"; color:var(--ink2);}
+.profiles .profile-team[open] summary::before {content:"▾";}
+.profiles .profile-team summary span {margin-left:auto; font-family:var(--data); font-size:11px;}
+.profiles .tbl-wrap {overflow-x:auto;}
+.profiles .profile-ranking tbody th {text-transform:none; letter-spacing:0; font-size:var(--base); color:var(--ink);}
+.profile-scale {display:block; position:relative; min-width:44px; height:6px; margin:3px 0 2px; background:var(--raise);}
+.profile-scale::after {content:""; position:absolute; left:50%; height:100%; border-left:1px solid var(--ink2);}
+.profile-scale i {position:absolute; top:1px; bottom:1px; background:var(--s2);}
+.profile-scale .gain {background:var(--pbgreen);}
+.profile-ranking {width:100%; table-layout:fixed;}
+.profile-ranking thead th:first-child {width:26%;}
+.profile-ranking thead th:nth-child(2), .profile-ranking thead th:last-child {width:16%;}
+.profile-ranking thead th:not(:first-child) {text-align:right;}
+@media (max-width:480px) {
+  .profiles .profile-ranking th, .profiles .profile-ranking td {padding:6px 3px;}
+  .profiles .profile-ranking thead th {font-size:9px; letter-spacing:.04em;}
+  .profiles .profile-ranking td.n {font-size:11px;}
+  .profiles .profile-ranking tbody th {font-size:12px;}
+  .profile-scale {min-width:0;}
+}
