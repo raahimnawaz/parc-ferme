@@ -1,5 +1,7 @@
 # Barcelona race-lap model on held-out drivers and stints
 
+This page records the 12-03 build (`099b240`). [Re-measured on the S1 track](#re-measured-on-the-s1-track) gives the current values.
+
 The follow-up measured where the simulator gained time and repeated this holdout after correcting the path. [Section breakdown and revised model](lap-time-budget.md)
 
 Adding tyre age to the team-fitted lap sim improved both absolute race pace and its change over a stint. The braking update improved estimated wheel work. The combined model still ran about two seconds per lap too fast and made the original Hamilton lap less accurate.
@@ -55,3 +57,17 @@ Run from the repository root with session 11307 ingested.
 ```
 
 The backtest writes the split manifest, training coefficients, frozen racing line and car setup, per-lap and per-corner predictions, braking intervals, grouped errors and stint changes to `reports/11307/lap_backtest/`. The replay command accepts an explicit `--fuel` override and `--trace` CSV path.
+
+## Re-measured on the S1 track
+
+The numbers above are the 12-03 build (`099b240`). Rerun on `fb162fe`, just before S1 measured distance along the smoothed path, and on S1 (`57df205`), each over eight line-search draws, the team-fitted models run far faster than they did. The first and second figures in a cell are the six unseen drivers and the 14 final stints.
+
+| Mean absolute error | 12-03 page | Before S1 | S1 |
+|---|---:|---:|---:|
+| Nominal sim, full lap | 8.555 / 7.547 s | 8.87–9.31 / 7.89–8.33 s | 9.67–10.04 / 8.68–9.06 s |
+| Current team-fitted sim, full lap | 2.691 / 2.568 s | 6.40–8.48 / 6.05–8.29 s | 5.82–6.39 / 5.39–5.98 s |
+| Combined model, full lap | 2.414 / 1.863 s | 6.04–7.93 / 5.36–7.39 s | 5.68–6.13 / 4.93–5.38 s |
+| Combined model, early-to-late lap-time change | 0.576 / 0.479 s | 0.47–0.54 / 0.41–0.43 s | 0.44–0.46 / 0.43–0.46 s |
+| Combined model, brake work outside the S7 bounds | 0.139 / 0.128 MJ | 0.12–0.14 / 0.11–0.12 MJ | 0.13–0.14 / 0.11–0.13 MJ |
+
+The combined model now runs 5.7–6.1 s fast on the unseen drivers, against 2.4 s on this page. It still tracks the early-to-late change better than the current sim (1.22–1.24 / 1.81–1.84 s with S1), and the revised path still beats it on every driver and final stint. The revised path's numbers, and why they moved, are in [Re-measured on the S1 track](lap-time-budget.md#re-measured-on-the-s1-track).

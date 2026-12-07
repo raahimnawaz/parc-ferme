@@ -1,5 +1,7 @@
 # Where the Barcelona sim gained two seconds
 
+This page records the 12-03 build (`099b240`: 523 training laps, 483 held-out). Changes since then to the training split, the field car's corner windows, the line, MGU-K deployment and, with S1, distance along the track have moved every number on it. [Re-measured on the S1 track](#re-measured-on-the-s1-track) gives the current values, why the revised path's error rose with S1, and when the path became fast.
+
 Hamilton ran lap 44 in **80.122 s**. The team-fitted sim predicted 79.475 s and the previous S6/S7 sim predicted 78.556 s. On the S6/S7 trace, T1–T3 alone supplied **0.962 s** of the spurious gain. T5–T9 supplied another **1.089 s**. Hamilton took 0.568 s back on the opening and back straights combined. All 11 intervals on his lap had supported position crossings and sum to the official lap time.
 
 The revised model ran **80.585 s**, 0.463 s slow. Its absolute error fell by 1.103 s against S6/S7 and by 0.184 s against the team-fitted sim. Across 483 held-out green laps, the sim's mean speed advantage fell from **2.181 to 0.073 s per lap**.
@@ -145,6 +147,67 @@ The physical replay's mean signed error moved from 0.114 to 0.276 s slow on the 
 0.460 to 0.630 s slow on the final-stint laps. The pace correction absorbs that offset, and expected
 pace stays within 0.01 s of the previous release on every row. Open **Tyres & brakes → Previous
 release on the same green laps** in the debrief for the comparison.
+
+## Re-measured on the S1 track
+
+Everything above describes the 12-03 build. The backtest was rerun on `fb162fe`, the build just before S1 started measuring distance along the smoothed path, and on S1 (`57df205`), each with eight line-search sweep orders. S1 is the only code change between the two. Ranges are across the eight draws, and the split, fits and scoring are the same in both columns. The first and second figures in a cell are unseen drivers and final stints.
+
+| Quantity | 12-03 page | Before S1 | S1 |
+|---|---:|---:|---:|
+| Revised path, lap MAE | 0.778 / 0.726 s | 0.83–1.37 / 0.69–0.99 s | 1.22–1.39 / 0.68–0.73 s |
+| Revised path, mean signed error (negative: sim fast) | −0.29 / +0.22 s | −1.28 to +0.09 / −0.56 to +0.64 s | −1.30 to −1.04 / −0.51 to −0.28 s |
+| Revised path, Hamilton lap 44 (observed 80.122 s) | 80.585 s | 79.81–80.56 s | 79.93–80.20 s |
+| Revised path, excess speed through T13–T14 per held-out lap | 0.540 s | 0.44–0.84 s | 0.46–0.54 s |
+| Revised path, early-to-late change MAE | 0.577 / 0.494 s | 0.58–0.75 / 0.44–0.59 s | 0.49–0.53 / 0.40–0.42 s |
+| Revised path, T10 traversal MAE | 0.096 / 0.125 s | 0.14–0.24 / 0.21–0.32 s | 0.09–0.10 / 0.12–0.15 s |
+| Revised path, T12 traversal MAE | 0.266 / 0.340 s | 0.09–0.18 / 0.08–0.24 s | 0.19–0.26 / 0.26–0.34 s |
+| Revised path, brake work outside the S7 bounds | 0.153 / 0.135 MJ | 0.16–0.20 / 0.17–0.23 MJ | 0.15–0.18 / 0.13–0.15 MJ |
+| Corrected race replay, lap MAE | 0.800 / 0.909 s | 0.82–0.95 / 0.67–1.19 s | 0.89–0.92 / 0.76–0.86 s |
+| Powered-straight drag fit | 0.48 m², grid bottom | 0.80 m², grid top (one draw 0.48) | 0.80 m², grid top |
+| Expected pace, lap MAE | 0.631 / 0.486 s | 0.69–0.72 / 0.50–0.51 s | 0.69–0.70 / 0.52 s |
+| Field car mu, ClA | 1.26, 6.45 m² | 1.52–1.77, 3.3–5.3 m² | 1.74–1.82, 2.4–2.9 m² |
+
+On the same green laps (279 and 195) the previous release `9bc83a4` scores 0.777 / 0.815 s for its physical replay and 0.639 / 0.477 s for expected pace. Expected pace on those laps is 0.69–0.70 / 0.52 s with S1 and 0.69–0.72 / 0.50–0.52 s before it, so it was already worse than that release before S1. The revised path still beats the S6/S7 model on all six unseen drivers and all 14 final stints in every draw.
+
+### Why the revised path's error rose with S1
+
+The race-conditions replay didn't get worse. (The corrected replay in the table equals it on every draw whose drag fit picks 0.80 m², which before S1 is all but one.) Its unseen-driver error averaged 0.902 s over the eight draws before S1 and 0.901 s after, and its range narrowed from 0.82–1.07 to 0.89–0.92 s. Its final-stint error fell from 0.85 to 0.81 s. The four draws first compared had suggested a rise. The revised path did get worse on the unseen drivers, from 1.16 to 1.30 s on average (about two standard errors), while its final-stint error fell from 0.75 to 0.70 s.
+
+No term in the revised path is fitted to the lap clock. Its level comes from the field car (fitted to corner minimum speeds), brake utilisation (fitted to brake work), one curvature factor per corner (fitted to training section times and corner speeds), the measured section distances and the straight-mode zones. It runs fast: on average 1.23 s on the training laps before S1 and 1.55 s after, and 0.88 and 1.16 s on the unseen drivers. The unseen drivers' error tracks that bias. The final stints sit nearer zero (0.20 and 0.39 s fast). On the four draws compared lap by lap, all six unseen drivers moved by 0.13–0.19 s, so the change is in the path's level, not in one driver or team.
+
+Before S1 the level depended on the draw. The training-lap bias ran from 0.19 to 1.65 s fast and the field car's ClA from 3.3 to 5.3 m². The draw that came closest (0.19 s fast, unseen drivers 0.83 s) had the most downforce, ClA 5.3 m², and brake utilisation 0.75, and the worst final-stint error, 0.99 s. With S1 every draw lands within 0.26 s of the others, 1.43–1.69 s fast on the training laps, with ClA 2.4–2.9 m².
+
+The correct distance exposed a compensating error. The backtest builds its track from the 542 training laps. On those laps the old reference ran 4.9% long, 4,839 m against 4,612 m along its own smoothed points (1.5% on the 1,035 laps the analysis uses), and the error was uneven. The minimum-curvature line had a 43 m radius at Turn 9 (92 m on the corrected track), 94 m at Turn 6 (261 m), and 88 m and 82 m at Turns 13 and 14 (106 m and 104 m). The field car fitted on that track reached the measured corner speeds with extra downforce and still missed them by 10.2–13.8 km/h. Its first fit, on the minimum-curvature line, collapsed to mu 2.80 and ClA 0.42 m² (27 km/h). On the corrected track it misses by 5.5–7.7 km/h.
+
+Swapping each fitted term between the setups of four paired draws shows what moved. Positive is slower. Each cell gives the mean effect in both swap directions: the S1 setup with the old term, then the old setup with the S1 term.
+
+| Term moved from its value before S1 to its S1 value | Training laps | Unseen drivers |
+|---|---:|---:|
+| Field car | +2.0 / +2.2 s | +2.1 / +2.4 s |
+| Curvature factors | −0.6 / −0.8 s | −0.6 / −0.8 s |
+| Brake utilisation, 0.80–0.85 to 0.85–0.90 | −0.18 / −0.15 s | −0.18 / −0.16 s |
+| Team corrections | −0.01 / −0.02 s | −0.10 / −0.14 s |
+| Section distances and tyre wear | under 0.01 s | under 0.01 s |
+| The track itself (line, zones and positions), by difference | −1.4 s | −1.4 s |
+| Net | −0.17 s | −0.15 s |
+
+The corrected track runs the old car 1.4 s faster, and the car refitted on it is 2.0–2.4 s slower. The two nearly cancel. The curvature factors at their +50% bound moved from Turn 8 (four of eight draws) to Turn 2 (five of eight). On the first draw S1 cut the excess speed through T13–T14, the largest section error, from 0.83 to 0.51 s per held-out lap, and the sim got faster on the approaches and straights.
+
+### When the revised path became fast
+
+One draw each, in the default sweep order. Errors are mean signed error, sim minus observed.
+
+| Build | Change that moved the backtest | Field car mu, ClA | Training laps | Unseen drivers (MAE) | Drag fit |
+|---|---|---:|---:|---:|---:|
+| `099b240`, 12-03 | The build this page describes | 1.26, 6.45 m² | −0.34 s | −0.29 s (0.778 s) | 0.48 m², bottom |
+| `b6e9418`, 12-06 | Split rebuilt from the pit log: 542 training and 493 held-out laps | 1.20, 7.19 m² | −0.90 s | −0.69 s (0.911 s) | 0.80 m², top |
+| `6ff91f4` | Field car's corner windows centred on the field's apex | 1.54, 4.35 m² | −1.32 s | −0.98 s (1.145 s) | 0.80 m² |
+| `b0ac35f` | Straightening in straight-mode zones, exact curvature fills, one-shot field-car fit | 1.59, 4.48 m² | −1.54 s | −1.15 s (1.254 s) | 0.80 m² |
+| `305f64b` | MGU-K deployment ends where the speed crosses v* | 1.77, 3.25 m² | −1.85 s | −1.46 s (1.525 s) | 0.80 m² |
+| `fb162fe` | Field car from a fixed grid, seeded sweep (as `62a18b1`) | 1.77, 3.25 m² | −1.52 s | −1.14 s (1.286 s) | 0.80 m² |
+| `57df205` | S1 | 1.75, 2.67 m² | −1.43 s | −1.04 s (1.222 s) | 0.80 m² |
+
+`b024d9d`, the last commit before the split change, reproduces `099b240` exactly, and `3184a85` reproduces `6ff91f4`. The small error on the 12-03 page came from a field car with ClA 6.4 m², fitted on the same over-long track, not from a path anchored to the lap clock. The drag fit has sat at one edge of its grid since 12-03, at the bottom before the split change and at the top after it.
 
 ## Reproduce
 

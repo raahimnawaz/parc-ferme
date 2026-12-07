@@ -187,8 +187,10 @@ corners: 0.07–0.38 over line-search draws); 11 teams of two drivers; each driv
 every corner and 0.8% from lap to lap, commitment by 0.7%; compounds, tyre wear that differs by team (25%), fuel from
 70 kg, track evolution, 6% of downforce lost within 1 s of the car ahead, and ~4 Hz samples with dropouts. A second
 world adds line error: each corner's radius 9.5% off the sim's line, the same for every car, so the fitted field car
-misses corner speeds by 8.8 km/h (median of 30 races), near Barcelona's 8.4 over eight line-search draws. Model
-health quotes the worse of the two worlds for each quantity.
+misses corner speeds by 8.8 km/h (median of 30 races), near Barcelona's 8.4 over eight line-search draws. The 9.5%
+was set when Barcelona's misfit was 9.2 km/h, before S1 measured distance along the smoothed path. It is kept because
+it is the harsher test, and re-deriving it would only make the bench easier to pass. Model health quotes the worse of
+the two worlds for each quantity.
 
 - Found: dirty air made fast-corner intervals too narrow (85% coverage), because teams that spend more laps in
   traffic read as having less downforce. Fixed with a shared dirty-air term that scales with the corner's downforce

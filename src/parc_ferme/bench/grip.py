@@ -131,7 +131,9 @@ class Confounders:
 CLEAN = Confounders(0.0, 0.0, 0.0, 0.0, (("HARD", 0.0, 0.0),), 0.0, grip.FUEL_AVG_KG, 0.0, 0.0, 0.0, (0.0, 0.0), 0.0,
                     corner_sd=0.0)
 # Every confounder, and each corner's radius off the sim's line by 9.5%: the field car then misses corner minimum
-# speeds by 8.9 km/h rms (median of 30 races), as at Barcelona: 9.2 on the mean of eight line-search draws (7.9-10.1).
+# speeds by 8.8 km/h rms (median of 30 races). The 9.5% was set when Barcelona's misfit was 9.2 km/h (mean of eight
+# line-search draws, 7.9-10.1). Since S1 measures distance along the smoothed path it is 8.4 (8.0-9.1); the 9.5% is
+# kept because it is the harsher test, and re-deriving it would only make the bench easier to pass.
 LINE_ERROR = Confounders(corner_sd=0.095)
 
 
