@@ -101,6 +101,7 @@ def sim_corner_minima(line: Track, car: Car, zones: np.ndarray, corner_fraction:
 class FieldFit:
     car: Car
     corners: pd.DataFrame
+    se: tuple[float, float]  # standard errors of ln mu and ln ClA
 
     @property
     def rms_kph(self) -> float:
@@ -129,24 +130,37 @@ def fit_car(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int,
 
 
 def corner_fit(line: Track, zones: np.ndarray, car: Car, corner_fraction: dict[int, float],
-               v_target: pd.Series) -> FieldFit:
-    """`car` with its per-corner misfit on `line` against `v_target` [m/s]."""
+               v_target: pd.Series, step: float = 0.01) -> FieldFit:
+    """`car` with its per-corner misfit on `line` against `v_target` [m/s], and standard errors of its ln mu and
+    ln ClA that treat each corner's miss as an independent error of the size observed (n - 2 degrees of freedom),
+    through the misfit's slopes (central differences of `step`)."""
     corners = {n: corner_fraction[n] for n in v_target.index}
-    v_sim = sim_corner_minima(line, car, zones, corners)
-    table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(),
-                          "sim_kph": 3.6 * v_sim.reindex(v_target.index).to_numpy()})
+
+    def speeds(c):
+        return sim_corner_minima(line, c, zones, corners).reindex(v_target.index).to_numpy()
+
+    v_sim = speeds(car)
+    table = pd.DataFrame({"corner": v_target.index, "real_kph": 3.6 * v_target.to_numpy(), "sim_kph": 3.6 * v_sim})
     table["diff_kph"] = table.sim_kph - table.real_kph
-    return FieldFit(car, table)
+    se = (np.nan, np.nan)
+    if len(v_sim) > 2:
+        slopes = np.column_stack([(speeds(replace(car, **{f: getattr(car, f) * np.exp(step)}))
+                                   - speeds(replace(car, **{f: getattr(car, f) * np.exp(-step)}))) / (2 * step)
+                                  for f in ("mu", "cla_corner")])
+        r = v_sim - v_target.to_numpy()
+        cov = float(r @ r) / (len(r) - 2) * np.linalg.inv(slopes.T @ slopes)
+        se = (float(np.sqrt(cov[0, 0])), float(np.sqrt(cov[1, 1])))
+    return FieldFit(car, table, se)
 
 
 def fit_field_car(fixed, search, start: Car, v_target: pd.Series, windows=None) -> tuple[object, FieldFit]:
     """The field car and the circuit model whose line it drives. The line depends on the car and the car fit on the
-    line, and alternating the two does not settle: on Barcelona's laps five rounds moved ClA between 2.46 and
-    3.63 m², and the misfit on each car's own line between 8.3 and 11.6 km/h. So fit on `fixed`, a line no car
-    shapes, search for that car, fit again on the searched line, and search once more, so the returned line is the
-    one searched for the returned car; the misfit is reported on that line. `windows(model)` gives the lap fraction
-    of each corner's window on the model's line (default: its `corner_fraction`). `start` gives every parameter but
-    mu and ClA, which the fits find on their own, so the result doesn't depend on a starting guess.
+    line, and alternating the two does not settle: on the Barcelona race's laps seven rounds moved ClA between 2.46
+    and 3.63 m², and each refitted car missed by 8.3 to 11.6 km/h on its own searched line. So fit on `fixed`, a
+    line no car shapes, search for that car, fit again on the searched line, and search once more, so the returned
+    line is the one searched for the returned car; the misfit is reported on that line. `windows(model)` gives the
+    lap fraction of each corner's window on the model's line (default: its `corner_fraction`). `start` gives every
+    parameter but mu and ClA, which the fits find on their own, so the result doesn't depend on a starting guess.
     """
     windows = windows or (lambda m: m.corner_fraction)
     car = fit_car(fixed.line, fixed.zones, start, windows(fixed), v_target).car
@@ -224,6 +238,30 @@ def relative_grip(minima: pd.DataFrame, w: pd.Series) -> pd.DataFrame:
     return out.sort_values("fast_corner_pct", ascending=False).reset_index(drop=True)
 
 
+def team_grip(minima: pd.DataFrame, v_ref: pd.Series, field: FieldFit, rho: float) -> tuple[pd.Series, pd.DataFrame]:
+    """Each corner's downforce share at the field car and `relative_grip` at those shares, with the field car's ClA
+    uncertainty carried into every team's standard errors: half the change across one standard error either way,
+    added in quadrature. The shares depend on ClA, which a corner misfit leaves loose (the identifiability bench's
+    line-error world checks this). The term is also kept as `*_field_se`: two fits at the same shares carry the same
+    error, so a comparison between them leaves it out."""
+    def at(cla):
+        w = pd.Series(aero_share(v_ref, field.car.mu, cla, field.car.mass, rho), index=v_ref.index)
+        return w, relative_grip(minima, w)
+
+    w, rel = at(field.car.cla_corner)
+    d = {q: np.zeros(len(rel)) for q in ("mech", "downforce", "slow_corner", "fast_corner")}
+    if np.isfinite(field.se[1]):
+        hi, lo = (at(field.car.cla_corner * np.exp(sign * field.se[1]))[1].set_index("team").reindex(rel.team)
+                  for sign in (1, -1))
+        d = {q: 0.5 * (hi[f"{q}_pct"] - lo[f"{q}_pct"]).to_numpy() for q in ("mech", "downforce")}
+        d |= {f"{k}_corner": d["mech"] + rel.attrs[f"w_{k}"] * d["downforce"] for k in ("slow", "fast")}
+        d = {q: np.abs(dq) for q, dq in d.items()}
+    for q, dq in d.items():
+        rel[f"{q}_se"] = np.hypot(rel[f"{q}_se"].to_numpy(), dq)
+        rel[f"{q}_field_se"] = dq
+    return w, rel
+
+
 def path_lengths(samples: pd.DataFrame, anchors_s: np.ndarray, lap_length: float) -> np.ndarray:
     """Median distance actually driven between consecutive anchor points on the reference line [m]: speed
     integrated between the times a car passes each anchor. Anchors belong on straights, where the feed's
@@ -282,9 +320,11 @@ class GripAnalysis:
     corner_kph: pd.Series
 
 
-def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
+def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None) -> GripAnalysis:
     """S3 for an ingested session. `laps` is the lap table (warmup.laps); with a gap_ahead column, the team
-    comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air."""
+    comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air. `seed` draws the
+    line search's order (`min_time_line`); each draw stops on another line, and the field car and its misfit move
+    with it."""
     from ..core.car import air_density
     from ..sim.model import circuit_model
     from ..telemetry import placed_samples
@@ -309,9 +349,9 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5) -> GripAnalysis:
     def apexes(m):
         return {n: ((m.line.lap_distance(m.corner_s[n]) + apex[n]) / m.line.length) % 1.0 for n in v_ref.index}
 
-    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps, guard=guard), car, v_ref, apexes)
-    w = pd.Series(aero_share(v_ref, field.car.mu, field.car.cla_corner, car.mass, rho), index=v_ref.index)
-    rel = relative_grip(minima, w)
+    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps, guard=guard, seed=seed), car, v_ref,
+                                 apexes)
+    w, rel = team_grip(minima, v_ref, field, rho)
 
     clean = None
     if "gap_ahead" in laps:

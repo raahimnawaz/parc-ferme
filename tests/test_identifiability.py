@@ -58,19 +58,31 @@ def _check(df, label):
 @pytest.fixture(scope="module")
 def grip_runs():
     return (grip_bench.coverage(range(100, 104), laps=25),
-            grip_bench.coverage(range(200, 203), grip_bench.CLEAN, laps=25))
+            grip_bench.coverage(range(200, 203), grip_bench.CLEAN, laps=25),
+            grip_bench.coverage(range(100, 104), grip_bench.LINE_ERROR, laps=25))
 
 
 def test_grip_intervals_cover_the_truth_with_confounders(grip_runs):
-    real, _ = grip_runs
+    real, _, _ = grip_runs
     for param, g in real.groupby("param"):
         _check(g, f"grip {param}")
 
 
 def test_grip_intervals_cover_the_truth_on_clean_laps(grip_runs):
-    _, clean = grip_runs
+    _, clean, _ = grip_runs
     for param, g in clean.groupby("param"):
         _check(g, f"grip {param}, clean")
+
+
+def test_grip_intervals_carry_the_field_cars_error_when_the_sims_line_is_off(grip_runs):
+    """With each corner off the sim's line, the field car misses corner speeds and its ClA, and so every corner's
+    downforce share, is uncertain; the team intervals have to carry that."""
+    _, _, line = grip_runs
+    for param, g in line.groupby("param"):
+        _check(g, f"grip {param}, line error")
+    field = line.attrs["field"]
+    assert field.rms_kph.median() > 5
+    _check(field.assign(z=field.cla_err_pct / field.cla_se_pct), "field car ClA, line error")
 
 
 def test_pace_intervals_cover_the_truth_with_wear_and_stint_offsets():

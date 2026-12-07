@@ -123,9 +123,16 @@ class Confounders:
     dirty_air: float = 0.06  # downforce lost within 1 s of the car ahead (assumed)
     traffic: tuple = (0.2, 0.5)  # share of laps within 1 s, fastest team to slowest
     dropout: float = 0.01  # car-data samples lost
+    # Each corner's radius on the cars' line against the line the sim drives, the same for every car: what the
+    # field-car fit sees as misfit, and the error it passes to the downforce shares.
+    corner_sd: float = 0.0
 
 
-CLEAN = Confounders(0.0, 0.0, 0.0, 0.0, (("HARD", 0.0, 0.0),), 0.0, grip.FUEL_AVG_KG, 0.0, 0.0, 0.0, (0.0, 0.0), 0.0)
+CLEAN = Confounders(0.0, 0.0, 0.0, 0.0, (("HARD", 0.0, 0.0),), 0.0, grip.FUEL_AVG_KG, 0.0, 0.0, 0.0, (0.0, 0.0), 0.0,
+                    corner_sd=0.0)
+# Every confounder, and each corner's radius off the sim's line by 9.5%: the field car then misses corner minimum
+# speeds by 8.9 km/h rms (median of 30 races), as at Barcelona: 9.2 on the mean of eight line-search draws (7.9-10.1).
+LINE_ERROR = Confounders(corner_sd=0.095)
 
 
 @dataclass
@@ -134,6 +141,7 @@ class Race:
     laps: pd.DataFrame
     minima: pd.DataFrame
     truth: pd.DataFrame
+    field: tuple[float, float]  # mu and ClA of the mean team, fresh tyres in clean air
 
 
 def race(seed: int, conf: Confounders = Confounders(), teams: int = 11, laps: int = 50) -> Race:
@@ -142,6 +150,8 @@ def race(seed: int, conf: Confounders = Confounders(), teams: int = 11, laps: in
     its tyre grip times its drivers' mean commitment, and its downforce, relative to the mean team [%]."""
     rng = np.random.default_rng(seed)
     c = bench_circuit()
+    # Drawn on a stream of its own, so every other draw is the same with it on or off.
+    corner_err = np.random.default_rng([seed, 1]).normal(0, conf.corner_sd, len(c.apex))
     tr = c.track
     zones = np.zeros(len(tr.s), bool)
     mask = c.corner_mask().astype(float)
@@ -175,7 +185,7 @@ def race(seed: int, conf: Confounders = Confounders(), teams: int = 11, laps: in
                 car = Car(fuel_kg=max(conf.fuel_start_kg - conf.fuel_per_lap_kg * (n - 1), 1.0),
                           mu=float(mu[team] * np.exp(commitment[d] + g)),
                           cla_corner=float(cla[team] * (1 - conf.dirty_air * behind)), rho=RHO)
-                radius = line + rng.normal(0, conf.lap_line_sd, len(line))
+                radius = corner_err + line + rng.normal(0, conf.lap_line_sd, len(line))
                 lap = simulate(replace(tr, kappa=tr.kappa * np.exp(-(radius @ mask))), car, zones, v_star)
                 cd, pos = render(lap, GEARING, start, number, INTERVALS, rng, dropout=conf.dropout)
                 car_data.append(cd)
@@ -191,27 +201,38 @@ def race(seed: int, conf: Confounders = Confounders(), teams: int = 11, laps: in
     truth = pd.DataFrame({"team": [f"T{k + 1:02d}" for k in range(teams)],
                           "mech": 100 * (mech - mech.mean()),
                           "downforce": 100 * (np.log(cla) - np.log(cla).mean())})
-    return Race(c, lap_table, grip.corner_minima(samples, c.apex), truth)
+    return Race(c, lap_table, grip.corner_minima(samples, c.apex), truth,
+                (float(np.exp(mech.mean())), float(np.exp(np.log(cla).mean()))))
 
 
 def estimate(r: Race) -> pd.DataFrame:
     """S3 on a synthetic race, as `grip.analyse` runs it on a session: lifted corners, field car fitted to the
-    median corner speeds, downforce shares from it, then every team relative to the field."""
+    median corner speeds, downforce shares from it, then every team relative to the field, with the field car's ClA
+    uncertainty carried into the teams' standard errors."""
     minima = grip.with_dirty_air(grip.grip_limited(r.minima), r.laps)
     v_ref = minima.groupby("corner").v.median()
     base = Car(fuel_kg=grip.FUEL_AVG_KG, rho=RHO)
     zones = np.zeros(len(r.circuit.track.s), bool)
-    field = grip.fit_car(r.circuit.track, zones, base, r.circuit.apex, v_ref).car
-    w = pd.Series(grip.aero_share(v_ref, field.mu, field.cla_corner, base.mass, RHO), index=v_ref.index)
-    return grip.relative_grip(minima, w)
+    fit = grip.fit_car(r.circuit.track, zones, base, r.circuit.apex, v_ref)
+    w, rel = grip.team_grip(minima, v_ref, fit, RHO)
+    w_true = grip.aero_share(v_ref, r.field[0], r.field[1], base.mass, RHO)
+    rel.attrs |= {"field_mu": fit.car.mu, "field_cla": fit.car.cla_corner, "field_rms_kph": fit.rms_kph,
+                  "field_se": fit.se, "w_err": float(np.abs(w.to_numpy() - w_true).max())}
+    return rel
 
 
 def coverage(seeds, conf: Confounders = Confounders(), **race_kw) -> pd.DataFrame:
-    """For every seed, team and reported quantity: estimate, stated standard error, truth and z = error / SE."""
-    out = []
+    """For every seed, team and reported quantity: estimate, stated standard error, truth and z = error / SE. The
+    field car per seed is in attrs["field"]: its fitted mu and ClA against the mean team's [%], the fit's corner
+    misfit, and the largest error in a corner's downforce share."""
+    out, field = [], []
     for seed in seeds:
         r = race(seed, conf, **race_kw)
         rel = estimate(r).set_index("team")
+        field.append({"seed": seed, "mu_err_pct": 100 * np.log(rel.attrs["field_mu"] / r.field[0]),
+                      "cla_err_pct": 100 * np.log(rel.attrs["field_cla"] / r.field[1]),
+                      "mu_se_pct": 100 * rel.attrs["field_se"][0], "cla_se_pct": 100 * rel.attrs["field_se"][1],
+                      "rms_kph": rel.attrs["field_rms_kph"], "w_err": rel.attrs["w_err"]})
         truth = r.truth.set_index("team")
         w = {"slow_corner": rel.attrs["w_slow"], "fast_corner": rel.attrs["w_fast"]}
         for team in truth.index:
@@ -222,4 +243,6 @@ def coverage(seeds, conf: Confounders = Confounders(), **race_kw) -> pd.DataFram
                 est, se = rel[f"{col}_pct"][team], rel[f"{col}_se"][team]
                 out.append({"seed": seed, "team": team, "param": p, "est": est, "se": se, "truth": t[p],
                             "z": (est - t[p]) / se})
-    return pd.DataFrame(out)
+    df = pd.DataFrame(out)
+    df.attrs["field"] = pd.DataFrame(field)
+    return df

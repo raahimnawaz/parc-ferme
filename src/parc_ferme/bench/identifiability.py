@@ -33,18 +33,37 @@ def _summaries(df: pd.DataFrame, key: str, groups: dict) -> dict:
     return out
 
 
+def _field_car(f: pd.DataFrame) -> dict:
+    """The field car over the bench races: its fitted mu and ClA against the mean team's [%], with how their stated
+    standard errors compare, the fit's corner misfit, and the largest error in any corner's downforce share."""
+    out = {"misfit_kph": float(f.rms_kph.median()), "w_err_max": float(f.w_err.max())}
+    for q in ("mu", "cla"):
+        err, se = f[f"{q}_err_pct"], f[f"{q}_se_pct"]
+        out[q] = {"err_mean_pct": float(err.mean()), "err_sd_pct": float(err.std()),
+                  "se_median_pct": float(se.median())} | cv.summary(err / se)
+    return out
+
+
 def run(quick: bool = False) -> dict:
-    """Grip on synthetic races with every confounder (and on clean laps, which the model-error term rests on);
-    race pace on a 20-car field as close at the front as Barcelona's, with car-specific wear and stint offsets."""
+    """Grip on synthetic races with every confounder (and on clean laps, which the model-error term rests on), and
+    again with each corner off the sim's line by as much as the session's misfit implies, which the field car and
+    its downforce shares carry; race pace on a 20-car field as close at the front as Barcelona's, with car-specific
+    wear and stint offsets."""
     n_grip, n_clean, n_pace = (4, 3, 10) if quick else (30, 12, 40)
     grip_kw = {"laps": 25} if quick else {}
     grip_real = grip_bench.coverage(range(100, 100 + n_grip), **grip_kw)
     grip_clean = grip_bench.coverage(range(200, 200 + n_clean), grip_bench.CLEAN, **grip_kw)
+    grip_line = grip_bench.coverage(range(100, 100 + n_grip), grip_bench.LINE_ERROR, **grip_kw)
     field = pace_bench.field()
     pace_real = pace_bench.coverage(range(100, 100 + n_pace), cars=field)
     return {
         "grip": {"confounders": _summaries(grip_real, "param", GRIP_QUANTITIES),
                  "clean": _summaries(grip_clean, "param", GRIP_QUANTITIES),
+                 "line_error": _summaries(grip_line, "param", GRIP_QUANTITIES),
+                 "line_error_sd": grip_bench.LINE_ERROR.corner_sd,
+                 "field_car": {"confounders": _field_car(grip_real.attrs["field"]),
+                               "clean": _field_car(grip_clean.attrs["field"]),
+                               "line_error": _field_car(grip_line.attrs["field"])},
                  "races": n_grip, "teams": int(grip_real.team.nunique())},
         "pace": {"confounders": _summaries(pace_real, "param", PACE_QUANTITIES),
                  "races": n_pace, "cars": len(field)},
@@ -61,16 +80,24 @@ def load() -> dict | None:
     return json.loads(RESULTS.read_text()) if RESULTS.exists() else None
 
 
+def _worse(benches: list) -> dict | None:
+    """Of several bench summaries for one quantity, the one to quote: a failing one first, then the widest errors."""
+    benches = [b for b in benches if b]
+    return min(benches, key=lambda b: (b["calibrated"], -b["sd_z"])) if benches else None
+
+
 def session_rows(results: dict | None, grip_rel: pd.DataFrame, pace_cars: pd.DataFrame, pace_ref: str) -> list[dict]:
-    """One row per reported quantity: what the bench says of its intervals, and what this session resolves."""
+    """One row per reported quantity: what the bench says of its intervals, and what this session resolves. Grip
+    rows quote the worse of the bench with every confounder and the same with the session's line error on top."""
     rows = []
 
     def add(model, name, label, bench, est, se, unit):
         rows.append(_row(model, name, label, bench, est, se, unit))
 
-    g = (results or {}).get("grip", {}).get("confounders", {})
+    g = (results or {}).get("grip", {})
     for q, label in GRIP_QUANTITIES.items():
-        add("S3", q, label, g.get(q), grip_rel[f"{q}_pct"].to_numpy(), grip_rel[f"{q}_se"].to_numpy(), "%")
+        add("S3", q, label, _worse([g.get(w, {}).get(q) for w in ("confounders", "line_error")]),
+            grip_rel[f"{q}_pct"].to_numpy(), grip_rel[f"{q}_se"].to_numpy(), "%")
     p = (results or {}).get("pace", {}).get("confounders", {})
     others = pace_cars[pace_cars.driver != pace_ref]
     add("pace", "lap", PACE_QUANTITIES["lap"], p.get("lap"), others.lap.to_numpy(), others.lap_se.to_numpy(), "s")

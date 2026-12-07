@@ -389,8 +389,9 @@ def bench(args) -> int:
                        for group in fit["quantities"].values()
                        for result in group.values()) and not args.quick)
     results = identifiability.run(quick=args.quick)
-    for model, label in (("grip", "S3 grip"), ("pace", "race pace")):
-        for name, sm in results[model]["confounders"].items():
+    for model, world, label in (("grip", "confounders", "S3 grip"), ("grip", "line_error", "S3 + line"),
+                                ("pace", "confounders", "race pace")):
+        for name, sm in results[model][world].items():
             mark = "PASS" if sm["calibrated"] else "WIDE" if sm["sd_z"] < 1 else "FAIL"
             print(f"{mark}  {label:10} {name:12} 95% covers {100 * sm['cover_95']:.0f}%, "
                   f"error / stated {sm['sd_z']:.2f}, mean {sm['mean_z']:+.2f} SE ({sm['n']} estimates)")

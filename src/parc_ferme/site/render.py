@@ -329,9 +329,14 @@ def replay_car_note(d: dict) -> str:
     if not car:
         return ""
     field = d["grip"]["field"]
+
+    def pm(key):
+        se = field.get(f"{key}_se")
+        return "" if se is None else f" ± {100 * se:.0f}%"
+
     return (f'<p class="dim">This card uses the field car fitted to {d["grip"]["laps"]:,} laps: '
-            f'μ {field["mu"]:.3f}, ClA {field["cla"]:.2f} m². The Barcelona replays, overlay, Tyres &amp; brakes '
-            f'and held-out scores drive the backtest car fitted to {car["laps"]:,} training laps: '
+            f'μ {field["mu"]:.3f}{pm("mu")}, ClA {field["cla"]:.2f} m²{pm("cla")}. The Barcelona replays, overlay, '
+            f'Tyres &amp; brakes and held-out scores drive the backtest car fitted to {car["laps"]:,} training laps: '
             f'μ {car["mu"]:.3f}, ClA {car["cla"]:.2f} m².</p>')
 
 
@@ -445,7 +450,9 @@ def health_tiles(d: dict) -> list[str]:
             f = fitted[r["team"]]
             for key in ("slow", "fast"):
                 delta = abs(r[key] - f[f"{key}_corner_pct"])
-                moves.append((delta / max(f[f"{key}_corner_se"], 1e-9), delta, key, team(r["team"])))
+                # Both fits use the same downforce shares, so the field car's share of the error cancels.
+                se = max(f[f"{key}_corner_se"] ** 2 - f.get(f"{key}_corner_field_se", 0.0) ** 2, 0.0) ** 0.5
+                moves.append((delta / max(se, 1e-9), delta, key, team(r["team"])))
         z, delta, key, who = max(moves)
         tiles.append(_tile("ok" if z <= 2 else "warn", "Grip in dirty air", f"{z:.1f} SE",
                            f"Largest change when refitted on laps with no car within {ca['gap_s']:g} s ahead: "
@@ -506,6 +513,16 @@ def identifiability_card(d: dict) -> str:
                      f'<a href="{REPO_URL}/commit/{e(version["commit"])}">{e(label)}</a>')
     else:
         note = "bench not run: intervals unchecked"
+    field, line_note = (b or {}).get("field_car"), ""
+    if field and b.get("line_error_sd"):
+        here = ((d.get("grip") or {}).get("field") or {}).get("rms_kph")
+        line_note = (f' Grip rows quote the worse of that and a second bench with each corner also '
+                     f'{100 * b["line_error_sd"]:.1f}% off the sim\'s line in radius, where the fitted field car '
+                     f'misses corner speeds by {field["misfit_kph"]:.0f} km/h'
+                     + ("" if here is None else f' (this session: {here:.0f})')
+                     + f'. There its ClA is off by {field["cla"]["err_sd_pct"]:.0f}% (1 sd), its stated ± holds '
+                     f'{100 * field["cla"]["cover_95"]:.0f}% of the time, and the grip intervals carry it through '
+                     f'each corner\'s downforce share.')
     pace = idf.get("pace", {})
     return f"""<div class="card"><div class="card-h"><span>Identifiability</span><span class="dim">{note}</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Quantity</th><th class="n">95% covers</th>
@@ -517,11 +534,12 @@ def identifiability_card(d: dict) -> str:
       sampling for grip; car-specific wear and offsets that hold for a whole stint for pace; hidden battery
       strategies, tows, wind and engine power for drag, where same-engine rows compare each car with the others
       using its engine (Mercedes, Ferrari, Red Bull Ford, Honda, Audi): their engine power cancels, but each car's
-      battery use doesn't. Drag rows read each car's 95% interval as ±1.96 standard errors. <b>95% covers</b>: how
-      often the stated 95% interval held the true value (pass at 90% or more). <b>Error ÷ ±</b>: spread of the errors
-      over the stated uncertainty (1 is honest; pass at 1.25 or less). A quantity is resolved when the bench backs its
-      intervals and a typical ± is under a third of the spread between teams or cars; interval only when the
-      differences are real but rankings are uncertain; not resolved when the data can't tell them apart. Pace gaps
+      battery use doesn't.{line_note} Drag rows read each car's 95% interval as ±1.96 standard errors.
+      <b>95% covers</b>: how often the stated 95% interval held the true value (pass at 90% or more).
+      <b>Error ÷ ±</b>: spread of the errors over the stated uncertainty (1 is honest; pass at 1.25 or less). A
+      quantity is resolved when the bench backs its intervals and a typical ± is under a third of the spread between
+      teams or cars; interval only when the differences are real but rankings are uncertain; not resolved when the
+      data can't tell them apart. Pace gaps
       are at a tyre age of {pace.get("ref_age", "—")} laps on the {e(str(pace.get("ref_compound", "")).lower())}, with
       the fastest-looking car's flattering luck ({1000 * abs(pace.get("selection_bias_s", 0.0)):.0f} ms) taken off.</p>
   </div>"""

@@ -136,7 +136,8 @@ def _identifiability(rel: pd.DataFrame, p) -> dict:
     bench = None if results is None else {
         "commit": results["commit"], "generated_utc": results["generated_utc"],
         "grip_races": results["grip"]["races"], "pace_races": results["pace"]["races"],
-        "pace_cars": results["pace"]["cars"]}
+        "pace_cars": results["pace"]["cars"], "line_error_sd": results["grip"].get("line_error_sd"),
+        "field_car": results["grip"].get("field_car", {}).get("line_error")}
     return {"bench": bench, "rows": identifiability.session_rows(results, rel, p.cars, p.reference),
             "pace": {"ref_age": p.ref_age, "ref_compound": p.ref_compound, "stint_sd_s": p.stint_sd_s,
                      "selection_bias_s": p.selection_bias_s}}
@@ -197,7 +198,7 @@ def build(s: Session) -> dict:
         "grip": {"teams": _records(rel), "w_slow": rel.attrs["w_slow"], "w_fast": rel.attrs["w_fast"],
                  "laps": rel.attrs["laps"], "corners": _records(corners), "flat_out": g.flat_out,
                  "field": {"mu": g.field.car.mu, "cla": g.field.car.cla_corner, "rms_kph": g.field.rms_kph,
-                           "mass_kg": g.field.car.mass},
+                           "mass_kg": g.field.car.mass, "mu_se": g.field.se[0], "cla_se": g.field.se[1]},
                  "clean_air": None if clean is None else {
                      "gap_s": g.clean_air.attrs["gap_s"], "laps": g.clean_air.attrs["laps"],
                      "teams": [{"team": r["team"], "slow": float(clean.slow_corner_pct[r["team"]]),
