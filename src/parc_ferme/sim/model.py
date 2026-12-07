@@ -33,11 +33,12 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
 
 
 def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
-                  guard: dict[int, float] | None = None) -> CircuitModel:
+                  guard: dict[int, float] | None = None, seed: int | None = None) -> CircuitModel:
     """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
     with no car, the minimum-curvature line, which no car's performance shapes. `guard` maps the corners whose
     lowest speeds straightening the straight-mode zones may not move to the distance [m] from each one's marker to
-    the window it is measured in (default: every corner, on its marker)."""
+    the window it is measured in (default: every corner, on its marker). `seed` draws the line search's order
+    (`min_time_line`)."""
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
@@ -55,7 +56,8 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
     else:
         held = dict.fromkeys(fractions, 0.0) if guard is None else guard
         best = min_time_line(ref, car, zones_ref, width,
-                             corners=[(fractions[n] + off / ref.length) % 1.0 for n, off in held.items()])
+                             corners=[(fractions[n] + off / ref.length) % 1.0 for n, off in held.items()],
+                             seed=seed)
         mc, line, evaluations = best.min_curvature, best.line, best.evaluations
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)

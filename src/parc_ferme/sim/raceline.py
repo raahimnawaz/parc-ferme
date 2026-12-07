@@ -148,16 +148,17 @@ def straighten_zones(measure, ref: Track, a: np.ndarray, zones: np.ndarray, car_
 
 
 def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweeps: int = 8,
-                   tol_s: float = TOLERANCE_S) -> tuple[np.ndarray, float, int]:
+                   tol_s: float = TOLERANCE_S, rng: np.random.Generator | None = None) -> tuple[np.ndarray, float, int]:
     """Coordinate pattern search: try each control +-h, keep any improvement, shrink h when a sweep stalls.
     Lap time has kinks wherever the speed profile switches between grip, power and braking limits, which stalls
-    gradient methods; this needs only function values."""
+    gradient methods; this needs only function values. Controls are tried in order, or with `rng` in a fresh random
+    order every sweep: where the search stops depends on that order."""
     fp = f(p)
     evals = 1
     for h in steps:
         for _ in range(max_sweeps):
             improved = False
-            for j in range(len(p)):
+            for j in range(len(p)) if rng is None else rng.permutation(len(p)):
                 for d in (h, -h):
                     q = p.copy()
                     q[j] += d
@@ -172,10 +173,13 @@ def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweep
 
 
 def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, margin: float = 0.3,
-                  spacings_m=(80.0, 40.0, 20.0), corners=None) -> LineResult:
+                  spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None) -> LineResult:
     """Start from the minimum-curvature line and refine the offsets against lap time, coarse sections first.
     `zones` is the straight-mode mask on the reference track's points; `corners`, lap fractions of the corners
-    whose lowest speeds straightening the zones may not move."""
+    whose lowest speeds straightening the zones may not move. The search stops short of the fastest line, at a
+    point that depends on the order it tries the controls in: `seed` draws that order at random, so a set of seeds
+    gives the spread of any number that depends on the line; with none it is the same fixed order every time."""
+    rng = None if seed is None else np.random.default_rng(seed)
     lo, hi = offset_bounds(ref, car_width, margin)
     a = min_curvature_offsets(ref, car_width, margin)
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
@@ -195,7 +199,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
             time, steering = lap_time.time_and_steering(x)
             return time + steer_w * steering + PENALTY_S_PER_M2 * float(np.sum(over * over))
 
-        p, _, n = pattern_search(objective, np.zeros(basis.shape[1]))
+        p, _, n = pattern_search(objective, np.zeros(basis.shape[1]), rng=rng)
         evals += n
         a = np.clip(base + basis @ p, lo, hi)
     a, n = straighten_zones(fit_measure(ref, car, zones, corners or []), ref, a, zones, car_width, margin)

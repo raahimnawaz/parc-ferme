@@ -158,3 +158,15 @@ def test_line_search_moves_continuously_with_the_car():
         for d in (1e-6, 1e-5, 1e-4):
             moved = min_time_line(track, replace(car, **{field: getattr(car, field) * (1 + d)}), no_zones, 1.9)
             assert np.abs(moved.offsets - base.offsets).max() < 0.01
+
+
+def test_a_seed_draws_where_the_line_search_stops():
+    """The search stops short of the fastest line at a point set by the order it tries the controls in. A seed draws
+    that order: the same seed gives the same line, another seed another line of about the same lap time."""
+    track, _ = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
+    no_zones = np.zeros(len(track.s), bool)
+    car = Car(fuel_kg=FUEL_AVG_KG, mu=1.43, cla_corner=8.44)
+    a, b, c = (min_time_line(track, car, no_zones, 1.9, spacings_m=(80.0, 40.0), seed=s) for s in (1, 1, 2))
+    assert np.array_equal(a.offsets, b.offsets)
+    assert np.abs(c.offsets - a.offsets).max() > 0.1
+    assert c.lap_time_s == pytest.approx(a.lap_time_s, abs=0.5)
