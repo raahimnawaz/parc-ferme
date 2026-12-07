@@ -6,6 +6,7 @@ import pandas as pd
 
 from ..core.car import G
 from ..models.grip import WINDOW
+from .barcelona_backtest import project_distances
 from .ggv import _AXLE_PEAK, TwoTrack
 
 # Apply at most this much of the plan before solving again from the propagated state.
@@ -13,11 +14,18 @@ REPLAN_M = 20.
 TIME_TOLERANCE = .01
 
 
+def turn2_gates(model):
+    """Project the training reference's two fixed T2 gates onto this draw's racing line."""
+    ref = model.reference
+    gates = ref.start_s + (model.corner_fraction[2] + np.array([-WINDOW, WINDOW])) * ref.length
+    return project_distances(ref, model.line, gates)
+
+
 def reference_grid(model, lap, subdivision=1):
     """Retain the S2 sample nodes, inserting the exact timing gates and optional refinement nodes."""
     line = model.line
     trace = lap.trace
-    lo, hi = (model.corner_fraction[2] + np.array([-WINDOW, WINDOW])) * line.length
+    lo, hi = turn2_gates(model)
     inside = trace.distance.between(lo, hi, inclusive="neither")
     nodes = np.r_[lo, trace.distance[inside], hi]
     if subdivision < 1:
@@ -58,7 +66,11 @@ def entry_state(row, car):
     return np.array([v, 0., -beta, beta, yaw, steer])
 
 
-def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False):
+class ControllerFailure(RuntimeError):
+    """IPOPT could not solve this boundary-value problem."""
+
+
+def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False, maximise_exit=False):
     """Plan to the corner exit with dynamic bicycle, axle force limits and rate-limited steering."""
     geo = TwoTrack()
     ds = np.diff(grid.distance)
@@ -142,7 +154,8 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
         else:
             opt.subject_to(x[:, 0] == initial)
         if terminal is None:
-            opt.subject_to(x[0, -1] == grid.qss_ms.iloc[-1])
+            if not maximise_exit:
+                opt.subject_to(x[0, -1] == grid.qss_ms.iloc[-1])
             opt.subject_to(x[1, -1] == 0)
             opt.subject_to(x[2, -1] + x[3, -1] == 0)
         else:
@@ -172,7 +185,8 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
         opt.subject_to(rear_x*v <= car.driveline_eff*(car.ice_w/1000 + available_kw))
     if track_speed:
         cost += 5*(v-row(mid.qss_ms))**2
-    opt.minimize(ca.sum2(dt*cost))
+    objective = ca.sum2(dt*cost)
+    opt.minimize(-x[0, -1] + 1e-8*objective if maximise_exit else objective)
     if previous is None:
         guess = np.column_stack([entry_state(r, car) for r in grid.itertuples()])
         opt.set_initial(x, guess)
@@ -221,7 +235,13 @@ def drive(grid, car, *, track_speed):
     i = 0
     while i < len(grid)-1:
         local = grid.iloc[i:]
-        x, u, dt = horizon(local, car, initial, track_speed, previous)
+        try:
+            x, u, dt = horizon(local, car, initial, track_speed, previous)
+        except RuntimeError as exc:
+            if "return_status is" not in str(exc):
+                raise
+            status = str(exc).split("return_status is")[-1].strip(" '\n")
+            raise ControllerFailure(f"{status} at {local.distance.iloc[0]:.2f} m") from exc
         count = min(len(dt), local.distance.searchsorted(local.distance.iloc[0]+REPLAN_M))
         data = pd.DataFrame(x[:, :count].T, columns=["speed_ms", "offset_m", "heading_rad", "beta_rad",
                                                      "yaw_rad_s", "steer_rad"])

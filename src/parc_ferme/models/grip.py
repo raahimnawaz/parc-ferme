@@ -319,6 +319,8 @@ class GripAnalysis:
     model: object
     clean_air: pd.DataFrame | None
     corner_kph: pd.Series
+    line_windows: dict[int, float]
+    reference_windows: dict[int, float]
 
 
 def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None) -> GripAnalysis:
@@ -368,4 +370,6 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     sections["line_short_m"] = sections.driven_m - sections.line_m
     flat = sorted(int(c) for c in set(all_minima.corner) - set(lifted.corner))
     corner_kph = 3.6 * all_minima.groupby("corner").v.median()
-    return GripAnalysis(rho, field, rel, w, minima, flat, sections, model, clean, corner_kph)
+    ref_windows = {n: (shape.corner_fraction[n] + guard[n] / ref_len) % 1.0 for n in guard}
+    return GripAnalysis(rho, field, rel, w, minima, flat, sections, model, clean, corner_kph,
+                        apexes(model), ref_windows)

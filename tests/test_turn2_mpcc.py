@@ -34,3 +34,11 @@ def test_paired_scores_use_the_same_supported_laps():
     assert results.paired.tolist() == [1, 1]
     assert results.corner_mae_s.tolist() == [1., .5]
     assert results.gate_min_mae_kph.tolist() == [10., 8.]
+
+
+def test_common_draw_scores_require_the_same_lap_on_every_line():
+    from parc_ferme.bench.barcelona_draw_scores import KEYS, common_keys
+
+    a = pd.DataFrame([("driver", 1, 3), ("driver", 1, 4), ("stint", 2, 3)], columns=KEYS)
+    b = pd.DataFrame([("driver", 1, 3), ("stint", 2, 4)], columns=KEYS)
+    assert common_keys([a, b], KEYS).to_dict("records") == [dict(zip(KEYS, ("driver", 1, 3), strict=True))]

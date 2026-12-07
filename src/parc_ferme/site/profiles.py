@@ -126,7 +126,8 @@ def envelope_panel(d):
     if not study:
         return ""
     labels = {"full field": "Full-field fit", "driver": "Held-out drivers", "stint": "Held-out final sets"}
-    models = {"point_mass": "Point mass", "two_track": "Two-track", "two_track_refit": "Two-track, refitted"}
+    models = {"point_mass": "Point mass", "point_mass_refit": "Point mass, refitted",
+              "two_track": "Two-track", "two_track_refit": "Two-track, refitted"}
     rows = [[labels[r["sample"]], models[r["model"]],
              r["corners"], f'{r["rms_kph"]:.2f}', f'{r["focus_rms_kph"]:.2f}'] for r in study["summary"]]
     corners = [[labels[r["sample"]], f'T{r["corner"]}', r["laps"], f'{r["observed_kph"]:.1f}',
@@ -137,7 +138,7 @@ def envelope_panel(d):
     return f"""<div class="card span2"><div class="card-h">S2 · grip envelope</div><h2>Corner minimum speed</h2>
       <p>The first two solvers use the same line, grip and aero. The four-wheel model adds load-sensitive tyres,
       front/rear and left/right load transfer, and rear drive. Geometry and tyre shape are assumed.
-      The third solver refits field grip and corner-mode downforce on the same line.
+      The refits estimate field grip and corner-mode downforce separately for each solver on the same line.
       The held-out groups use a car and line fitted only on training laps.</p>
       {table(["Sample", "Solver", "Turns", "RMS error (km/h)", "T2, T8, T9 RMS (km/h)"], rows)}
       <details class="more"><summary>Measured speeds and signed errors by turn</summary>

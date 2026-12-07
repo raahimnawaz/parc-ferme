@@ -11,6 +11,7 @@ from ..sim.barcelona_hybrid import charge_neutral_plan, course, interval, qss_tr
 from ..sim.barcelona_sections import section_gates, section_observations
 from ..sim.ggv import TwoTrack
 from ..sim.lapsim import simulate
+from ..sim.turn2_mpcc import ControllerFailure
 from .ggv import refitted_field_car
 from .turn2 import observations
 
@@ -61,13 +62,26 @@ def compare(session, out, model, car, lap, laps, *, plot=False):
     checks.append({"model": "hybrid_replay", "mesh_m": spacing, "lap_s": full.dt_s.sum(), "budget_fraction": fraction,
                    "energy_mj": full.deployed_mj.sum(), "store_swing_mj": full.charge_mj.max(),
                    **interval(full, *gates, length)})
-    for spacing in (2., 1.):
-        local = upstream(model, car, lap, spacing)
-        checks.append({"model": "upstream_mpcc", "mesh_m": spacing, **interval(local, *gates, length)})
-    earlier = upstream(model, car, lap, 2., upstream_m=150.)
-    checks.append({"model": "mpcc_150m_earlier", "mesh_m": 2., **interval(earlier, *gates, length)})
+    out.mkdir(parents=True, exist_ok=True)
+    full.to_csv(out/"hybrid_lap.csv", index=False)
+    local = None
+    for spacing, extra in ((2., 0.), (1., 0.), (2., 150.)):
+        name = "mpcc_150m_earlier" if extra else "upstream_mpcc"
+        check = {"model": name, "mesh_m": spacing}
+        try:
+            trace = upstream(model, car, lap, spacing, upstream_m=extra)
+        except ControllerFailure as exc:
+            check["status"] = str(exc)
+        else:
+            check.update(interval(trace, *gates, length), status="solved")
+            if extra == 0. and spacing == 1.:
+                local = trace
+        checks.append(check)
     predictions = []
-    for label, tr in [("qss", qss), ("hybrid", full), ("upstream_mpcc", local)]:
+    models = [("qss", qss), ("hybrid", full)]
+    if local is not None:
+        models.append(("upstream_mpcc", local))
+    for label, tr in models:
         predictions.append({"section": "T2 window", "model": label, **interval(tr, *gates, length)})
         if label != "upstream_mpcc":
             for s in sections.itertuples():
@@ -95,16 +109,19 @@ def compare(session, out, model, car, lap, laps, *, plot=False):
     scores.to_csv(out/"section_scores.csv", index=False)
     pd.DataFrame(full_laps).to_csv(out/"lap_scores.csv", index=False)
     pd.DataFrame(checks).to_csv(out/"mesh_checks.csv", index=False)
-    full.to_csv(out/"hybrid_lap.csv", index=False)
-    local.to_csv(out/"upstream_turn2.csv", index=False)
+    if local is not None:
+        local.to_csv(out/"upstream_turn2.csv", index=False)
+    else:
+        (out/"upstream_turn2.csv").unlink(missing_ok=True)
     qss.to_csv(out/"qss_lap.csv", index=False)
     if plot:
         from ..sim.plot import plot_hybrid_sections, plot_upstream_speed
 
         plot_hybrid_sections(model, sections, scores, out/"barcelona_sections.png")
-        profile = approach_profile(session, model, held, t2, local.distance.iloc[0], gates)
-        profile.to_csv(out/"approach_speeds.csv", index=False)
-        plot_upstream_speed(profile, qss, local, full, gates, out/"t1_t2_speed.png")
+        if local is not None:
+            profile = approach_profile(session, model, held, t2, local.distance.iloc[0], gates)
+            profile.to_csv(out/"approach_speeds.csv", index=False)
+            plot_upstream_speed(profile, qss, local, full, gates, out/"t1_t2_speed.png")
     return scores
 
 

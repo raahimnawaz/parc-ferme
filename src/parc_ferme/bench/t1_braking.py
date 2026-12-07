@@ -9,11 +9,11 @@ from ..models import grip
 from ..models.state import MAX_GAP_S, max_travel_m
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
-from ..sim.barcelona_hybrid import STATE_COLUMNS, course
+from ..sim.barcelona_hybrid import STATE_COLUMNS, course, qss_trace
 from ..sim.barcelona_sections import section_gates
 from ..sim.ggv import TwoTrack
 from ..sim.lapsim import BRAKE_FORCE_G, kernel_args, qss_speed, simulate
-from ..sim.turn2_mpcc import horizon
+from ..sim.turn2_mpcc import ControllerFailure, horizon
 from ..telemetry import placed_samples
 from .ggv import refitted_field_car
 
@@ -73,7 +73,8 @@ def measured(session, model, held, start, apex):
             or brake[0] or brake[1]):
             continue
         row.update(braking_metrics(dist, vel, clock, brake/100, start, apex, telemetry=True))
-    return held[[*LAP_KEY, "split"]].merge(pd.DataFrame(rows), on=LAP_KEY, how="left", validate="one_to_one")
+    records = pd.DataFrame(rows, columns=[*LAP_KEY, "input_kph", "bracket_lo_m", "bracket_hi_m", *METRICS])
+    return held[[*LAP_KEY, "split"]].merge(records, on=LAP_KEY, how="left", validate="one_to_one")
 
 
 def qss_predictor(model, car, lap, start, apex):
@@ -120,7 +121,12 @@ def hybrid_predictor(model, car, lap, guide, fraction, start, apex, spacing):
         state[0] = kph/3.6
         speeds, durations, braking = [], [], []
         for solver, count in pieces:
-            x, u, dt = solver(state)
+            try:
+                x, u, dt = solver(state)
+            except RuntimeError as exc:
+                if "return_status is" not in str(exc):
+                    raise
+                raise ControllerFailure(str(exc).split("return_status is")[-1].strip(" '\n")) from exc
             if not np.allclose(x[:, 0], state, rtol=0, atol=1e-6):
                 raise ValueError("hybrid initial state mismatch")
             speeds.extend(x[0, :count])
@@ -144,10 +150,16 @@ def evaluate(rows, qss, hybrid, qss_start, hybrid_start):
     for v in sorted(rows.input_kph.dropna().unique()):
         record = {"input_kph": v}
         for name, predictor in (("qss", qss), ("hybrid", hybrid)):
-            values = predictor(v)
+            try:
+                values = predictor(v)
+            except ControllerFailure as exc:
+                record[f"{name}_status"] = str(exc)
+                continue
+            record[f"{name}_status"] = "solved"
             record.update({f"{name}_{k}": values[k] for k in METRICS})
         records.append(record)
-    results = rows.merge(pd.DataFrame(records), on="input_kph", how="left", validate="many_to_one")
+    columns = ["input_kph", *(f"{name}_{k}" for name in baseline for k in [*METRICS, "status"])]
+    results = rows.merge(pd.DataFrame(records, columns=columns), on="input_kph", how="left", validate="many_to_one")
     for name, result in baseline.items():
         for key in METRICS:
             results[f"{name}_nominal_{key}"] = result[key]
@@ -157,7 +169,7 @@ def evaluate(rows, qss, hybrid, qss_start, hybrid_start):
 def score(rows):
     stats = []
     required = [*METRICS, *(f"{model}_{k}" for model in ("qss", "hybrid") for k in METRICS)]
-    for selection, eligible in (("original T2 pairs", rows[rows.t2_pair]), ("all assigned", rows)):
+    for selection, eligible in (("supported T2 pairs", rows[rows.t2_pair]), ("all assigned", rows)):
         for split, group in eligible.groupby("split"):
             paired = group.dropna(subset=required)
             for name in ("qss", "hybrid"):
@@ -175,7 +187,12 @@ def score(rows):
     return pd.DataFrame(stats)
 
 
-def compare(session, model, car, lap, held, source, out):
+def compare(session, model, car, lap, held, source, out, *, apex):
+    # A stale guide can have exactly the same holdout keys but a different car or geometry.
+    expected = qss_trace(lap, model.line.length)
+    saved = pd.read_csv(source/"qss_lap.csv")[expected.columns]
+    if saved.shape != expected.shape or not np.allclose(saved, expected, rtol=0., atol=1e-7):
+        raise ValueError("rebuild the hybrid guide for this line draw and fitted car")
     guide = pd.read_csv(source/"hybrid_lap.csv")
     audit = pd.read_csv(source/"mesh_checks.csv").query("model == 'hybrid_replay'").iloc[0]
     prior = pd.read_csv(source/"heldout_sections.csv").query("section == 'T2 window'")
@@ -187,8 +204,9 @@ def compare(session, model, car, lap, held, source, out):
     line = model.line
     d = line.lap_distance(line.s)
     start = d[np.argmin(np.abs(d-505.))]
-    apex = line.lap_distance(model.corner_s[1])
     rows = measured(session, model, held, start, apex)
+    rows["start_m"] = start
+    rows["apex_m"] = apex
     prior = prior.dropna(subset=["observed_s", "entry_kph", "min_kph", "observed_s2_min_kph"])
     rows = rows.merge(prior[keys].assign(t2_pair=True), on=keys, how="left", validate="one_to_one")
     rows["t2_pair"] = rows.t2_pair.eq(True)
@@ -203,7 +221,11 @@ def compare(session, model, car, lap, held, source, out):
     checks = []
     for v in np.unique(rows.input_kph.dropna().quantile([0., .25, .5, .75, 1.], interpolation="nearest")):
         r = results[results.input_kph.eq(v)].iloc[0]
-        values = fine(v)
+        try:
+            values = fine(v)
+        except ControllerFailure as exc:
+            checks.append({"input_kph": v, "status": str(exc)})
+            continue
         checks.append({"input_kph": v, **{f"fine_{k}": values[k] for k in METRICS},
                        **{f"coarse_{k}": r[f"hybrid_{k}"] for k in METRICS}})
     out.mkdir(parents=True, exist_ok=True)
@@ -220,4 +242,5 @@ def run(session, source, out):
     fit = grip.analyse(session, laps[laps.split.eq("train")])
     car = refitted_field_car(fit)
     lap = simulate(fit.model.line, car, fit.model.zones, two_track=TwoTrack())
-    return compare(session, fit.model, car, lap, laps[~laps.split.eq("train")], source, out)
+    return compare(session, fit.model, car, lap, laps[~laps.split.eq("train")], source, out,
+                   apex=fit.line_windows[1] * fit.model.line.length)

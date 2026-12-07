@@ -85,6 +85,12 @@ def longitudinal(v, curvature, mass, aero, mu, geometry, drive):
 
 @njit(cache=True)
 def corner_speed(curvature, mass, aero, mu, geometry, vmax):
+    if geometry.cg_height == 0.:
+        # With no roll transfer the first axle to saturate sets the lateral speed ceiling.
+        share = min(geometry.front_aero / geometry.front_weight,
+                    (1 - geometry.front_aero) / (1 - geometry.front_weight))
+        denom = mass * curvature - mu * aero * share
+        return vmax if denom <= 0 else min(np.sqrt(mu * mass * G / denom), vmax)
     lo, hi = 0., vmax
     for _ in range(40):
         speed = .5*(lo+hi)

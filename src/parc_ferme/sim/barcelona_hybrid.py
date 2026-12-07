@@ -3,9 +3,8 @@
 import numpy as np
 import pandas as pd
 
-from ..models.grip import WINDOW
 from .barcelona_sections import section_gates
-from .turn2_mpcc import drive, horizon
+from .turn2_mpcc import drive, horizon, turn2_gates
 
 STATE_COLUMNS = ["speed_ms", "offset_m", "heading_rad", "beta_rad", "yaw_rad_s", "steer_rad"]
 
@@ -14,7 +13,7 @@ def course(model, lap, spacing, *, full, upstream_m=0.):
     """Unwrapped distance starting at the published T1 braking-section gate, with scoring gates exactly on mesh."""
     line = model.line
     gates = section_gates(model)
-    t2 = (model.corner_fraction[2]+np.array([-WINDOW, WINDOW]))*line.length
+    t2 = turn2_gates(model)
     start = gates.end.iloc[0]-upstream_m
     end = start+line.length if full else t2[1]
     tr = lap.trace

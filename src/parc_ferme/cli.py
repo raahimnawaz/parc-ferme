@@ -84,6 +84,25 @@ def barca_backtest(args) -> int:
     return 0
 
 
+def barca_paired(args) -> int:
+    from .bench.paired_barcelona import run
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    out = BACKTEST_DIR.parent/"paired_draws"/f"seed-{args.seed}"
+    run(Session(RACE), out, args.seed)
+    print(f"Paired draw {args.seed} written to {out}")
+    return 0
+
+
+def barca_draw_scores(args) -> int:
+    from .bench.barcelona_draw_scores import summarise
+    from .sim.barcelona import BACKTEST_DIR
+
+    out = summarise(BACKTEST_DIR.parent/"paired_draws", args.seeds)
+    print(f"Common-lap comparisons written to {out}")
+    return 0
+
+
 def barca_t1_braking(args) -> int:
     from .bench.t1_braking import run
     from .sim.barcelona import BACKTEST_DIR, RACE
@@ -93,7 +112,7 @@ def barca_t1_braking(args) -> int:
         raise SystemExit("Run parc-ferme barca-hybrid to prepare the frozen controller plan.")
     out = BACKTEST_DIR.parent/"t1_braking"
     stats = run(Session(RACE), source, out)
-    print(stats[stats.selection.eq("original T2 pairs")][
+    print(stats[stats.selection.eq("supported T2 pairs")][
         ["split", "model", "scored", "mae_brake_m", "mae_decel_ms2", "mae_apex_kph"]].to_string(index=False))
     print(f"Per-lap braking comparisons written to {out}")
     return 0
@@ -543,6 +562,12 @@ def main(argv=None) -> int:
 
     backtest = sub.add_parser("barca-backtest", help="fit and score the Barcelona S6/S7 race-lap model")
     backtest.set_defaults(func=barca_backtest)
+    paired = sub.add_parser("barca-paired", help="score S2, T2, the full lap and T1 braking on one shared line draw")
+    paired.add_argument("--seed", type=int, required=True, help="line search sweep order")
+    paired.set_defaults(func=barca_paired)
+    draw_scores = sub.add_parser("barca-draw-scores", help="compare completed line draws on identical held-out laps")
+    draw_scores.add_argument("seeds", type=int, nargs="+")
+    draw_scores.set_defaults(func=barca_draw_scores)
     braking = sub.add_parser("barca-t1-braking", help="predict T1 braking from each lap's measured approach speed")
     braking.set_defaults(func=barca_t1_braking)
     hybrid = sub.add_parser("barca-hybrid", help="drive the full Barcelona hybrid lap and score its eleven sections")

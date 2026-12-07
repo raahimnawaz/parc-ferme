@@ -13,19 +13,22 @@ def refitted_field_car(analysis):
     """Refit the S2 two-track car to corner targets from the training laps."""
     model = analysis.model
     targets = analysis.field.corners.set_index("corner").real_kph/3.6
-    return grip.fit_car(model.line, model.zones, analysis.field.car, model.corner_fraction, targets,
+    return grip.fit_car(model.line, model.zones, analysis.field.car, analysis.line_windows, targets,
                         two_track=TwoTrack()).car
 
 
-def score(analysis, observed):
+def score(analysis, observed, refit=None):
     model, car = analysis.model, analysis.field.car
     geometry = TwoTrack()
     training_target = analysis.field.corners.set_index("corner").real_kph/3.6
-    refit = refitted_field_car(analysis)
+    if refit is None:
+        refit = refitted_field_car(analysis)
+    point_refit = grip.fit_car(model.line, model.zones, car, analysis.line_windows, training_target).car
     predicted = {}
-    for name, vehicle, envelope in (("point_mass", car, None), ("two_track", car, geometry),
+    for name, vehicle, envelope in (("point_mass", car, None), ("point_mass_refit", point_refit, None),
+                                    ("two_track", car, geometry),
                                     ("two_track_refit", refit, geometry)):
-        minima = grip.sim_corner_minima(model.line, vehicle, model.zones, model.corner_fraction, two_track=envelope)
+        minima = grip.sim_corner_minima(model.line, vehicle, model.zones, analysis.line_windows, two_track=envelope)
         predicted[name] = (3.6*minima).reindex(training_target.index)
     rows = []
     for (sample, corner), group in observed.groupby(["split", "corner"]):
@@ -37,19 +40,21 @@ def score(analysis, observed):
     return pd.DataFrame(rows)
 
 
-def held_out(session, analysis, laps):
+def held_out(session, analysis, laps, refit=None):
     samples = placed_samples(session.car_data, session.location, laps, analysis.model.reference,
                              max_location_gap_s=MAX_GAP_S)
-    observed = grip.corner_minima(samples, analysis.model.corner_fraction)
+    observed = grip.corner_minima(samples, analysis.reference_windows)
     observed = observed.merge(laps[["driver_number", "lap_number", "split"]], on=["driver_number", "lap_number"],
                               validate="many_to_one")
-    return score(analysis, observed)
+    return score(analysis, observed, refit)
 
 
 def summary(rows):
     results = []
     for sample, corners in rows.groupby("sample"):
-        for name in ("point_mass", "two_track", "two_track_refit"):
+        for name in ("point_mass", "point_mass_refit", "two_track", "two_track_refit"):
+            if name not in corners or corners[name].isna().any():
+                continue
             error = corners[name] - corners.observed_kph
             focus = error[corners.corner.isin([2, 8, 9])]
             results.append({"sample": sample, "model": name, "corners": len(corners),

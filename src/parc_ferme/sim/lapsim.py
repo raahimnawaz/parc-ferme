@@ -112,7 +112,8 @@ def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, 
 @njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, ice_w, mguk_w,
               half_rho, v_star, n_iter=3, brake_utilisation=1.0, two_track=None, boundaries=None):
-    """Quasi-steady speed at each point of a closed path. Segment i runs from point i to i+1 with length ds[i].
+    """Quasi-steady speed on a periodic path, or between a fixed entry and a downstream speed cap.
+    Segment i runs from point i to i+1 with length ds[i].
     Forward passes are power- and grip-limited (straight-mode aero where zoned; `cla_z` and `cda_z` may mix the two
     modes where a segment runs partly in a zone); backward passes are grip-limited braking in corner mode."""
     n = k.shape[0]
