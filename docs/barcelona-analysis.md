@@ -26,6 +26,15 @@ line-search draws) with a speed-trace correlation of 0.94. The gap is expected b
 (corner minimum speeds 8.0 km/h above his), and the car harvests only under braking (3.7 MJ of the 8.5 MJ allowed),
 so it cannot deploy at high speed and is 7 km/h down at the end of the main straight.
 
+The largest corner miss is Turn 9, the fast right-hander onto the back straight: 24–49 km/h above Hamilton's
+208 km/h over the eight draws (10–28 km/h before S1). The nominal car's downforce alone would hold it on a 197 m
+radius (μ 1.75, ClA 3.8 m², 788 kg), so on Turn 9's 100–120 m lines its corner limit climbs steeply with the
+radius: 219 km/h at 103 m and 255 km/h at 118 m, where it no longer lifts. Measuring distance along the smoothed
+path (S1) widened the minimum-curvature line there from 88 to 97 m, and the searched lines from 103–110 m to
+108–118 m. On the corrected track the new minimum-curvature line has the lower total curvature, so the wider Turn 9
+is the better solution, not an error. The fitted field car, with less downforce, is 4 ± 3 km/h above the real
+minimum there.
+
 ## Effective grip
 
 The grip model estimates each team's slow- and fast-corner grip relative to the field from the lowest speed of every
