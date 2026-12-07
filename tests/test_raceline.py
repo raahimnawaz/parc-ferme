@@ -147,14 +147,14 @@ def test_straightening_may_not_move_a_corner_minimum():
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
 
 
-@pytest.mark.xfail(strict=True, reason="the search stops in another local optimum when mu moves by 1e-6. Here one "
-                   "speed sample crosses the MGU-K deploy threshold v*, where 350 kW switches on in one step; the "
-                   "search's 0.1 ms accept threshold also moves lines with no switch on the lap")
 def test_line_search_moves_continuously_with_the_car():
+    """Lap time moves continuously with the car (deployment ends where the speed crosses v*, and v* is placed
+    exactly), so the search makes the same moves for a car changed by up to 1e-4."""
     track, _ = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
     no_zones = np.zeros(len(track.s), bool)
     car = Car(fuel_kg=FUEL_AVG_KG, mu=1.43, cla_corner=8.44)
     base = min_time_line(track, car, no_zones, 1.9)
-    for d in (1e-6, 1e-5, 1e-4):
-        moved = min_time_line(track, replace(car, mu=car.mu * (1 + d)), no_zones, 1.9)
-        assert np.abs(moved.offsets - base.offsets).max() < 0.01
+    for field in ("mu", "cla_corner"):
+        for d in (1e-6, 1e-5, 1e-4):
+            moved = min_time_line(track, replace(car, **{field: getattr(car, field) * (1 + d)}), no_zones, 1.9)
+            assert np.abs(moved.offsets - base.offsets).max() < 0.01

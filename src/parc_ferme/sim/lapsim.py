@@ -67,11 +67,51 @@ class Lap:
 
 
 @njit(cache=True)
+def _drive_accel(vv, deploy, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho):
+    """Acceleration [m/s^2] at speed vv under power, with or without the MGU-K, limited by the grip cornering
+    leaves."""
+    f_grip = mu * (m * G + half_rho * cla * vv * vv)
+    f_lat = m * vv * vv * k
+    f_long = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
+    p = ice_w + mguk_w * deploy_fraction(vv) if deploy else ice_w
+    f = min(eff * p / max(vv, VMIN), f_long)
+    return (f - half_rho * cda * vv * vv - rolling - m * G * grade) / m
+
+
+@njit(cache=True)
+def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho):
+    """Squared speed at the end of a powered segment entered at vv, with the MGU-K deploying below v_star. Where the
+    speed reaches v_star inside the segment the step is split there, as an integrator splits a step at a switch, so
+    deployment ends (or starts) where the speed crosses v_star rather than at a segment's end. Where the engine
+    alone loses speed at v_star and the MGU-K gains it, the car holds v_star on part of the MGU-K's power."""
+    args = (m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho)
+    v2s = v_star * v_star
+    on = vv < v_star
+    a = _drive_accel(vv, on, *args)
+    v2 = vv * vv + 2.0 * a * ds
+    if on and v2 > v2s:  # reaches v_star while deploying
+        rest = ds - (v2s - vv * vv) / (2.0 * a)
+        a_off = _drive_accel(v_star, False, *args)
+        if a_off >= 0.0:
+            return v2s + 2.0 * a_off * rest
+        a_on = _drive_accel(v_star, True, *args)
+        return v2s + 2.0 * a_on * rest if a_on <= 0.0 else v2s
+    if not on and v2 < v2s:  # falls to v_star with the MGU-K off
+        rest = ds - (vv * vv - v2s) / (-2.0 * a)
+        a_on = _drive_accel(v_star, True, *args)
+        if a_on <= 0.0:
+            return v2s + 2.0 * a_on * rest
+        a_off = _drive_accel(v_star, False, *args)
+        return v2s + 2.0 * a_off * rest if a_off >= 0.0 else v2s
+    return v2
+
+
+@njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, ice_w, mguk_w,
               half_rho, v_star, n_iter=3, brake_utilisation=1.0):
     """Quasi-steady speed at each point of a closed path. Segment i runs from point i to i+1 with length ds[i].
-    Forward passes are power- and grip-limited (straight-mode aero where zoned); backward passes are grip-limited
-    braking in corner mode."""
+    Forward passes are power- and grip-limited (straight-mode aero where zoned; `cla_z` and `cda_z` may mix the two
+    modes where a segment runs partly in a zone); backward passes are grip-limited braking in corner mode."""
     n = k.shape[0]
     v = np.empty(n)
     v_corner = np.empty(n)
@@ -83,17 +123,9 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
     for _ in range(n_iter):
         for i in range(n):
             j = i - 1 if i > 0 else n - 1
-            vv = v[j]
-            m = mass[j]
-            f_grip = mu * (m * G + half_rho * cla_z[j] * vv * vv)
-            f_lat = m * vv * vv * k[j]
-            f_long = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
-            p = ice_w
-            if vv < v_star:
-                p += mguk_w * deploy_fraction(vv)
-            f = min(eff * p / max(vv, VMIN), f_long)
-            a = (f - half_rho * cda_z[j] * vv * vv - rolling[j] - m * G * grade[j]) / m
-            v[i] = min(v[i], np.sqrt(max(vv * vv + 2.0 * a * ds[j], VMIN * VMIN)), v_corner[i])
+            v2 = _drive_step(v[j], ds[j], v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], mu, rolling[j], eff,
+                             ice_w, mguk_w, half_rho)
+            v[i] = min(v[i], np.sqrt(max(v2, VMIN * VMIN)), v_corner[i])
         for i in range(n - 1, -1, -1):
             j = i + 1 if i < n - 1 else 0
             vv = v[j]
@@ -106,9 +138,16 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
     return v
 
 
+def mode_aero(car: Car, share: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Drag and downforce areas of segments that run a `share` of their length in straight mode (a mask is 0 or 1)."""
+    share = np.asarray(share, float)
+    return ((1.0 - share) * car.cda_corner + share * car.cda_straight,
+            (1.0 - share) * car.cla_corner + share * car.cla_straight)
+
+
 def kernel_args(car: Car, zones: np.ndarray, loads=None) -> tuple:
     cda_c, cla_c = car.aero(np.zeros(len(zones), bool))
-    cda_z, cla_z = car.aero(zones)
+    cda_z, cla_z = mode_aero(car, zones)
     mass = np.full(len(zones), car.mass) if loads is None else loads.mass_kg
     return (cla_c.astype(float), cda_c.astype(float), cla_z.astype(float), cda_z.astype(float), mass, car.mu,
             car.crr * mass * G, car.driveline_eff, car.ice_w, car.mguk_w, 0.5 * car.rho)
@@ -132,8 +171,9 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
     v_mid = 0.5 * (v + v_next)
     dt = ds / v_mid
     accel = (v_next ** 2 - v ** 2) / (2 * ds)
-    straight = zones & (accel > -0.5)
-    cda, _ = car.aero(straight)
+    share = np.asarray(zones, float) * (accel > -0.5)
+    straight = share > 0.5
+    cda, _ = mode_aero(car, share)
     resist = 0.5 * car.rho * cda * v_mid ** 2 + car.crr * m * G + m * G * grade
     f_req = m * accel + resist
     p_wheel = np.maximum(f_req, 0.0) * v_mid
@@ -168,17 +208,28 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
                      braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None) -> float:
-    """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap)."""
+    """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap). The
+    surplus spent - budget moves continuously with the threshold, since the speed kernel ends deployment where the
+    speed crosses it; bisection brackets the root and a secant step through the bracket's ends places it."""
     ds, grade = _path_steps(line, step_m)
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
-    lo, hi = 0.0, VMAX
-    for _ in range(iterations):
-        v_star = 0.5 * (lo + hi)
+
+    def surplus(v_star):
         tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads)
         spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
-        budget = min(float((tr["regen_kw"] * tr["t_step"]).sum() / 1e3), cap)
-        lo, hi = (v_star, hi) if spent < budget else (lo, v_star)
-    return lo
+        return spent - min(float((tr["regen_kw"] * tr["t_step"]).sum() / 1e3), cap)
+
+    lo, hi, f_lo, f_hi = 0.0, VMAX, None, None
+    for _ in range(iterations):
+        v_star = 0.5 * (lo + hi)
+        f = surplus(v_star)
+        if f < 0:
+            lo, f_lo = v_star, f
+        else:
+            hi, f_hi = v_star, f
+    if f_lo is None or f_hi is None or f_hi == f_lo:
+        return lo
+    return lo + (hi - lo) * -f_lo / (f_hi - f_lo)
 
 
 def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,

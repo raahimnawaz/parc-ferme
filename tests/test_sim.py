@@ -5,7 +5,7 @@ import pytest
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
 from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
-from parc_ferme.sim.lapsim import simulate, zone_mask
+from parc_ferme.sim.lapsim import deploy_threshold, kernel_args, simulate, zone_mask
 from parc_ferme.telemetry import lap_trace
 
 
@@ -40,6 +40,33 @@ def test_lap_is_energy_neutral_and_within_caps():
     assert lap.deploy_mj <= lap.harvest_mj + 0.05
     assert lap.harvest_mj <= car.rules["power_unit"]["harvest_per_lap_mj"] + 1e-9
     assert lap.trace.regen_kw.max() <= car.rules["power_unit"]["mgu_k_kw"] + 1e-6
+
+
+def test_threshold_spends_exactly_what_the_lap_harvests():
+    tr, car = stadium(), Car()
+    lap = simulate(tr, car, np.zeros(len(tr.s), bool))
+    assert lap.deploy_mj == pytest.approx(min(lap.harvest_mj, car.rules["power_unit"]["harvest_per_lap_mj"]), abs=1e-6)
+
+
+def test_lap_time_moves_continuously_with_the_deploy_threshold():
+    """Deployment ends where the speed crosses v*, not at the end of the segment it crosses in, so a 0.1 mm/s
+    change to v* moves lap time by microseconds (a segment switching whole would move it by milliseconds)."""
+    tr, car = stadium(), Car()
+    zones = np.zeros(len(tr.s), bool)
+    v0 = deploy_threshold(tr, car, zones)
+    laps = np.array([simulate(tr, car, zones, v0 + k * 1e-4).lap_time for k in range(-100, 101)])
+    assert np.abs(np.diff(laps)).max() < 1e-5
+    assert laps[0] > laps[-1]
+
+
+def test_a_segment_partly_in_straight_mode_mixes_the_two_modes():
+    car = Car()
+    share = np.array([0.0, 1.0, 0.25])
+    cla_c, cda_c, cla_z, cda_z = kernel_args(car, share)[:4]
+    assert np.array_equal(kernel_args(car, share > 0.5)[:4][2], np.r_[car.cla_corner, car.cla_straight, car.cla_corner])
+    assert np.array_equal(cda_z[:2], [car.cda_corner, car.cda_straight])
+    assert cda_z[2] == pytest.approx(0.75 * car.cda_corner + 0.25 * car.cda_straight)
+    assert np.array_equal(cla_c, np.full(3, car.cla_corner))
 
 
 def test_top_speed_never_exceeds_power_drag_balance():

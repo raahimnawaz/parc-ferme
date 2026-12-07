@@ -61,7 +61,9 @@ def periodic_basis(n: int, spacing_pts: int) -> np.ndarray:
 
 class OffsetLapTime:
     """Lap time of the path at offsets `a` from a reference track, built exactly as `line_from_offsets` builds the
-    final line (even arc-length resampling, then smoothing) but with a fixed point count so it varies smoothly."""
+    final line (even arc-length resampling, then smoothing) but with a fixed point count, and with each segment's
+    share of straight mode rather than a mask that flips as points move across a zone's end, so it varies
+    continuously."""
 
     def __init__(self, ref: Track, car: Car, zones: np.ndarray, v_star: float, n: int,
                  smooth_m: float = LINE_SMOOTH_M):
@@ -77,7 +79,7 @@ class OffsetLapTime:
         _, _, kappa = smoothed_geometry(xr, yr, step, self.smooth_m)
         ds = np.full(self.n, step)
         grade = (np.roll(zr, -1) - zr) / step
-        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone > 0.5), self.v_star), ds, kappa
+        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone), self.v_star), ds, kappa
 
     def time_and_steering(self, a: np.ndarray) -> tuple[float, float]:
         """Lap time and integrated squared curvature rate [1/m^3] for the same path."""
@@ -178,7 +180,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
     a = min_curvature_offsets(ref, car_width, margin)
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
     v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
-                                                    zones.astype(float), period=1.0) > 0.5)
+                                                    zones.astype(float), period=1.0))
     lap_time = OffsetLapTime(ref, car, zones, v_star, n=len(start.s))
     t0, start_steering = lap_time.time_and_steering(a)
     steer_w = STEERING_WEIGHT_S / start_steering
