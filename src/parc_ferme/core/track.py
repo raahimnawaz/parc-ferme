@@ -7,8 +7,9 @@ signed curvature and elevation.
 from dataclasses import dataclass, field, replace
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy import sparse
 from scipy.signal import savgol_filter
+from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 FEED_UNITS_PER_M = 10.0
@@ -120,25 +121,55 @@ def offset_bounds(track: Track, car_width: float, margin: float = 0.3) -> tuple[
     return np.minimum(-(track.width_right - half), 0.0), np.maximum(track.width_left - half, 0.0)
 
 
-def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3) -> np.ndarray:
-    """Offsets of the minimum-curvature path: the largest radius through every corner, ignoring the car."""
-    x, y = track.x, track.y
+def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, start: np.ndarray | None = None,
+                          free: np.ndarray | None = None) -> np.ndarray:
+    """Offsets of the minimum-curvature path: the largest radius through every corner, ignoring the car. Given
+    `start` and a `free` mask, only the free points move and the others keep their starting offsets. The path's
+    second differences are linear in the offsets, so this is a bounded linear least-squares problem, solved exactly."""
+    n = len(track.x)
     nx, ny = track.normals()
     lo, hi = offset_bounds(track, car_width, margin)
-    cx = np.roll(x, 1) - 2 * x + np.roll(x, -1)
-    cy = np.roll(y, 1) - 2 * y + np.roll(y, -1)
+    a0 = np.zeros(n) if start is None else np.asarray(start, float)
+    free = np.ones(n, bool) if free is None else np.asarray(free, bool)
+    d2 = sparse.diags([np.ones(n - 1), -2 * np.ones(n), np.ones(n - 1), [1.0], [1.0]], [-1, 0, 1, n - 1, 1 - n],
+                      format="csr")
+    m = sparse.vstack([d2 @ sparse.diags(nx), d2 @ sparse.diags(ny)]).tocsc()
+    b = np.r_[d2 @ track.x, d2 @ track.y] + m[:, ~free] @ a0[~free]
+    a = a0.copy()
+    a[free] = bounded_least_squares(m[:, free], b, lo[free], hi[free], a0[free])
+    return a
 
-    def objective(a):
-        px, py = a * nx, a * ny
-        dx = cx + np.roll(px, 1) - 2 * px + np.roll(px, -1)
-        dy = cy + np.roll(py, 1) - 2 * py + np.roll(py, -1)
-        lx = np.roll(dx, 1) - 2 * dx + np.roll(dx, -1)
-        ly = np.roll(dy, 1) - 2 * dy + np.roll(dy, -1)
-        return float(np.sum(dx * dx + dy * dy)), 2.0 * (nx * lx + ny * ly)
 
-    res = minimize(objective, np.zeros(len(x)), jac=True, method="L-BFGS-B",
-                   bounds=list(zip(lo, hi, strict=True)), options={"maxiter": 5000})
-    return res.x
+def bounded_least_squares(m, b, lo: np.ndarray, hi: np.ndarray, x0: np.ndarray) -> np.ndarray:
+    """argmin |m x + b|^2 subject to lo <= x <= hi, by a primal active-set method with sparse solves of the normal
+    equations. The problem is badly conditioned along the track, where L-BFGS-B stops short of the optimum."""
+    h = (m.T @ m).tocsc()
+    g = m.T @ b
+    x = np.clip(x0, lo, hi)
+    at_lo, at_hi = x <= lo, x >= hi
+    tol = 1e-12 * max(1.0, float(np.abs(g).max()))
+    for _ in range(10 * len(x) + 100):
+        free = ~(at_lo | at_hi)
+        p = np.zeros_like(x)
+        if free.any():
+            p[free] = spsolve(h[free][:, free], -(h @ x + g)[free])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = np.where(p < 0, (lo - x) / p, np.where(p > 0, (hi - x) / p, np.inf))
+        ratio[~free] = np.inf
+        alpha = min(1.0, float(ratio.min()))
+        x = np.clip(x + alpha * p, lo, hi)
+        if alpha < 1.0:
+            hit = free & (ratio <= alpha)
+            at_lo |= hit & (p < 0)
+            at_hi |= hit & (p > 0)
+            continue
+        grad = h @ x + g
+        mult = np.where(at_lo, grad, np.where(at_hi, -grad, np.inf))
+        i = int(np.argmin(mult))
+        if mult[i] >= -tol:
+            return x
+        at_lo[i] = at_hi[i] = False
+    raise RuntimeError("bounded least squares did not converge")
 
 
 LINE_SMOOTH_M = 16.0

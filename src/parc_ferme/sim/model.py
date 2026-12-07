@@ -32,8 +32,12 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
     return np.interp(line.s / line.length, ref.s / ref.length, mask_ref.astype(float), period=1.0) > 0.5
 
 
-def circuit_model(s: Session, car: Car, laps: pd.DataFrame | None = None) -> CircuitModel:
-    """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`."""
+def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
+                  guard: dict[int, float] | None = None) -> CircuitModel:
+    """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
+    with no car, the minimum-curvature line, which no car's performance shapes. `guard` maps the corners whose
+    lowest speeds straightening the straight-mode zones may not move to the distance [m] from each one's marker to
+    the window it is measured in (default: every corner, on its marker)."""
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
@@ -44,23 +48,30 @@ def circuit_model(s: Session, car: Car, laps: pd.DataFrame | None = None) -> Cir
     zones_ref = zone_mask(ref, dict(zip(c.number.astype(int), s_ref, strict=True)),
                           rules()["active_aero"]["zones"][str(s.meta["circuit_key"])])
     width = rules()["dimensions"]["width_m"]
-    best = min_time_line(ref, car, zones_ref, width)
-    mc = best.min_curvature
-    line = best.line
+    fractions = {int(n): float(ref.lap_distance(x) / ref.length) for n, x in zip(c.number, s_ref, strict=True)}
+    if car is None:
+        mc = line = T.racing_line(ref, width)
+        evaluations = 0
+    else:
+        held = dict.fromkeys(fractions, 0.0) if guard is None else guard
+        best = min_time_line(ref, car, zones_ref, width,
+                             corners=[(fractions[n] + off / ref.length) % 1.0 for n, off in held.items()])
+        mc, line, evaluations = best.min_curvature, best.line, best.evaluations
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)
     stats |= {
         "width_matched_share": matched,
         "speed_integrated_lap_m": float(lap_distances(s, laps).median()),
         "min_curvature_line_m": mc.length,
-        "min_curvature_lap_s": simulate(mc, car, _on_line(mc, ref, zones_ref)).lap_time,
+    }
+    if car is not None:
+        stats["min_curvature_lap_s"] = simulate(mc, car, _on_line(mc, ref, zones_ref)).lap_time
+    stats |= {
         "racing_line_m": line.length,
-        "line_search_evaluations": best.evaluations,
+        "line_search_evaluations": evaluations,
         "straight_mode_share": float(zones.mean()),
     }
-    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)),
-                        {int(n): float(ref.lap_distance(x) / ref.length) for n, x in zip(c.number, s_ref, strict=True)},
-                        zones, stats)
+    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)), fractions, zones, stats)
 
 
 @dataclass

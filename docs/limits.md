@@ -67,7 +67,7 @@ including the switch between straight and corner mode.
 
 **Evidence at Barcelona.** The fitted field car misses corner minimum speeds by 10.3 km/h rms on the page, but the
 windows at Turns 2, 5, 8 and 11 held no apex, so those targets were braking-zone speeds. With each window on the
-field's own apex the misfit is 8.7 km/h, 17 km/h fast at Turn 1 and 9 to 13 km/h slow at Turns 12 and 14. Both are
+field's own apex the misfit is 9.3 km/h, 15 km/h fast at Turn 1 and 8 to 18 km/h slow at Turns 5, 12 and 14. Both are
 single draws of a line search that is not yet reproducible (README roadmap step 1b). Straight-line braking plateaus
 at about 3.5 g above 250 km/h, consistent with the wings still closing from straight mode.
 

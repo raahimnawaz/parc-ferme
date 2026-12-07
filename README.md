@@ -76,8 +76,8 @@ band is marked unbenched.
 
 **Lap sim.** The fitted field car misses corner minimum speeds by 10.3 km/h rms on the page. Four of its corner
 windows held no apex, so those targets were braking-zone speeds. With each window on the field's own apex (not yet
-on the page), Turns 2, 8, 11 and 13 drop out and the misfit is 8.7 km/h: the sim is 17 km/h fast at Turn 1 and 9 and
-13 km/h slow at Turns 12 and 14. Each of these is one draw of a line search that stops in local optima. On the
+on the page), Turns 2, 8, 11 and 13 drop out and the misfit is 9.3 km/h: the sim is 15 km/h fast at Turn 1 and 8, 9
+and 18 km/h slow at Turns 5, 12 and 14. Each of these is one draw of a line search that stops in local optima. On the
 page's windows the fit's starting guess alone moves the misfit between 10.3 and 13.7 km/h. Roadmap step 1b makes
 the search reproducible, then steps 2 and 4 go after the misfit.
 

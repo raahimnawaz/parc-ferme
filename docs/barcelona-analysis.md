@@ -59,13 +59,15 @@ truth 93% of the time. The split into tyre grip and downforce is in
 but only by assuming mechanical grip holds steady while teams change wing level from circuit to circuit; see
 [model limits](limits.md) for that and for what the feed can't separate in S4–S7.
 
-The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones, at the race's air density,
-on the minimum-time line re-searched twice as the car fit changes. Each corner's window is centred on the field's own
-apex. Turns 2 and 8 share Turns 1 and 7's apex, Turns 11 and 13 show none near their markers and Turn 6 is taken
-flat, so nine corners are fitted: mu 1.68 and ClA 3.49 m², with a misfit of 8.7 km/h rms. The sim is too fast at Turn 1 (+17 km/h) and too
-slow at Turns 12 and 14 (−9 and −13), in the section rebuilt since the width survey, where the widths are the
-database median. These figures are one draw: the line search stops in local optima, and the fit's starting guess
-alone moved the misfit on the earlier windows between 10.3 and 13.7 km/h (README roadmap step 1b).
+The field's absolute grip is fitted so the sim's corner minimum speeds match the real ones, at the race's air density.
+Each corner's window is centred on the field's own apex. Turns 2 and 8 share Turns 1 and 7's apex, Turns 11 and 13
+show none near their markers and Turn 6 is taken flat, so nine corners are fitted. The fit starts on the
+minimum-curvature line, which no car shapes, is repeated on the minimum-time line searched for that car, and the line
+is then searched once more for the result, which drives it: mu 1.65 and ClA 3.59 m², with a misfit of 9.3 km/h rms.
+The sim is too fast at Turn 1 (+15 km/h) and too slow at Turn 5 (−8) and at Turns 12 and 14 (−9 and −18), in the
+section rebuilt since the width survey, where the widths are the database median. These figures are one draw: the
+line search stops in local optima, and the fit's starting guess alone moved the misfit on the earlier windows between
+10.3 and 13.7 km/h (README roadmap step 1b).
 
 ### Telemetry checks
 
