@@ -98,3 +98,76 @@ Errors are mean signed errors, each section over its own timed laps. Speeds and 
 **Confining deployment also recovers less.** The confined lap recovers 3.89 MJ against 4.04. It recovers more where it brakes off the straights it now deploys on, on the approach to Turn 4 and the back straight (by 0.08 and 0.05 MJ). It recovers less in T1–T3, Turn 9, T10–T12 and Turns 13–14 (by 0.05 to 0.08 MJ each), whose braking zones it now reaches from exits without deployment. So it spends 0.16 MJ a lap more than it recovers. A third replay that spends only what it recovers (3.88 MJ) moves no section by more than 0.04 s and the lap by 0.05 s, and changes nothing above. No lap leaves the 4 MJ battery window: the stored charge swings by at most 1.38 MJ in a lap, against 1.11 MJ for the race replay.
 
 **What deployment doesn't explain in Turns 13–14.** After the move, the unseen drivers' laps are still 0.14 s fast there (the final stints' 0.02 s). On draw 0 the race replay reaches the section's entry gate, 151 m before Turn 13's apex, at 196 km/h, and 178 km/h with the energy moved. The drivers' speed trace gives 154 km/h. Speed may be changing fast at that gate, so a small offset between the position and speed feeds would move the observed figure. It isn't checked.
+
+## 3. A rear-axle traction limit, without the relocation
+
+The lap sim's car is a point mass: out of a corner it can push with all four tyres, up to whatever grip cornering leaves. The power unit drives only the rear axle. This test caps the drive force at what the rear axle can carry and leaves deployment as the race replay has it, anywhere below v*. The rear axle carries its share of the weight and of the downforce, plus the load the drive force itself moves rearward (centre-of-gravity height over wheelbase). Its friction circle also carries its share of the cornering force, which steady yaw balance puts at its share of the weight. It uses the team's fitted grip coefficient, the same as the front. The rear shares of the weight (0.54) and of the downforce (0.55) and the centre-of-gravity height (0.28 m) are estimates, the ones the experimental two-track car on branch `qss-mpcc` uses. The wheelbase is the rules' 3.4 m maximum (secondary source). The lap sim runs the limit only when a lap is given a `RearAxle` (`simulate(..., axle=RearAxle())`). Without one, the draw-0 backtest writes the same files as after step 1, byte for byte.
+
+**The bench.** Before Barcelona, `python -m parc_ferme.bench.traction` runs the limit on a synthetic 3,060 m circuit with six corners of 25 to 250 m radius, turning 30° to 120°. Its pass conditions are that with the limit the drive force read back from the speeds never exceeds the rear axle's grip, that the limit binds somewhere, and that the energy-neutral lap still spends what it harvests. It passes.
+
+| Synthetic circuit | |
+|---|---:|
+| Largest drive force read back, as a share of the rear axle's grip | 1 (to 1e-14) |
+| Where the limit binds | 83 of 1,530 segments, 78 to 186 km/h |
+| Largest demand the point-mass car makes of the rear axle, as a share of its grip | 1.58 (above 1 on 4.1% of the lap) |
+| Speed above which power, not the rear axle, limits the drive on a straight in corner mode | 120 km/h on the engine, 175 km/h with the MGU-K |
+| Cost at one fixed v* (deploying everywhere) | 0.64 s |
+| Cost with v* re-solved to spend what the lap harvests | 0.30 s (0.27 to 0.39 s over the estimates' ranges) |
+| Energy-neutral lap, spent minus harvested | 2e-10 MJ |
+
+The ranges move each estimate alone: rear weight share 0.52 to 0.56, rear downforce share 0.50 to 0.60, centre-of-gravity height 0.25 to 0.32 m. Under the energy-neutral rule the limit costs half what it costs at a fixed v*, because the energy the exits can no longer use is spent higher up the straights (v* rises from 207 to 217 km/h).
+
+A third pass condition was dropped after the first bench run and before any Barcelona replay with the limit: that at one fixed v* the limit only removes speed. It failed on 6 of the 1,530 points, which ended up faster with the limit by at most 0.0015 km/h. It tests the integrator, not the limit. Where the point-mass car rides its corner limit, cornering leaves it no grip to drive with, but a car just below that limit has some, growing with the square root of the gap. So a slightly slower entry to one explicit step can give a faster exit. The bench reports these points instead.
+
+**Barcelona.** The replays are the same as in step 2: every lap the release scored, on all eight draws, nothing fitted to lap time, and the unchanged replay matching the backtest's race replay exactly on every lap and section. Each lap spends what it harvests, as the race replay does. A second run holds each lap at what the race replay deployed and moves no time below by more than 0.011 s.
+
+| Unseen drivers, 279 laps | Race-conditions replay | With the rear-axle limit |
+|---|---:|---:|
+| v*, median | 239 km/h | 256 km/h |
+| Deployed per lap | 4.04 MJ | 4.02 MJ |
+| Speed at the line (drivers 301 km/h) | 283 km/h | 286 km/h |
+| Error, line to Turn 1 braking | +0.44 s (+0.43 to +0.45) | +0.39 s (+0.38 to +0.41) |
+| Error, Turns 13–14 | −0.44 s (−0.48 to −0.42) | −0.36 s (−0.40 to −0.33) |
+| Error, Turn 9 | −0.22 s (−0.27 to −0.17) | −0.21 s (−0.28 to −0.17) |
+| Error, approach to Turn 4 | −0.14 s | −0.16 s |
+| Error, back straight | +0.08 s | +0.03 s |
+| Error, run to finish | +0.05 s | +0.01 s |
+| Error, T1–T3 | +0.01 s | +0.18 s |
+| Error, T4 | +0.08 s | +0.13 s |
+| Error, T5–T6 | −0.02 s | +0.30 s |
+| Error, T7–T8 | −0.04 s | +0.19 s |
+| Error, T10–T12 | +0.00 s | +0.29 s |
+| Sum of the eleven sections' absolute errors | 1.53 s | 2.25 s |
+| Error, whole lap | −0.20 s (−0.31 to −0.09) | +0.79 s (+0.66 to +0.96) |
+| Mean absolute error, whole lap | 0.901 s | 1.109 s |
+
+**The limit doesn't remove the exit gains.** It takes 0.09 s off the Turns 13–14 gain, a fifth of it, and nothing off Turn 9's, on every draw. The three fast sections together (approach to Turn 4, Turn 9 and Turns 13–14) go from −0.80 to −0.73 s. The main straight gains 0.05 s on every draw, a tenth of its deficit, and not from the limit itself. The limit keeps energy from the slow exits (0.29 MJ in T1–T3, 0.33 MJ in T10–T12), and the energy-neutral rule spends it higher up the speed range: v* rises by 17 km/h, and deployment grows on the back straight (+0.20 MJ), on the approach to Turn 4 (+0.09 MJ) and through Turns 13–14 (+0.28 MJ), which offsets part of the limit's effect there. On the final stints (195 laps) the pattern is the same. Turns 13–14 go from −0.34 to −0.25 s, Turn 9 stays at −0.12 s, the line to Turn 1 braking goes from +0.43 to +0.39 s, and the lap from +0.48 to +1.50 s.
+
+**It breaks the sections the replay already had right.** The five slow-corner sections were within 0.08 s without it. With it, each is 0.13 to 0.30 s slow on every draw, and the lap turns 0.79 s slow on unseen drivers. The race replay's straight-mode drag is chosen by training-lap error from 0.6 to 1.0 times the nominal 0.80 m². It sits at the top, the nominal value, on all eight draws, so the limit wasn't tested against a drag that had absorbed a missing traction limit. Choosing the drag again with the limit on would move it down the grid and speed up the straights. That is a fit to lap time, which the brief rules out, and drag waits for the CFD surrogate, so it isn't run.
+
+**The result doesn't hang on the estimates.** On draw 0, each estimate moved alone to the ends of its range:
+
+| Draw 0, unseen drivers | Whole lap | Line to Turn 1 braking | Turns 13–14 | Turn 9 | Sum of section errors |
+|---|---:|---:|---:|---:|---:|
+| No limit | −0.09 s | +0.45 s | −0.44 s | −0.19 s | 1.49 s |
+| Limit as built | +0.96 s | +0.40 s | −0.36 s | −0.19 s | 2.33 s |
+| Rear weight share 0.52 / 0.56 | +1.02 / +0.90 s | +0.39 / +0.40 s | −0.36 / −0.36 s | −0.18 / −0.19 s | 2.40 / 2.26 s |
+| Rear downforce share 0.50 / 0.60 | +1.38 / +0.72 s | +0.40 / +0.40 s | −0.27 / −0.39 s | −0.18 / −0.19 s | 2.49 / 2.18 s |
+| Centre-of-gravity height 0.25 / 0.32 m | +1.10 / +0.78 s | +0.39 / +0.40 s | −0.34 / −0.38 s | −0.18 / −0.19 s | 2.42 / 2.20 s |
+
+No setting takes the Turns 13–14 gain below 0.27 s or the main-straight deficit below 0.39 s, and every setting makes the lap and the sum of section errors worse. The setting that does most for Turns 13–14, the least rear downforce, makes the lap 1.38 s slow.
+
+**The drivers' throttle agrees only in part.** The sim's throttle is the share of available power it uses, so where the limit binds it reads part throttle. The drivers' channel is pedal position, and an engine map can deliver less than full torque at full pedal in the low gears, so full pedal doesn't prove full power. This is a rough check (estimated).
+
+| Time at 95% throttle or more, unseen drivers | Race replay | With the limit | Drivers |
+|---|---:|---:|---:|
+| T1–T3 | 15% | 4% | 8% |
+| T5–T6 | 33% | 25% | 43% |
+| T7–T8 | 36% | 18% | 21% |
+| T9 | 32% | 22% | 31% |
+| T10–T12 | 6% | 2% | 6% |
+| T13–T14 | 52% | 36% | 42% |
+
+In T7–T8 and Turns 13–14 the drivers spend less of the section at full pedal than the replay does, as a traction limit would make them, and in Turns 13–14 the limit overshoots. In T5–T6, Turn 9 and T10–T12 the limit moves the sim away from the drivers, who are at full pedal at least as often as the replay without it.
+
+**Reading.** A rear-axle limit that shares the team's grip coefficient with the front axle is too tight out of the slow corners. Even at its tightest it leaves most of the Turns 13–14 gain and all of Turn 9's. Real rear tyres are wider than the fronts, which would give the rear axle more grip per unit of load than this model does (estimated, not tested). A per-axle tyre model is S8's job. Step 2's reading stands: the main-straight deficit and the Turns 13–14 gain move together when the energy moves, and barely when traction is limited. The limit stays off. `python -m parc_ferme.bench.energy_split` now also runs the `traction` and `traction_same_energy` replays, and reports each section's full-throttle share beside the drivers'.

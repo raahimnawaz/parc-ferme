@@ -36,6 +36,18 @@ def test_straights_only_replays_deploy_inside_the_zones_and_spend_their_budget()
     assert own.deploy_mj == pytest.approx(own.harvest_mj, abs=1e-6)
 
 
+def test_traction_replays_drive_through_the_rear_axle_and_spend_their_budget():
+    cal, line, zones = race_setup()
+    lap = SimpleNamespace(team="field", tyre_age=6., lap_number=40)
+    anywhere = energy_split.replay(cal, line, zones, lap, CONDITIONS)
+    capped = energy_split.replay(cal, line, zones, lap, CONDITIONS, traction=True)
+    same = energy_split.replay(cal, line, zones, lap, CONDITIONS, traction=True, budget_mj=anywhere.deploy_mj)
+    assert capped.deploy_mj == pytest.approx(capped.harvest_mj, abs=1e-6)
+    assert same.deploy_mj == pytest.approx(anywhere.deploy_mj, abs=1e-6)
+    part = (capped.trace.throttle < 95) & (capped.trace.wheel_brake_kw == 0)
+    assert part.sum() > ((anywhere.trace.throttle < 95) & (anywhere.trace.wheel_brake_kw == 0)).sum()
+
+
 def test_section_totals_close_on_the_lap_and_the_line_speed_wraps():
     cal, line, zones = race_setup()
     lap = energy_split.replay(cal, line, zones, SimpleNamespace(team="field", tyre_age=6., lap_number=40), CONDITIONS)
@@ -45,6 +57,8 @@ def test_section_totals_close_on_the_lap_and_the_line_speed_wraps():
     assert sections.time_s.sum() == pytest.approx(lap.lap_time, rel=1e-12)
     assert sections.deploy_mj.sum() == pytest.approx(lap.deploy_mj, rel=1e-12)
     assert sections.regen_mj.sum() == pytest.approx(lap.harvest_mj, rel=1e-12)
+    full = (lap.trace.t_step * (lap.trace.throttle >= 95)).sum()
+    assert 0 < sections.full_throttle_s.sum() == pytest.approx(full, rel=1e-12)
     tr = lap.trace
     first, last = tr.iloc[0], tr.iloc[-1]
     expected = last.v_kph + (first.v_kph - last.v_kph) * (line.length - last.distance) / (
@@ -55,10 +69,13 @@ def test_section_totals_close_on_the_lap_and_the_line_speed_wraps():
 def test_section_errors_are_averaged_over_each_sections_own_timed_laps():
     sections = pd.DataFrame({"driver_number": [1, 1, 2, 2], "lap_number": [5, 5, 5, 5], "policy": "anywhere",
                              "section": ["a", "b", "a", "b"], "time_s": [10., 20., 11., 21.],
-                             "deploy_mj": [.1, .2, .3, .4], "regen_mj": 0.})
+                             "deploy_mj": [.1, .2, .3, .4], "regen_mj": 0., "full_throttle_s": [5., 10., 11., 0.]})
     observed = pd.DataFrame({"driver_number": [1, 1, 2, 2], "lap_number": [5, 5, 5, 5], "section": ["a", "b", "a", "b"],
-                             "observed_s": [9., np.nan, 10.5, 20.], "split": "driver"})
+                             "observed_s": [9., np.nan, 10.5, 20.], "split": "driver",
+                             "full_throttle_pct": [40., 50., np.nan, 30.]})
     table = energy_split.section_errors(sections, observed).set_index("section")
     assert table.loc["a", "error_s"] == pytest.approx(.75) and table.loc["a", "timed"] == 2
     assert table.loc["b", "error_s"] == pytest.approx(1.) and table.loc["b", "timed"] == 1
     assert table.loc["b", "deploy_mj"] == pytest.approx(.4)
+    assert table.loc["a", "full_throttle_pct"] == pytest.approx(75.) and table.loc["b", "full_throttle_pct"] == 0.
+    assert table.loc["a", "observed_full_throttle_pct"] == pytest.approx(40.)

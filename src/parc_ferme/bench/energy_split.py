@@ -1,8 +1,8 @@
 """Is the race replay's error a battery-allocation error? Replays Barcelona's scored held-out laps from a
-backtest's saved setup: as the backtest does, with the MGU-K deploying below v* anywhere on the lap, and with it
-allowed to deploy only inside the straight-mode zones, spending the same energy the first replay spent on that lap.
-A third replay confines deployment the same way but spends what that lap harvests. All three run under the same
-speed cap, and nothing is fitted to lap time.
+backtest's saved setup: as the backtest does, with the MGU-K deploying below v* anywhere on the lap; with it allowed
+to deploy only inside the straight-mode zones (step 2); and with the drive force limited to the rear axle's grip
+(step 3). Each confined or limited replay runs twice: spending what its own lap harvests, and spending the energy
+the first replay spent on that lap. All run under the same speed cap, and nothing is fitted to lap time.
 
     python -m parc_ferme.bench.energy_split OUT BACKTEST [BACKTEST ...]     one backtest folder per line-search draw
 """
@@ -19,24 +19,27 @@ import pandas as pd
 from ..core.car import rules
 from ..sim.barcelona import fuel, load_setup
 from ..sim.barcelona_sections import segment_sums
-from ..sim.lapsim import simulate
+from ..sim.lapsim import RearAxle, simulate
 
 LAP = ["driver_number", "lap_number"]
-POLICIES = ("anywhere", "straights", "straights_own_harvest")
+POLICIES = {"anywhere": {}, "straights": {"straights_only": True, "same_energy": True},
+            "straights_own_harvest": {"straights_only": True}, "traction": {"traction": True},
+            "traction_same_energy": {"traction": True, "same_energy": True}}
 
 
-def replay(cal, line, zones, lap, conditions, *, straights_only=False, budget_mj=None):
-    """One lap's race-conditions replay, as the backtest runs it or with deployment confined to the zones, spending
-    what the lap harvests or `budget_mj`."""
+def replay(cal, line, zones, lap, conditions, *, straights_only=False, traction=False, budget_mj=None):
+    """One lap's race-conditions replay, as the backtest runs it, with deployment confined to the zones, or with the
+    rear axle limiting the drive, spending what the lap harvests or `budget_mj`."""
     line, car, brakes, steps, loads = cal.setup(line, lap.team, lap.tyre_age, fuel(lap.lap_number), revision="race",
                                                 conditions=conditions)
     if straights_only:
         loads = replace(loads, deploy_map=np.asarray(zones, float))
-    return simulate(line, car, zones, braking_model=brakes, step_m=steps, loads=loads, budget_mj=budget_mj)
+    return simulate(line, car, zones, braking_model=brakes, step_m=steps, loads=loads, budget_mj=budget_mj,
+                    axle=RearAxle() if traction else None)
 
 
 def sections(lap, length, gates):
-    """Time [s], MGU-K deployment and recovery [MJ] in each section."""
+    """Time [s], MGU-K deployment and recovery [MJ] and time at 95% throttle or more [s] in each section."""
     tr = lap.trace
 
     def total(increments):
@@ -44,7 +47,8 @@ def sections(lap, length, gates):
 
     return pd.DataFrame({"section": gates.section.to_numpy(), "time_s": total(tr.t_step),
                          "deploy_mj": total(tr.deploy_kw * tr.t_step / 1e3),
-                         "regen_mj": total(tr.regen_kw * tr.t_step / 1e3)})
+                         "regen_mj": total(tr.regen_kw * tr.t_step / 1e3),
+                         "full_throttle_s": total(tr.t_step * (tr.throttle >= 95))})
 
 
 def line_speed(lap, length):
@@ -53,7 +57,7 @@ def line_speed(lap, length):
 
 
 def run(folder):
-    """Both replays of every lap the backtest scores against the release: a lap table and a section table."""
+    """The replays of every lap the backtest scores against the release: a lap table and a section table."""
     folder = Path(folder)
     cal, line, zones = load_setup(folder / "setup.npz")
     gates = pd.read_csv(folder / "section_geometry.csv")
@@ -64,17 +68,18 @@ def run(folder):
     for r in laps.itertuples():
         weather = conditions.loc[(r.driver_number, r.lap_number)]
         budget = None
-        for policy in POLICIES:
+        for policy, options in POLICIES.items():
             key = dict(driver_number=r.driver_number, lap_number=r.lap_number, policy=policy)
+            same = options.get("same_energy", False)
             try:
-                lap = replay(cal, line, zones, r, weather, straights_only=policy != "anywhere",
-                             budget_mj=budget if policy == "straights" else None)
+                lap = replay(cal, line, zones, r, weather, straights_only=options.get("straights_only", False),
+                             traction=options.get("traction", False), budget_mj=budget if same else None)
             except ValueError as error:
                 if policy == "anywhere" or "battery window" not in str(error):
                     raise
                 lap_rows.append(key | {"battery_window_exceeded": True})
                 continue
-            target = budget if policy == "straights" else min(lap.harvest_mj, cap)
+            target = budget if same else min(lap.harvest_mj, cap)
             budget = lap.deploy_mj if policy == "anywhere" else budget
             lap_rows.append(key | {"battery_window_exceeded": False, "lap_time": lap.lap_time,
                                    "deploy_mj": lap.deploy_mj, "target_mj": target, "harvest_mj": lap.harvest_mj,
@@ -85,12 +90,17 @@ def run(folder):
 
 
 def section_errors(sections, observed):
-    """Mean signed error of each section over its own timed laps, with the mean energy flows on those laps."""
-    t = sections.merge(observed[[*LAP, "section", "observed_s"]], on=[*LAP, "section"], validate="many_to_one")
-    t = t.dropna(subset=["observed_s"]).assign(error_s=lambda d: d.time_s - d.observed_s)
+    """Mean signed error of each section over its own timed laps, with the mean energy flows and full-throttle
+    shares on those laps (the drivers' share where their pedal trace covers the section)."""
+    drivers = observed[[*LAP, "section", "observed_s", "full_throttle_pct"]].rename(
+        columns={"full_throttle_pct": "observed_full_throttle_pct"})
+    t = sections.merge(drivers, on=[*LAP, "section"], validate="many_to_one").dropna(subset=["observed_s"])
+    t = t.assign(error_s=t.time_s - t.observed_s, full_throttle_pct=100 * t.full_throttle_s / t.time_s)
     return (t.groupby("section", sort=False)
             .agg(timed=("error_s", "size"), error_s=("error_s", "mean"), mae_s=("error_s", lambda e: e.abs().mean()),
-                 deploy_mj=("deploy_mj", "mean"), regen_mj=("regen_mj", "mean"))
+                 deploy_mj=("deploy_mj", "mean"), regen_mj=("regen_mj", "mean"),
+                 full_throttle_pct=("full_throttle_pct", "mean"),
+                 observed_full_throttle_pct=("observed_full_throttle_pct", "mean"))
             .reset_index())
 
 
@@ -153,8 +163,11 @@ def main(out, folders):
             for section in r[0]["sections"]:
                 e = np.array([x["sections"][section]["error_s"] for x in r])
                 d = np.array([x["sections"][section]["deploy_mj"] for x in r])
+                f = np.array([x["sections"][section]["full_throttle_pct"] for x in r])
+                o = r[0]["sections"][section]["observed_full_throttle_pct"]
                 print(f"   {section:22s} timed {r[0]['sections'][section]['timed']:4d}  error {e.mean():+.3f} "
-                      f"({e.min():+.3f} to {e.max():+.3f})  deploy {d.mean():.3f} MJ")
+                      f"({e.min():+.3f} to {e.max():+.3f})  deploy {d.mean():.3f} MJ  full throttle {f.mean():5.1f}% "
+                      f"(drivers {o:5.1f}%)")
 
 
 if __name__ == "__main__":
