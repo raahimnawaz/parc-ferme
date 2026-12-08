@@ -120,6 +120,16 @@ def barca_draw_scores(args) -> int:
     return 0
 
 
+def barca_t1_diagnosis(args) -> int:
+    from .bench.t1_diagnosis import run
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    root = BACKTEST_DIR.parent/"paired_draws"
+    run(Session(RACE), root, args.seed)
+    print(f"Braking and path diagnostics written to {root/f'seed-{args.seed}'/'diagnosis'}")
+    return 0
+
+
 def barca_t1_braking(args) -> int:
     from .bench.t1_braking import run
     from .sim.barcelona import BACKTEST_DIR, RACE
@@ -588,6 +598,9 @@ def main(argv=None) -> int:
     draw_scores = sub.add_parser("barca-draw-scores", help="compare completed line draws on identical held-out laps")
     draw_scores.add_argument("seeds", type=int, nargs="+")
     draw_scores.set_defaults(func=barca_draw_scores)
+    diagnosis = sub.add_parser("barca-t1-diagnosis", help="isolate braking and path errors on frozen Barcelona laps")
+    diagnosis.add_argument("--seed", type=int, required=True)
+    diagnosis.set_defaults(func=barca_t1_diagnosis)
     braking = sub.add_parser("barca-t1-braking", help="predict T1 braking from each lap's measured approach speed")
     braking.set_defaults(func=barca_t1_braking)
     hybrid = sub.add_parser("barca-hybrid", help="drive the full Barcelona hybrid lap and score its eleven sections")

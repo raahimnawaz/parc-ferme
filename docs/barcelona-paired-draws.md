@@ -76,7 +76,7 @@ Both simulations ran faster than the measured median lap. The hybrid added about
 
 ## Next test
 
-Keep QSS as the Barcelona T1–T2 baseline. On training laps, test whether an earlier brake application and a measured brake-release profile can reproduce the approach to 180 km/h and the speed at the shared apex. Hold the line and car fixed for that test. Freeze the change before evaluating it on another reserved stint or circuit. Keep the hybrid's whole-lap result as a separate benchmark, and defer CFD.
+The brake-onset and path tests are complete. Matching each measured brake mark left the QSS apex error unchanged. Constraining the hybrid to the QSS path lowered its apex speed by 6.8 km/h. The next test uses independent position and brake measurements on a fresh stint. [T1 error diagnosis](barcelona-t1-error.md)
 
 ## Reproduce
 

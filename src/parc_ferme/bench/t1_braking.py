@@ -42,7 +42,7 @@ def braking_metrics(distance, speed, time, brake, start, apex, *, telemetry):
             "apex_kph": 3.6*np.interp(apex, distance, speed)}
 
 
-def measured(session, model, held, start, apex):
+def measured(session, model, held, start, apex, *, metrics=braking_metrics):
     samples = placed_samples(session.car_data, session.location, held, model.line, max_location_gap_s=MAX_GAP_S)
     samples["d"] = model.line.lap_distance(samples.s.to_numpy())
     rows = []
@@ -72,12 +72,14 @@ def measured(session, model, held, start, apex):
             not ((dt > 0) & (dt <= MAX_GAP_S) & (delta > 0) & (delta <= max_travel_m(dt))).all()
             or brake[0] or brake[1]):
             continue
-        row.update(braking_metrics(dist, vel, clock, brake/100, start, apex, telemetry=True))
-    records = pd.DataFrame(rows, columns=[*LAP_KEY, "input_kph", "bracket_lo_m", "bracket_hi_m", *METRICS])
+        row.update(metrics(dist, vel, clock, brake/100, start, apex, telemetry=True))
+    records = pd.DataFrame(rows)
+    base = [*LAP_KEY, "input_kph", "bracket_lo_m", "bracket_hi_m", *METRICS]
+    records = records.reindex(columns=list(dict.fromkeys([*base, *records.columns])))
     return held[[*LAP_KEY, "split"]].merge(records, on=LAP_KEY, how="left", validate="one_to_one")
 
 
-def qss_predictor(model, car, lap, start, apex):
+def qss_predictor(model, car, lap, start, apex, *, metrics=braking_metrics):
     line = model.line
     d = line.lap_distance(line.s)
     idx = np.flatnonzero((d >= start-1e-7) & (d <= apex+220))
@@ -87,15 +89,15 @@ def qss_predictor(model, car, lap, start, apex):
     ds = np.full(len(idx), line.ds)
     cap = np.interp(dist[-1], lap.trace.distance, lap.trace.v_kph)/3.6
     args = kernel_args(car, zones)
-    def predict(kph):
+    def predict(kph, utilisation=1.):
         v = qss_speed(k, grade, ds, *args, lap.deploy_below_kph/3.6,
-                      two_track=TwoTrack(), boundaries=(kph/3.6, cap))
+                      two_track=TwoTrack(), boundaries=(kph/3.6, cap), brake_utilisation=utilisation)
         dt = 2*np.diff(dist)/(v[:-1]+v[1:])
         accel = np.diff(v)/dt
         cda, _ = car.aero(zones[:-1] & (accel > -.5))
         force = car.mass*(accel+G*(car.crr+grade[:-1])) + .5*car.rho*cda*((v[:-1]+v[1:])/2)**2
         brake = np.r_[force < -car.mass*G*BRAKE_FORCE_G, False]
-        return braking_metrics(dist, v, np.r_[0., dt.cumsum()], brake, start, apex, telemetry=False)
+        return metrics(dist, v, np.r_[0., dt.cumsum()], brake, start, apex, telemetry=False)
     return predict
 
 

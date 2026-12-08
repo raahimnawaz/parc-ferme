@@ -136,7 +136,7 @@ flowchart LR
 | 8 | Brakes and anomalies (S7, S10) | Braking energy per zone, a brake load index, and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
 | 9 | **Forward simulation** | Sample each team's car from its uncertainty and drive the next circuit before it runs | Published before the race, scored after |
 
-**Next Barcelona test.** Keep QSS as the T1–T2 baseline. Test an earlier braking onset and a measured release profile on training laps, with the same line and car. The three-draw hybrid reduced whole-lap error by 1.31 s but added about 7 km/h to T1 apex-speed error on the same braking-test laps. [Braking and section results](docs/barcelona-paired-draws.md)
+**Barcelona T1–T2.** Matching the measured brake mark left QSS apex speeds unchanged. Holding the hybrid to the QSS line removed 6.8 km/h of apex speed on the same 315 held-out laps. The next discriminating test is a fresh stint with an independently measured path and brake input. The full-lap hybrid remains a separate benchmark. [Error diagnosis and tests](docs/barcelona-t1-error.md)
 
 ### Drag and battery validation across circuits
 
