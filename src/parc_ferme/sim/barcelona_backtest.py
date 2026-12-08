@@ -58,6 +58,18 @@ def split_laps(session):
     return rows[rows.green].reset_index(drop=True)
 
 
+def naive_clock(laps):
+    """Each lap at the mean of the driver's earlier green laps on its set, a set's first lap at the previous set's
+    mean: the baseline a lap clock has to beat. A driver's first green lap gets none."""
+    ordered = laps.sort_values(LAP)
+    by_set = ordered.groupby(SET).lap_time
+    count = by_set.cumcount()
+    clock = (by_set.cumsum() - ordered.lap_time) / count.where(count > 0)
+    previous = by_set.mean().groupby(level=0).shift()
+    first = previous.reindex(pd.MultiIndex.from_frame(ordered[SET])).to_numpy()
+    return clock.where(count > 0, pd.Series(first, index=ordered.index))
+
+
 def gates_and_markers(model):
     ref = model.reference
     markers = pd.Series({n: (fc * ref.length + ref.start_s) % ref.length
@@ -364,6 +376,7 @@ def run(session, out):
     pred, phases, windows, sections = predict(g.model, cal, test, phases, windows, sections,
                                                   nominal_time, conditions)
     pred["pace"] = pred.calibrated + pace.seconds(pred)
+    pred = pred.merge(laps[LAP].assign(naive=naive_clock(laps)), on=LAP, validate="one_to_one")
     # Score the preceding release on precisely the surviving laps and recomputed stint thirds.
     archived = pd.read_csv(files("parc_ferme.bench").joinpath("barcelona_9bc83a4.csv"))
     pred = pred.merge(archived, on=[*LAP, "split", "stint_number"], how="left", validate="one_to_one")

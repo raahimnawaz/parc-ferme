@@ -209,6 +209,8 @@ One draw each, in the default sweep order. Errors are mean signed error, sim min
 
 `b024d9d`, the last commit before the split change, reproduces `099b240` exactly, and `3184a85` reproduces `6ff91f4`. The small error on the 12-03 page came from a field car with ClA 6.4 m², fitted on the same over-long track, not from a path anchored to the lap clock. The drag fit has sat at one edge of its grid since 12-03, at the bottom before the split change and at the top after it.
 
+How these clocks compare with a naive clock, and whether the fast bias and the main-straight deficit are one battery-allocation error, is in [the energy split](../barcelona-energy-split.md).
+
 ## Reproduce
 
 With session 11307 ingested, the frozen-model replay and comparison run from the repository root.
