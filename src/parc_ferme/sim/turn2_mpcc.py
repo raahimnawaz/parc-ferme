@@ -8,6 +8,7 @@ from ..core.car import G
 from ..models.grip import WINDOW
 from .barcelona_backtest import project_distances
 from .ggv import _AXLE_PEAK, TwoTrack
+from .lapsim import BRAKE_FORCE_G
 
 # Apply at most this much of the plan before solving again from the propagated state.
 REPLAN_M = 20.
@@ -71,7 +72,7 @@ class ControllerFailure(RuntimeError):
 
 
 def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False,
-            maximise_exit=False, state_guess=None):
+            maximise_exit=False, state_guess=None, corridor=None, pedal=None, free_terminal_speed=False):
     """Plan to the corner exit with dynamic bicycle, axle force limits and rate-limited steering."""
     geo = TwoTrack()
     ds = np.diff(grid.distance)
@@ -160,12 +161,29 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
             opt.subject_to(x[1, -1] == 0)
             opt.subject_to(x[2, -1] + x[3, -1] == 0)
         else:
-            opt.subject_to(x[:, -1] == terminal)
+            first = 1 if free_terminal_speed else 0
+            opt.subject_to(x[first:, -1] == terminal[first:])
     opt.subject_to(opt.bounded(10, x[0, :], 110))
     opt.subject_to(opt.bounded(-.45, x[2:4, :], .45))
     opt.subject_to(opt.bounded(-.45, x[5, :], .45))
     half = car.rules["dimensions"]["width_m"]/2
     opt.subject_to(opt.bounded(row(np.minimum(0, half-grid.right)), x[1, :], row(np.maximum(0, grid.left-half))))
+    if corridor is not None:
+        centre, tolerance = corridor
+        nodes = np.flatnonzero(np.isfinite(centre))
+        opt.subject_to(opt.bounded(row(centre[nodes]-tolerance), x[1, nodes.tolist()],
+                                   row(centre[nodes]+tolerance)))
+    if pedal is not None:
+        if not planned_energy or len(pedal) != n:
+            raise ValueError("pedal replay requires one state per net-wheel-force interval")
+        # Use the same observable brake threshold as the existing braking benchmark.
+        # A sample transition or unsupported interval leaves the force free.
+        threshold = -vertical*BRAKE_FORCE_G
+        for pressed in (False, True):
+            segments = np.flatnonzero(pedal == (100 if pressed else 0)).tolist()
+            if segments:
+                force = rear_control[:, segments]
+                opt.subject_to(force <= threshold if pressed else force >= threshold)
     opt.subject_to(opt.bounded(-.9, rate, .9))
     if not planned_energy:
         opt.subject_to(front_x <= 0)

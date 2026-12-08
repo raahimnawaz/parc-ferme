@@ -76,7 +76,7 @@ Both simulations ran faster than the measured median lap. The hybrid added about
 
 ## Next test
 
-The brake-onset and path tests are complete. Matching each measured brake mark left the QSS apex error unchanged. Constraining the hybrid to the QSS path lowered its apex speed by 6.8 km/h. The next test uses independent position and brake measurements on a fresh stint. [T1 error diagnosis](barcelona-t1-error.md)
+The brake-onset and path tests are complete. Matching each measured brake mark left the QSS apex error unchanged. Constraining the hybrid to the QSS path lowered its apex speed by 6.8 km/h. A separate FP2 stint also favoured the public reference path. Adding the measured pedal timing to that path increased T2 time error. Independent position and brake pressure are still needed for attribution. [FP2 transfer test](barcelona-t1-error.md#fresh-barcelona-fp2-stint)
 
 ## Reproduce
 

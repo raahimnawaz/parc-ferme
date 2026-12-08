@@ -53,7 +53,33 @@ Record one fresh Barcelona stint with synchronised independent high-rate positio
 2. Hold that measured path fixed and replay the measured braking inputs. An additional reduction isolates a driver-input contribution, subject to the pressure-to-wheel-force calibration. Compare brake release and the longitudinal speed trace through the final 55 m.
 3. If both measured path and inputs leave a repeatable speed error, compare measured yaw rate and lateral acceleration with the bicycle prediction. Those channels can test tyre-force or transient-response assumptions independently of the apex-speed target.
 
-With public data alone, freeze the training-rate rule and compare it to both QSS and the training-median baseline on a fresh session. Report per-driver results as well as the pooled MAE. Keep QSS as the reference for Barcelona and retain the full-lap hybrid result separately.
+## Fresh Barcelona FP2 stint
+
+The Sunday training fits and three line-search draws were transferred to Barcelona FP2 on 12 June 2026. FP2 supplied 22 cars’ car-data and position streams. The public feed reports progress around the circuit and a binary brake channel. I found no public, synchronised driver trajectory and pressure trace for this stint. The FIA records that it checked rear brake pressure control at this event. Its scrutineering report provides no per-sample measurements for replay. [OpenF1 position](https://openf1.org/docs/#location) · [Car data](https://openf1.org/docs/#car-data) · [FP2 session](https://api.openf1.org/v1/sessions?session_key=11301) · [FIA scrutineering report](https://www.fia.com/system/files/decision-document/2026_barcelona-catalunya_grand_prix_-_race_scrutineering.pdf)
+
+**Stint selection.** Rank tyre sets by the number of timed laps passing the existing green-lap filter, excluding the first and last lap of each set. Arvid Lindblad’s fifth set, on mediums, had the most eligible laps, 12–27 inclusive. No rain was recorded. A yellow during the stint applied to the pit lane. On laps 12, 21, 24 and 27 the position jump bracketing the approach gate exceeded the existing travel bound. All variants solved the remaining 12 laps on all three draws. Each received the same measured speed before T1 braking, 322–337 km/h. The sample mean was 121.92 km/h at the T1 apex gate and 2.767 s between the T2 gates.
+
+| Model and inputs | T1 apex MAE (km/h) | T2 entry MAE (km/h) | T2 minimum MAE (km/h) | T2 time MAE (s) |
+|---|---:|---:|---:|---:|
+| QSS, searched line | 12.73 | 11.89 | 11.71 | 0.360 |
+| Free-path hybrid | 19.75 | 18.82 | 18.89 | 0.439 |
+| QSS, public reference path | 4.44 | 6.29 | 6.22 | 0.256 |
+| Hybrid, public reference path | 5.08 | 7.21 | 7.13 | 0.238 |
+| Same hybrid with recorded brake on/off | 5.07 | 7.27 | 7.20 | 0.282 |
+
+Each entry is mean absolute prediction error on the same 12 laps, averaged across the three Sunday fits. The 36 model evaluations represent 12 observations. The T1 apex is a fixed training-derived speed gate, and the T2 minimum is the lowest speed over the entire scoring window. [Per-lap results and gate headways](barcelona-paired/fp2-stint.csv) · [Per-draw signed and absolute errors](barcelona-paired/fp2-scores.csv)
+
+**Line choice.** The timing feed supplies a shared track shape. QSS starts with a minimum-curvature line and searches within the available track width for offsets that reduce simulated lap time. The free hybrid starts from that guide and chooses steering and lateral displacement under its tyre and vehicle constraints. For the path intervention, the hybrid followed a ±0.10 m corridor around the Sunday public reference from 75 m after the approach gate through the T2 exit. QSS followed the reference itself. FP2 car 41’s reported positions around the complex lay a median 0.04 m from the Sunday reference, consistent with the feeds sharing a map. This agreement measures map registration. Each driver’s physical line remains unknown.
+
+**Brake timing.** After fixing the path, impose the pedal state on each mesh interval fully covered by consistent, supported samples. Brake-on requires net wheel braking of at least 0.1 g equivalent, the benchmark’s existing detection threshold. Brake-off permits coasting and smaller negative wheel force. The optimiser chooses force magnitude and brake balance. Transitions and unsupported samples leave the force free. Observed states covered a median 86% of the approach-to-exit distance. The extra input changed apex MAE by 0.006 km/h and increased T2 time MAE by 0.044 s. Time error grew on all 12 laps in all three draws. Signed mean T2 error went from 0.439 s fast on the free path to 0.237 s slow on the reference and 0.282 s slow with the pedal. Actual brake pressure, rear regeneration and wheel torques would test the force assumption directly.
+
+**Boundary and mesh checks.** All local hybrid runs shared the upstream state except for the measured speed, downstream lateral states, objective, aero schedule, tyre parameters and segment electrical allowance. The original fixed downstream speed made the narrower path infeasible. All reported hybrid variants chose their own speed about 230 m beyond the apex. On draw 0, repeating the 12 laps at 2 m spacing gave path-only and pedal-conditioned apex MAEs of 5.32 and 5.42 km/h and T2 time MAEs of 0.263 and 0.291 s. The ordering of the hundredths-scale apex difference changes with the mesh. The time penalty persists.
+
+**Traffic and battery.** Estimate headway from other cars’ supported crossings at the approach, T1 apex and T2 exit. Another car crossed at least one gate within the preceding 1.5 s on four laps. The free hybrid was 23.5 km/h fast at the apex on those four and 17.9 km/h fast on the other eight. Missed crossings, overtakes and the small sample limit attribution. Traffic changes the measured approach speed and brake timing used in the test. The solver has no wake, tow or opponent response. The hybrid’s segment deployment limits come from the race-fitted, charge-balanced whole-lap plan. Removing electrical deployment throughout the local pedal replay changed mean predicted T2 time by +0.001 s and mean apex speed by +0.012 km/h. Starting the test at measured approach speed absorbs earlier deployment effects. The feed provides no lap-specific state of charge or deployed power.
+
+**Wider FP2 check.** Among tyre sets with at least four eligible laps, 137 laps across 18 drivers supported the same three-draw comparison. The Sunday rule that predicts the 180 km/h crossing and applies a learned late deceleration had 4.36 km/h apex MAE. The training-median apex gave 5.47 and searched-line QSS gave 7.78 km/h. The rule beat the training median for 15 of 18 drivers. On Lindblad’s scored stint the training median was best at 4.08 km/h, ahead of the rule at 4.87. These two empirical rules predict apex speed only. [Results by driver](barcelona-paired/fp2-drivers.csv)
+
+Keep QSS on the same path as the hybrid control. On this stint, changing the assumed path improved both solvers, and the binary brake input did not improve both target metrics. A further test of the cause requires an independently measured trajectory and calibrated brake pressure or wheel torque on the same laps. Leave CFD for a later stage.
 
 ## Reproduce
 
@@ -66,3 +92,17 @@ done
 ```
 
 Each seed writes its training calibration, per-lap braking tests, alternative-line predictions, corridor solves and integrated T2 clocks to `reports/11307/paired_draws/seed-<seed>/diagnosis/`. Identical approach speeds share a solver call. The scores preserve each lap's individual telemetry and split.
+
+
+To repeat the FP2 transfer, first generate the three Sunday hybrid and diagnosis reports above, then run the following. The command fits the car on Sunday training laps. The scoring command intersects supported lap IDs across draws.
+
+```sh
+.venv/bin/parc-ferme ingest 11301
+for seed in 0 1 2; do
+  .venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed "$seed"
+done
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --score
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed 0 --spacing 2
+```
+
+The individual assignments, solver statuses, score tables and mesh sensitivity outputs are in `reports/11301/transfer/`.
