@@ -1,5 +1,7 @@
 # Barcelona S2 grip envelope and car profiles
 
+The figures below are the pre-S1 checkpoint on `3cb68e1`. The [paired rerun on corrected geometry](barcelona-paired-draws.md) supersedes the model comparison.
+
 ## Hamilton’s lap 44
 
 Hamilton recorded 80.122 s. On the same reconstructed racing line, with the same nominal car and 20 kg of assumed fuel, the point-mass solver took 73.933 s and the two-track solver took 76.377 s. The new tyre and axle limits added 2.444 s. Another 3.745 s separates the two-track lap from Hamilton’s time. This is a single-lap illustration using a nominal car. An older nominal run on a previous reconstruction recorded 74.174 s.

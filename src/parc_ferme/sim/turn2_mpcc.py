@@ -70,7 +70,8 @@ class ControllerFailure(RuntimeError):
     """IPOPT could not solve this boundary-value problem."""
 
 
-def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False, maximise_exit=False):
+def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False,
+            maximise_exit=False, state_guess=None):
     """Plan to the corner exit with dynamic bicycle, axle force limits and rate-limited steering."""
     geo = TwoTrack()
     ds = np.diff(grid.distance)
@@ -188,7 +189,9 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
     objective = ca.sum2(dt*cost)
     opt.minimize(-x[0, -1] + 1e-8*objective if maximise_exit else objective)
     if previous is None:
-        guess = np.column_stack([entry_state(r, car) for r in grid.itertuples()])
+        guess = state_guess
+        if guess is None:
+            guess = np.column_stack([entry_state(r, car) for r in grid.itertuples()])
         opt.set_initial(x, guess)
         opt.set_initial(u[3, :], mass_t*row(mid.kappa*mid.qss_ms**2))
         if planned_energy:
@@ -206,9 +209,16 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
     if reusable:
         if initial is None:
             raise ValueError("a reusable horizon needs an entry state")
+        cold_start = opt.initial()
+
         def solve(state):
             opt.set_value(boundary, state)
-            result = opt.solve()
+            try:
+                result = opt.solve()
+            except RuntimeError:
+                # A previous lap's controls can be a poor initial guess for this input.
+                opt.set_initial(cold_start)
+                result = opt.solve()
             xx, uu = result.value(x), result.value(u)
             opt.set_initial(x, xx)
             opt.set_initial(u, uu)

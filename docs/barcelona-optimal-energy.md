@@ -1,5 +1,7 @@
 # Barcelona energy-optimal lap and straight-line attribution
 
+These energy and drag figures come from the pre-S1 checkpoint. The [post-S1 corner and braking study](barcelona-paired-draws.md) uses the QSS energy policy.
+
 The Barcelona model uses a fixed racing line and quasi-steady (QSS) grip limits. The new lap solver uses spatial midpoint collocation and IPOPT to choose speed, engine power, signed electric power and axle braking. Model predictive contouring control (MPCC) is the subsequent transient corner experiment.
 
 ## Energy-optimal lap

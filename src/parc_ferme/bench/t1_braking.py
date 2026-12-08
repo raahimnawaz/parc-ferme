@@ -112,7 +112,8 @@ def hybrid_predictor(model, car, lap, guide, fraction, start, apex, spacing):
     while dist[i] <= apex:
         end = np.searchsorted(dist, dist[i]+240.)
         take = np.searchsorted(dist, dist[i]+80.)
-        solver = horizon(grid.iloc[i:end+1], car, states[:, i], False, terminal=states[:, end], reusable=True)
+        solver = horizon(grid.iloc[i:end+1], car, states[:, i], False, terminal=states[:, end],
+                         reusable=True, state_guess=states[:, i:end+1])
         pieces.append((solver, take-i))
         i = take
 
@@ -216,23 +217,30 @@ def compare(session, model, car, lap, held, source, out, *, apex):
     hybrid_start = np.interp(start, guide.distance.iloc[:-1], 3.6*guide.speed_ms.iloc[:-1], period=line.length)
     results = evaluate(rows, qss, hybrid, qss_start, hybrid_start)
     stats = score(results)
-    # Check spatial resolution across the input range, independently of the observed braking outcomes.
-    fine = hybrid_predictor(model, car, lap, guide, audit.budget_fraction, start, apex, 2.)
     checks = []
-    for v in np.unique(rows.input_kph.dropna().quantile([0., .25, .5, .75, 1.], interpolation="nearest")):
-        r = results[results.input_kph.eq(v)].iloc[0]
-        try:
-            values = fine(v)
-        except ControllerFailure as exc:
-            checks.append({"input_kph": v, "status": str(exc)})
-            continue
-        checks.append({"input_kph": v, **{f"fine_{k}": values[k] for k in METRICS},
-                       **{f"coarse_{k}": r[f"hybrid_{k}"] for k in METRICS}})
+    for spacing in (2., 1.):
+        checks.extend(mesh_checks(model, car, lap, guide, audit.budget_fraction, start, apex, spacing, results))
     out.mkdir(parents=True, exist_ok=True)
     results.to_csv(out/"lap_predictions.csv", index=False)
     stats.to_csv(out/"scores.csv", index=False)
     pd.DataFrame(checks).to_csv(out/"mesh_checks.csv", index=False)
     return stats
+
+
+def mesh_checks(model, car, lap, guide, fraction, start, apex, spacing, results):
+    """Repeat five input speeds spanning the holdout range without consulting the braking outcomes."""
+    checks = []
+    fine = hybrid_predictor(model, car, lap, guide, fraction, start, apex, spacing)
+    for v in np.unique(results.input_kph.dropna().quantile([0., .25, .5, .75, 1.], interpolation="nearest")):
+        r = results[results.input_kph.eq(v)].iloc[0]
+        try:
+            values = fine(v)
+        except ControllerFailure as exc:
+            checks.append({"mesh_m": spacing, "input_kph": v, "status": str(exc)})
+            continue
+        checks.append({"mesh_m": spacing, "input_kph": v, **{f"fine_{k}": values[k] for k in METRICS},
+                       **{f"coarse_{k}": r[f"hybrid_{k}"] for k in METRICS}})
+    return checks
 
 
 def run(session, source, out):

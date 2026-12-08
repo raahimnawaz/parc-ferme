@@ -1,5 +1,7 @@
 # Barcelona hybrid lap and Turn 2 entry
 
+The figures below are the pre-S1 checkpoint on `3cb68e1`. The [paired rerun on corrected geometry](barcelona-paired-draws.md) supersedes the model comparison.
+
 Starting on the main straight, MPCC predicted 158.3 km/h at the Turn 2 entry gate. QSS predicted 152.5 km/h. The continuous hybrid lap predicted 158.4 km/h there. All three ran faster through the gates than the median held-out car. The QSS baseline had the lowest error on entry speed, minimum speed and elapsed time on both holdouts.
 
 ## Turn 2 on the original holdouts

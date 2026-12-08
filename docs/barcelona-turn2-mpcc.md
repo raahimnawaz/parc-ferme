@@ -1,5 +1,7 @@
 # Barcelona Turn 2 corner control
 
+The figures below are the pre-S1 checkpoint on `3cb68e1`. The [paired rerun on corrected geometry](barcelona-paired-draws.md) supersedes the model comparison.
+
 The dynamic controller matched the quasi-steady-state (QSS) corner time within 6 ms when tracking its speed
 profile. When allowed to choose its speed, it took a further 0.099 s off an already fast prediction. Across
 both Barcelona holdouts, QSS remains the better predictor of elapsed corner time.
