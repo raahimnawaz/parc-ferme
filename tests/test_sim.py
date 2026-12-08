@@ -3,11 +3,13 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
 from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
+from parc_ferme.sim import lapsim
 from parc_ferme.sim.lapsim import (
     VMAX,
     RaceLoads,
@@ -17,6 +19,7 @@ from parc_ferme.sim.lapsim import (
     qss_speed,
     rear_drive_limit,
     simulate,
+    wing_closing,
     zone_mask,
 )
 from parc_ferme.telemetry import lap_trace
@@ -27,14 +30,14 @@ def circle(radius=150.0, n=1500):
     return T.build("circle", radius * np.cos(a), radius * np.sin(a), ds=2.0)
 
 
-def stadium(straight=1200.0, radius=120.0):
+def stadium(straight=1200.0, radius=120.0, ds=2.0):
     a = np.linspace(-np.pi / 2, np.pi / 2, 400)
     right = np.c_[straight / 2 + radius * np.cos(a), radius * np.sin(a)]
     left = np.c_[-straight / 2 - radius * np.cos(a), -radius * np.sin(a)]
     top = np.c_[np.linspace(straight / 2, -straight / 2, 600), np.full(600, radius)]
     bottom = np.c_[np.linspace(-straight / 2, straight / 2, 600), np.full(600, -radius)]
     p = np.r_[right, top[1:-1], left, bottom[1:-1]]
-    return T.build("stadium", p[:, 0], p[:, 1], ds=2.0)
+    return T.build("stadium", p[:, 0], p[:, 1], ds=ds)
 
 
 def test_s_is_the_arc_length_of_the_smoothed_points():
@@ -172,6 +175,84 @@ def test_the_traction_limit_costs_time_at_one_threshold_and_the_lap_still_spends
     assert capped.lap_time > free.lap_time + .1
     lap = simulate(tr, Car(), zones, axle=RearAxle())
     assert lap.deploy_mj == pytest.approx(min(lap.harvest_mj, 8.5), abs=1e-6)
+
+
+def test_wings_close_linearly_in_time_from_where_the_car_leaves_straight_mode():
+    """How far open the wings still are at each point: 1 where the car leaves straight mode, at a zone's end or by
+    braking inside it, falling linearly with time to 0 at the closing time, or until the car is back in straight
+    mode, where they open at once. Each point takes its own time, where the kernel reads its aero. Elsewhere the
+    instant switch holds."""
+    n, ds = 60, np.full(60, 2.)
+    zones = np.zeros(n, bool)
+    zones[:30] = True
+    v = np.full(n, 80.)  # 0.025 s a segment
+    opened = wing_closing(zones, v, ds, .4)
+    assert (opened[:30] == 0).all() and opened[30:46] == pytest.approx(1 - np.arange(16) / 16)
+    assert opened[46:] == pytest.approx(0, abs=1e-12)
+    assert not wing_closing(zones, v, ds, 0.).any()
+    braking = v.copy()
+    braking[20:] = np.sqrt(80. ** 2 - 2 * 40. * 2. * np.arange(n - 20))
+    t = np.r_[0., np.cumsum((2 * ds / (braking + np.roll(braking, -1)))[20:-1])]
+    opened = wing_closing(zones, braking, ds, .4)
+    assert (opened[:20] == 0).all() and opened[20:] == pytest.approx(np.clip(1 - t / .4, 0, None))
+    zones[40:50] = True
+    opened = wing_closing(zones, v, ds, .4)
+    assert opened[30:40] == pytest.approx(1 - np.arange(10) / 16) and (opened[40:50] == 0).all()
+    assert opened[50:] == pytest.approx(1 - np.arange(10) / 16)
+
+
+def test_wings_that_take_time_to_close_make_braking_out_of_straight_mode_longer(monkeypatch):
+    """Braking out of a zone starts with the wings still partly open, so with less downforce and less drag the car
+    must brake earlier. Speeds and wings settle within the solver's passes. As the closing time goes to zero the lap
+    returns to the instant switch, and the energy-neutral rule still holds."""
+    tr = stadium(radius=60.)
+    zones = np.abs(tr.kappa) < 1e-3
+    car = Car()
+    instant, slow = (simulate(tr, car, zones, VMAX, wing_close_s=s) for s in (0., .4))
+    assert slow.lap_time > instant.lap_time
+    with monkeypatch.context() as patch:
+        patch.setattr(lapsim, "WING_PASSES", 16)
+        assert simulate(tr, car, zones, VMAX, wing_close_s=.4).lap_time == pytest.approx(slow.lap_time, abs=1e-5)
+    assert (slow.trace.brake == 100).sum() > (instant.trace.brake == 100).sum()
+    assert simulate(tr, car, zones, VMAX, wing_close_s=1e-6).lap_time == pytest.approx(instant.lap_time, abs=1e-4)
+    assert simulate(tr, car, zones, VMAX).lap_time == instant.lap_time
+    lap = simulate(tr, car, zones, wing_close_s=.4)
+    assert lap.deploy_mj == pytest.approx(min(lap.harvest_mj, car.rules["power_unit"]["harvest_per_lap_mj"]),
+                                          abs=1e-6)
+
+
+def test_the_cost_of_closing_wings_matches_the_braking_integrated_in_time():
+    """Braking from top speed into a slow corner, what the closing wings cost the lap sim matches integrating the
+    same braking in time from the same onset speed: more braking time, less distance at the onset speed. The lap
+    sim's explicit steps leave it about 5% low at 0.5 m steps."""
+    tr = stadium(radius=60., ds=.5)
+    zones = np.abs(tr.kappa) < 1e-3
+    car = Car()
+    instant, slow = (simulate(tr, car, zones, VMAX, wing_close_s=s) for s in (0., .4))
+    m, hr, rolling = car.mass, .5 * car.rho, car.crr * car.mass * G
+
+    def braking(v0, v1, close_s):
+        def rates(t, y):
+            w = max(1 - t / close_s, 0.) if close_s else 0.
+            cla = (1 - w) * car.cla_corner + w * car.cla_straight
+            cda = (1 - w) * car.cda_corner + w * car.cda_straight
+            return [-(car.mu * (m * G + hr * cla * y[0] ** 2) + hr * cda * y[0] ** 2 + rolling) / m, y[0]]
+
+        def stop(t, y):
+            return y[0] - v1
+        stop.terminal = True
+        r = solve_ivp(rates, (0., 10.), [v0, 0.], events=stop, rtol=1e-10, atol=1e-10, max_step=1e-3)
+        return r.t_events[0][0], r.y_events[0][0][1]
+
+    x = instant.trace
+    onsets = np.flatnonzero(np.diff((x.brake == 100).astype(int)) == 1) + 1
+    expected = 0.
+    for i in onsets[zones[onsets]]:
+        v0, v1 = x.v_kph.iloc[i] / 3.6, x.v_kph.min() / 3.6
+        (t0, s0), (t1, s1) = braking(v0, v1, 0.), braking(v0, v1, .4)
+        expected += t1 - t0 - (s1 - s0) / v0
+    assert len(onsets[zones[onsets]]) == 2
+    assert slow.lap_time - instant.lap_time == pytest.approx(expected, rel=.1)
 
 
 def test_a_segment_partly_in_straight_mode_mixes_the_two_modes():

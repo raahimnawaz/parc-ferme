@@ -19,6 +19,7 @@ from ..core.track import Track
 VMAX = 120.0
 VMIN = 5.0
 BRAKE_FORCE_G = 0.1
+WING_PASSES = 4
 
 
 def zone_mask(line: Track, corner_s: dict[int, float], zones: list, exit_m: float = 60.0,
@@ -198,10 +199,46 @@ def _path_steps(line, step_m):
     return ds, line.grade() * (line.ds / ds)
 
 
-def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=None) -> dict:
+def wing_closing(zones, v, ds, close_s: float) -> np.ndarray:
+    """How far open the wings still are at each point as they close out of straight mode: 1 where the car leaves it,
+    at a zone's end or by braking inside a zone, falling linearly with time to 0 after `close_s` seconds, or until
+    the car is back in straight mode, where they open at once. 0 at every other point, where the instant switch
+    holds. Values are per point because the kernel reads its aero at points."""
+    v_next = np.roll(v, -1)
+    straight = np.asarray(zones, float) * ((v_next ** 2 - v ** 2) / (2 * ds) > -0.5) > 0.5
+    opened = np.zeros(len(v))
+    if close_s <= 0:
+        return opened
+    dt = 2 * ds / (v + v_next)
+    for start in np.flatnonzero(np.roll(straight, 1) & ~straight):
+        t, j = 0.0, start
+        while t < close_s and not straight[j]:
+            opened[j] = 1.0 - t / close_s
+            t += dt[j]
+            j = (j + 1) % len(v)
+    return opened
+
+
+def _speeds(line, car, zones, v_star, braking_model, ds, grade, loads, axle, wing_close_s):
+    """Speeds, and how far open the closing wings are at each point (None when they close at once). Braking moves
+    where the wings start to close, and the closing changes the braking, so the two are solved together."""
+    k = np.abs(line.kappa)
+    args = kernel_args(car, zones, loads, axle)
+    v = qss_speed(k, grade, ds, *args, v_star, brake_utilisation=braking_model.utilisation)
+    if wing_close_s <= 0:
+        return v, None
+    for _ in range(WING_PASSES):
+        opened = wing_closing(zones, v, ds, wing_close_s)
+        cda_w, cla_w = mode_aero(car, opened)
+        moving = opened > 0
+        v = qss_speed(k, grade, ds, cla_w, cda_w, np.where(moving, cla_w, args[2]), np.where(moving, cda_w, args[3]),
+                      *args[4:], v_star, brake_utilisation=braking_model.utilisation)
+    return v, opened
+
+
+def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=None, wing_close_s=0.) -> dict:
     """Speed profile and segment power flows at one deployment threshold, as trace columns."""
-    v = qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads, axle), v_star,
-                  brake_utilisation=braking_model.utilisation)
+    v, closing = _speeds(line, car, zones, v_star, braking_model, ds, grade, loads, axle, wing_close_s)
     m = car.mass if loads is None else loads.mass_kg
     v_next = np.roll(v, -1)
     v_mid = 0.5 * (v + v_next)
@@ -209,6 +246,8 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=
     accel = (v_next ** 2 - v ** 2) / (2 * ds)
     share = np.asarray(zones, float) * (accel > -0.5)
     straight = share > 0.5
+    if closing is not None:  # a segment the wings close over runs at the mean of its ends
+        share = np.where((closing > 0) & ~straight, 0.5 * (closing + np.roll(closing, -1)), share)
     cda, _ = mode_aero(car, share)
     resist = 0.5 * car.rho * cda * v_mid ** 2 + car.crr * m * G + m * G * grade
     f_req = m * accel + resist
@@ -248,7 +287,8 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
                      braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
-                     budget_mj: float | None = None, axle: RearAxle | None = None) -> float:
+                     budget_mj: float | None = None, axle: RearAxle | None = None,
+                     wing_close_s: float = 0.) -> float:
     """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap), or a given
     budget. The surplus spent - budget moves continuously with the threshold, since the speed kernel ends deployment
     where the speed crosses it; bisection brackets the root and a secant step through the bracket's ends places it."""
@@ -256,7 +296,7 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
 
     def surplus(v_star):
-        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle)
+        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle, wing_close_s)
         spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
         if budget_mj is not None:
             return spent - budget_mj
@@ -277,14 +317,15 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
 
 def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,
              braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
-             budget_mj: float | None = None, axle: RearAxle | None = None) -> Lap:
+             budget_mj: float | None = None, axle: RearAxle | None = None, wing_close_s: float = 0.) -> Lap:
     """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one. With `axle`,
-    the rear axle's grip also limits the drive force."""
+    the rear axle's grip also limits the drive force. With `wing_close_s`, the wings take that long to close out of
+    straight mode instead of closing at once."""
     if v_star is None:
         v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
-                                  budget_mj=budget_mj, axle=axle)
+                                  budget_mj=budget_mj, axle=axle, wing_close_s=wing_close_s)
     ds, grade = _path_steps(line, step_m)
-    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle))
+    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle, wing_close_s))
     if loads is not None:
         tr["fuel_kg"] = loads.mass_kg - car.rules["mass"]["minimum_kg"]
         friction = np.maximum(0., tr.wheel_brake_kw - tr.regen_kw/car.regen_eff)

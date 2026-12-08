@@ -90,9 +90,14 @@ above 250 km/h, consistent with the wings still closing from straight mode.
   entry with a normal apex speed; a traction-limited car loses on exit.
 - Model upgrades, each kept only if it measurably reduces the misfit: a g-g-v envelope from a quasi-steady
   two-track model (load transfer and aero balance) in place of the friction circle; the straight-to-corner mode
-  change as a ramp fitted to the braking plateau, for the whole field; and a transient audit that drives
-  engine-map-pinn's dynamic bicycle model with Pacejka tyres through Barcelona's corner types to measure the
-  point mass's bias per corner type.
+  change as a ramp, for the whole field; and a transient audit that drives engine-map-pinn's dynamic bicycle
+  model with Pacejka tyres through Barcelona's corner types to measure the point mass's bias per corner type. The
+  ramp is built and off by default: `simulate(..., wing_close_s=...)` closes the wings linearly in time from where
+  the car leaves straight mode. The rules cap the closing at 0.4 s. At that cap it moves Barcelona's heavy-braking
+  sections by +0.002 s and the lap by −0.011 s over eight line draws, and brings the sim's peak deceleration above
+  250 km/h down to the drivers' 3.5 g plateau into Turns 4 and 10, though not into Turn 1
+  ([energy split, step 4](barcelona-energy-split.md#4-the-heavy-braking-sections)). So the plateau is worth almost
+  no time, and a ramp can't do much within the rules. Its effect on the corner-speed misfit isn't measured.
 - Out of reach from this feed: kerb strikes, differential behaviour, detailed yaw dynamics. These stay inside the
   effective parameters and the learned correction (S12) and are never claimed as measured.
 
