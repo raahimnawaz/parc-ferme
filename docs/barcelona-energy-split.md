@@ -29,7 +29,7 @@ Through Turns 13–14 the drivers are at full throttle only 41% of the time. Ove
 
 Each section row averages that section over its own timed laps.
 
-**Most of the revised path's fast bias is the amount of energy, not where it goes.** Adding only the rear-axle recovery limit to the revised path moves its unseen-driver bias from −1.16 to −0.24 s over the eight draws (−0.35 to −0.13 s), and its final-stint bias from −0.39 to +0.53 s. On Hamilton's lap 44 on draw 0 it cuts the energy spent from 5.99 to 3.84 MJ and adds 0.93 s. What is left in the race replay still has the allocation pattern: slow on the main straight (+0.44 s), fast on the corner exits where it deploys (Turns 13–14 −0.44 s, Turn 9 −0.22 s, approach to Turn 4 −0.14 s).
+**Most of the revised path's fast bias is the amount of energy, not where it goes.** Adding only the rear-axle recovery limit to the revised path moves its unseen-driver bias from −1.16 to −0.24 s over the eight draws (−0.35 to −0.13 s), and its final-stint bias from −0.39 to +0.53 s. On Hamilton's lap 44 on draw 0 it cuts the energy spent from 5.99 to 3.84 MJ and adds 0.93 s. What is left in the race replay still has the allocation pattern: slow on the main straight (+0.44 s), fast through Turns 13–14 (−0.44 s) and Turn 9 (−0.22 s), where it deploys, and on the approach to Turn 4 (−0.14 s), where it doesn't.
 
 ## 1. What the clocks add over a naive clock
 
@@ -60,3 +60,41 @@ Ranges are over the eight draws. The naive clock and the release don't depend on
 | Revised path | 1.201 s (1.125–1.297) | 0.369 s (0.363–0.372) |
 
 Every physics clock follows the laps within a stint better than the naive clock does. On drivers it hasn't seen, it lacks the level, which the naive clock reads off the driver's own laps. For the revised path the level error is mostly its fast bias, −1.15 s on these laps (−1.29 to −1.03 s over the draws). Most of that bias is the energy it recovers from front-axle braking (see the starting point).
+
+## 2. The same energy, moved to the straights
+
+The race replay deploys the MGU-K at the full speed cap wherever the car is below v*, anywhere on the lap. This test lets it deploy only inside the four straight-mode zones, under the same speed cap. The zones are the main straight, Turn 3 to Turn 4, Turn 5 to Turn 7 and Turn 9 to Turn 10, each running from 60 m past one apex to 150 m before the next. Each lap's total is held at what the race replay deployed on that lap, 4.04 MJ on average (3.96 to 4.17 over the draws), and v* is re-solved to spend exactly that. Nothing is fitted to lap time. Every lap the release scored is replayed on all eight draws, and the unchanged replay matches the backtest's race replay exactly on every lap and section. `python -m parc_ferme.bench.energy_split OUT BACKTEST ...` runs it on saved backtest folders. The lap sim now takes a per-segment deployment map and a fixed budget; with neither, the backtest's output is unchanged byte for byte.
+
+| Unseen drivers, 279 laps | Race-conditions replay | Same energy, straights only |
+|---|---:|---:|
+| v*, median | 239 km/h | 314 km/h |
+| Speed at the line (drivers 301 km/h) | 283 km/h | 314 km/h |
+| Deployed through Turns 13–14 | 0.68 MJ | 0.31 MJ |
+| Deployed on the run to the finish | 0.00 MJ | 0.69 MJ |
+| Error, line to Turn 1 braking | +0.44 s (+0.43 to +0.45) | +0.02 s (−0.00 to +0.03) |
+| Error, Turns 13–14 | −0.44 s (−0.48 to −0.42) | −0.14 s (−0.17 to −0.12) |
+| Error, run to finish | +0.05 s | −0.15 s |
+| Error, main straight from Turn 14's exit to Turn 1 braking (252 laps) | +0.49 s | −0.14 s |
+| Error, Turn 9 | −0.22 s | −0.06 s |
+| Error, approach to Turn 4 | −0.14 s | −0.39 s |
+| Error, back straight | +0.08 s | −0.27 s |
+| Error, T1–T3 | +0.01 s | +0.16 s |
+| Error, T5–T6 | −0.02 s | +0.25 s |
+| Error, T7–T8 | −0.04 s | +0.31 s |
+| Error, T10–T12 | +0.00 s | +0.14 s |
+| Error, T4 | +0.08 s | +0.08 s |
+| Sum of the eleven sections' absolute errors | 1.53 s | 1.96 s |
+| Error, whole lap | −0.20 s (−0.31 to −0.09) | −0.05 s (−0.16 to +0.14) |
+| Mean absolute error, whole lap | 0.901 s | 0.893 s |
+
+Errors are mean signed errors, each section over its own timed laps. Speeds and energy are means over laps and draws.
+
+**By the brief's test, the main-straight deficit and the Turns 13–14 gain are one allocation error.** Moving the same energy shrinks both on every draw and in both held-out sets. On the final stints, line to Turn 1 braking goes from +0.43 to +0.02 s and Turns 13–14 from −0.34 to −0.02 s.
+
+**The drivers don't deploy on the straights only.** The same move breaks the rest of the lap. Every corner section that loses deployment turns slow (T1–T3, T5–T6, T7–T8 and T10–T12, by 0.14 to 0.35 s), and every straight that gains it turns fast (approach to Turn 4, back straight, run to finish). Summed over the sections, the error grows from 1.53 to 1.96 s, and it grows on every draw. Counted from Turn 14's exit to Turn 1 braking, the main straight swings from 0.49 s slow to 0.14 s fast. The car crosses the line at 314 km/h, where the drivers do 301 and the race replay 283. The drivers sit between the two allocations. Compared with the race replay, they spend less through Turns 13–14 and carry more onto the main straight, but they still deploy out of the other corners. Working that allocation out by hand would fit deployment to the section times. S9's energy-optimal lap is the way to get it from physics. Step 3 tests a rival explanation: the exits are quick because nothing limits rear traction.
+
+**For the same energy, the confined lap is 0.15 s slower.** The whole-lap error moves from −0.20 to −0.05 s on unseen drivers and from +0.48 to +0.63 s on final stints. The mean absolute error improves on unseen drivers on seven of the eight draws (0.901 to 0.893 s) and worsens on final stints on seven (0.835 to 0.914 s). That change is mostly the confined allocation's cost in time landing on each set's existing bias, so the lap error can't judge the allocation. The sections can.
+
+**Confining deployment also recovers less.** The confined lap recovers 3.89 MJ against 4.04. It recovers more where it brakes off the straights it now deploys on, on the approach to Turn 4 and the back straight (by 0.08 and 0.05 MJ). It recovers less in T1–T3, Turn 9, T10–T12 and Turns 13–14 (by 0.05 to 0.08 MJ each), whose braking zones it now reaches from exits without deployment. So it spends 0.16 MJ a lap more than it recovers. A third replay that spends only what it recovers (3.88 MJ) moves no section by more than 0.04 s and the lap by 0.05 s, and changes nothing above. No lap leaves the 4 MJ battery window: the stored charge swings by at most 1.38 MJ in a lap, against 1.11 MJ for the race replay.
+
+**What deployment doesn't explain in Turns 13–14.** After the move, the unseen drivers' laps are still 0.14 s fast there (the final stints' 0.02 s). On draw 0 the race replay reaches the section's entry gate, 151 m before Turn 13's apex, at 196 km/h, and 178 km/h with the energy moved. The drivers' speed trace gives 154 km/h. Speed may be changing fast at that gate, so a small offset between the position and speed feeds would move the observed figure. It isn't checked.
