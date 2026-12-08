@@ -47,13 +47,15 @@ class BrakingModel:
 
 @dataclass(frozen=True)
 class RaceLoads:
-    """Segment masses and assumed front-axle fraction of the total wheel braking demand."""
+    """Segment masses and assumed front-axle fraction of the total wheel braking demand. A `deploy_map` scales the
+    MGU-K deployment limit segment by segment: 0 forbids deployment there, 1 leaves the limit as it is."""
     mass_kg: np.ndarray
     front_share: float = .55
     cooling_half_distance_m: float = 500.
     rear_recovery: bool = True
     limit_deploy: bool = True
     cool_discs: bool = True
+    deploy_map: np.ndarray | None = None
 
 
 @dataclass
@@ -124,7 +126,7 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         for i in range(n):
             j = i - 1 if i > 0 else n - 1
             v2 = _drive_step(v[j], ds[j], v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], mu, rolling[j], eff,
-                             ice_w, mguk_w, half_rho)
+                             ice_w, mguk_w[j], half_rho)
             v[i] = min(v[i], np.sqrt(max(v2, VMIN * VMIN)), v_corner[i])
         for i in range(n - 1, -1, -1):
             j = i + 1 if i < n - 1 else 0
@@ -149,8 +151,11 @@ def kernel_args(car: Car, zones: np.ndarray, loads=None) -> tuple:
     cda_c, cla_c = car.aero(np.zeros(len(zones), bool))
     cda_z, cla_z = mode_aero(car, zones)
     mass = np.full(len(zones), car.mass) if loads is None else loads.mass_kg
+    mguk_w = np.full(len(zones), car.mguk_w)
+    if loads is not None and loads.deploy_map is not None:
+        mguk_w = mguk_w * np.asarray(loads.deploy_map, float)
     return (cla_c.astype(float), cda_c.astype(float), cla_z.astype(float), cda_z.astype(float), mass, car.mu,
-            car.crr * mass * G, car.driveline_eff, car.ice_w, car.mguk_w, 0.5 * car.rho)
+            car.crr * mass * G, car.driveline_eff, car.ice_w, mguk_w, 0.5 * car.rho)
 
 
 def _path_steps(line, step_m):
@@ -177,11 +182,15 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
     resist = 0.5 * car.rho * cda * v_mid ** 2 + car.crr * m * G + m * G * grade
     f_req = m * accel + resist
     p_wheel = np.maximum(f_req, 0.0) * v_mid
-    p_avail = car.driveline_eff * (car.ice_w + np.where(v_mid < v_star, car.mguk_limit_w(v_mid), 0.0))
+    cap = car.mguk_limit_w(v_mid)
+    mapped = loads is not None and loads.deploy_map is not None
+    if mapped:
+        cap = cap * np.asarray(loads.deploy_map, float)
+    p_avail = car.driveline_eff * (car.ice_w + np.where(v_mid < v_star, cap, 0.0))
     deploy = np.maximum(p_wheel / car.driveline_eff - car.ice_w, 0.0)
     braking = np.maximum(-f_req, 0.0) * v_mid
-    if loads is not None and loads.limit_deploy:
-        deploy = np.minimum(deploy, car.mguk_limit_w(v_mid))
+    if loads is not None and (loads.limit_deploy or mapped):
+        deploy = np.minimum(deploy, cap)
     if loads is not None and loads.rear_recovery:
         regen = np.minimum(car.regen_eff * (1 - loads.front_share) * braking, car.mguk_w)
     elif braking_model.dc_cap:
@@ -207,16 +216,19 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
 
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
-                     braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None) -> float:
-    """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap). The
-    surplus spent - budget moves continuously with the threshold, since the speed kernel ends deployment where the
-    speed crosses it; bisection brackets the root and a secant step through the bracket's ends places it."""
+                     braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
+                     budget_mj: float | None = None) -> float:
+    """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap), or a given
+    budget. The surplus spent - budget moves continuously with the threshold, since the speed kernel ends deployment
+    where the speed crosses it; bisection brackets the root and a secant step through the bracket's ends places it."""
     ds, grade = _path_steps(line, step_m)
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
 
     def surplus(v_star):
         tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads)
         spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
+        if budget_mj is not None:
+            return spent - budget_mj
         return spent - min(float((tr["regen_kw"] * tr["t_step"]).sum() / 1e3), cap)
 
     lo, hi, f_lo, f_hi = 0.0, VMAX, None, None
@@ -233,10 +245,12 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
 
 
 def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,
-             braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None) -> Lap:
-    """Lap with an energy-neutral deployment threshold, or at a given one."""
+             braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
+             budget_mj: float | None = None) -> Lap:
+    """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one."""
     if v_star is None:
-        v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads)
+        v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
+                                  budget_mj=budget_mj)
     ds, grade = _path_steps(line, step_m)
     tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads))
     if loads is not None:

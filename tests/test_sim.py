@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,7 +8,7 @@ from scipy.interpolate import CubicSpline
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
 from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
-from parc_ferme.sim.lapsim import deploy_threshold, kernel_args, simulate, zone_mask
+from parc_ferme.sim.lapsim import RaceLoads, deploy_threshold, kernel_args, simulate, zone_mask
 from parc_ferme.telemetry import lap_trace
 
 
@@ -74,6 +76,15 @@ def test_threshold_spends_exactly_what_the_lap_harvests():
     assert lap.deploy_mj == pytest.approx(min(lap.harvest_mj, car.rules["power_unit"]["harvest_per_lap_mj"]), abs=1e-6)
 
 
+def test_threshold_can_spend_a_given_budget_instead_of_the_harvest():
+    tr, car = stadium(), Car()
+    zones = np.zeros(len(tr.s), bool)
+    neutral = simulate(tr, car, zones)
+    lap = simulate(tr, car, zones, budget_mj=neutral.deploy_mj + .2)
+    assert lap.deploy_mj == pytest.approx(neutral.deploy_mj + .2, abs=1e-6)
+    assert lap.deploy_below_kph > neutral.deploy_below_kph and lap.lap_time < neutral.lap_time
+
+
 def test_lap_time_moves_continuously_with_the_deploy_threshold():
     """Deployment ends where the speed crosses v*, not at the end of the segment it crosses in, so a 0.1 mm/s
     change to v* moves lap time by microseconds (a segment switching whole would move it by milliseconds)."""
@@ -83,6 +94,25 @@ def test_lap_time_moves_continuously_with_the_deploy_threshold():
     laps = np.array([simulate(tr, car, zones, v0 + k * 1e-4).lap_time for k in range(-100, 101)])
     assert np.abs(np.diff(laps)).max() < 1e-5
     assert laps[0] > laps[-1]
+
+
+def test_a_deployment_map_of_ones_changes_nothing():
+    tr, car = stadium(), Car()
+    zones = np.abs(tr.kappa) < 1e-3
+    loads = RaceLoads(np.full(len(tr.s), car.mass))
+    plain = simulate(tr, car, zones, loads=loads)
+    mapped = simulate(tr, car, zones, loads=replace(loads, deploy_map=np.ones(len(tr.s))))
+    pd.testing.assert_frame_equal(plain.trace, mapped.trace)
+
+
+def test_the_mgu_k_deploys_only_where_the_map_allows_and_spends_what_the_lap_harvests():
+    tr, car = stadium(), Car()
+    straights = np.abs(tr.kappa) < 1e-3
+    lap = simulate(tr, car, straights, loads=RaceLoads(np.full(len(tr.s), car.mass), deploy_map=straights * 1.0))
+    allowed = straights[np.searchsorted(tr.s, lap.trace.s.to_numpy())]
+    assert (lap.trace.deploy_kw.to_numpy()[~allowed] == 0).all()
+    assert (lap.trace.deploy_kw.to_numpy()[allowed] > 0).any()
+    assert lap.deploy_mj == pytest.approx(lap.harvest_mj, abs=1e-6)
 
 
 def test_a_segment_partly_in_straight_mode_mixes_the_two_modes():
