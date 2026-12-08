@@ -74,6 +74,26 @@ Both simulations ran faster than the measured median lap. The hybrid added about
 
 ![Barcelona circuit with the change in absolute time error through all eleven sections](barcelona-paired/section-map.png)
 
+## Turn 9 on FP2 long runs
+
+**A tight bend in the public reference drives the 138 km/h QSS prediction.** Its peak curvature is 0.01538 per metre (65.0 m radius), 38 m past the T9 marker. The searched lines peak 24–26 m past the marker at 0.00892–0.00937 per metre (106.8–112.1 m radius). With the same fitted tyres and aero, the two-track lateral speed limit at the public peak averages 138.2 km/h. The open-section solver reaches that limit on all three fits. At 203 km/h the public peak would demand about 5.0 g of lateral acceleration.
+
+Both paths use the same measured speed at the approach gate on each lap. The original T9 section spans 2,682.4–2,954.2 m on the public reference. The searched path crosses the same physical gate planes and averages 268.9 m between them, against 271.8 m on the reference. Of the 125 FP2 long-run laps in the preceding comparison, 122 had supported gate times and 103 also had continuous supported speed through the section. These 103 include all 17 drivers and 21 stints. Mean approach speed was 218.1 km/h (185.3–226.3). The car, aero-zone schedule and deployment threshold are shared within each Sunday fit. QSS can accelerate or brake freely to a run-out 150 m past the exit. Telemetry at the exit is used only for scoring.
+
+| Same 103 laps | Mean corner minimum (km/h) | Mean speed at 2,895.1 m (km/h) | Mean corner time (s) | Minimum-speed MAE (km/h) | Corner-time MAE (s) |
+|---|---:|---:|---:|---:|---:|
+| FP2 telemetry | 198.95 | 202.71 | 4.534 | — | — |
+| QSS, public line | 137.95 | 137.96 | 5.238 | 61.00 | 0.704 |
+| QSS, searched line | 196.07 | 196.28 | 4.336 | 8.03 | 0.211 |
+
+The earlier 138 versus 203 km/h comparison was at one station on the full-lap plot. The measured minimum on each lap can occur elsewhere. The searched line was closer on minimum speed on **103/103 laps** and on corner time on **95/103**, averaging each lap’s absolute errors across the three fits. It still predicted the corner about 0.20 s fast on average. Some excess approach speed builds up before the searched car reaches the bend.
+
+![Matched-entry Barcelona T9 speeds and the curvature of the public and searched paths](barcelona-paired/fp2-t9.png)
+
+**Curvature-only replay.** Keeping the public arc length, grade, car, energy policy and entry speeds and replacing only its curvature profile with the searched one raised the minimum from 137.95 to **196.02 km/h** and shortened the clock from 5.238 to **4.386 s**. Putting the public curvature on the searched geometry gave **137.98 km/h**. A narrower intervention blended in searched curvature over the first 15 m after the T9 marker and kept it through the exit. It restored **196.24 km/h at the quoted station**, while the earlier public bend around 2,780 m became the limiting feature, leaving a section minimum of **187.82 km/h** and a clock of **4.658 s**.
+
+Rebuilding the same timing-feed map independently from all 125 FP2 laps with the standard 40 m smoothing window produced a 66.0 m peak radius. Doubling that window gave 76.8 m. This shows the tight bend repeats in the public positions and its inferred radius depends on smoothing. The public feed cannot resolve a driver’s actual lateral path. An independently measured trajectory through the 2,780 m and 2,892 m curvature peaks would test the remaining interpretation. Repeating the direct replays on each path’s native mesh changed minimum speed by at most 0.08 km/h and section time by at most 0.007 s. [Per-draw geometry and replay scores](barcelona-paired/fp2-t9-scores.csv) · [Measured and predicted values by lap](barcelona-paired/fp2-t9-laps.csv)
+
 ## Next test
 
 The brake-onset and path tests are complete. Matching each measured brake mark left the QSS apex error unchanged. Constraining the hybrid to the QSS path lowered its apex speed by 6.8 km/h. A separate FP2 stint also favoured the public reference path. Adding the measured pedal timing to that path increased T2 time error. Independent position and brake pressure are still needed for attribution. [FP2 transfer test](barcelona-t1-error.md#fresh-barcelona-fp2-stint)
@@ -99,3 +119,12 @@ done
 ```
 
 The seed directories under `reports/11307/paired_draws/` contain individual lap predictions, controller trajectories, mesh checks and all currently eligible laps. The `common_laps/` directory contains scores on matched lap IDs and the exact T1 and T2 key lists. The frozen assignment is [archived with the benchmark](../src/parc_ferme/bench/barcelona_t2_holdout.csv).
+
+For the T9 measured-entry comparison, ingest sessions 11307 and 11301 and run the three Sunday training fits from the checkout. The scoring step also renders the speed and curvature figure. Outputs are in `reports/11301/t9/`.
+
+```sh
+for seed in 0 1 2; do
+  .venv/bin/python -m parc_ferme.bench.barcelona_t9 --seed "$seed"
+done
+.venv/bin/python -m parc_ferme.bench.barcelona_t9 --score
+```

@@ -138,6 +138,8 @@ flowchart LR
 
 **Barcelona T1–T2.** Keep QSS as the reference. On the same public line and measured approach speeds, QSS beat the hybrid on T2 time and all three speeds on each of 21 additional FP2 stints (125 matched laps). With the earlier ±0.10 m corridor, the hybrid gained 17 ms in mean time accuracy but lost speed accuracy on every stint. Traffic splitting preserved the pooled result. The next attribution test requires independent lateral position and brake pressure. [Stint and traffic results](docs/barcelona-t1-error.md#other-fp2-long-runs)
 
+**Barcelona T9.** At the same measured approach speeds, replacing the public line’s curvature alone raised the QSS minimum from 138 to 196 km/h. The measured minimum averaged 199 km/h across 103 FP2 laps. [Curvature, speed and corner time](docs/barcelona-paired-draws.md#turn-9-on-fp2-long-runs)
+
 ### Drag and battery validation across circuits
 
 On 1,690 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
