@@ -164,10 +164,10 @@ Everything above describes the 12-03 build. The backtest was rerun on `fb162fe`,
 | Revised path, brake work outside the S7 bounds | 0.153 / 0.135 MJ | 0.16–0.20 / 0.17–0.23 MJ | 0.15–0.18 / 0.13–0.15 MJ |
 | Corrected race replay, lap MAE | 0.800 / 0.909 s | 0.82–0.95 / 0.67–1.19 s | 0.89–0.92 / 0.76–0.86 s |
 | Powered-straight drag fit | 0.48 m², grid bottom | 0.80 m², grid top (one draw 0.48) | 0.80 m², grid top |
-| Expected pace, lap MAE | 0.631 / 0.486 s | 0.69–0.72 / 0.50–0.51 s | 0.69–0.70 / 0.52 s |
+| Expected pace, lap MAE | 0.631 / 0.486 s (0.476 on the 195 laps) | 0.69–0.72 / 0.50–0.51 s | 0.69–0.70 / 0.52 s |
 | Field car mu, ClA | 1.26, 6.45 m² | 1.52–1.77, 3.3–5.3 m² | 1.74–1.82, 2.4–2.9 m² |
 
-On the same green laps (279 and 195) the previous release `9bc83a4` scores 0.777 / 0.815 s for its physical replay and 0.639 / 0.477 s for expected pace. Expected pace on those laps is 0.69–0.70 / 0.52 s with S1 and 0.69–0.72 / 0.50–0.52 s before it, so it was already worse than that release before S1. The revised path still beats the S6/S7 model on all six unseen drivers and all 14 final stints in every draw.
+On the same green laps (279 and 195) the previous release `9bc83a4` scores 0.777 / 0.815 s for its physical replay and 0.639 / 0.477 s for expected pace. Expected pace on those laps is 0.69–0.70 / 0.52 s with S1 and 0.69–0.72 / 0.50–0.52 s before it, so it was already worse than that release before S1. The gap opened with the S3 apex-window fix (`6ff91f4`), not with the pit-log split (`b6e9418`). Expected pace is stint pace added to the corrected replay, so it moves with the field car, and that fix moved the field car from mu 1.20 and ClA 7.2 m² to mu 1.54 and ClA 4.4 m². On these 279 and 195 laps, on the page's draw, expected pace went from 0.631 / 0.476 s (`b024d9d`) to 0.623 / 0.486 s with the pit-log split, then to 0.674 / 0.504 s with the apex windows, and the later changes up to and including S1 added about 0.02 s more on each. The revised path still beats the S6/S7 model on all six unseen drivers and all 14 final stints in every draw.
 
 ### Why the revised path's error rose with S1
 
