@@ -19,7 +19,9 @@ The training telemetry identifies nine distinct, grip-limited apexes. T1 and T2 
 | Point mass refitted on the final line | 5.504 | 7.102 |
 | Two-track refitted on the same final line | 5.579 | 7.113 |
 
-Comparing the refitted two-track car with the original point mass gives an apparent improvement on two of three lines. Giving both envelopes the same final-line refit removes that advantage. The matched zero-load-transfer force and lap tests pass. The held-out accuracy gate for adopting the two-track envelope remains open. The roadmap's eight-draw point-mass figure uses a separate full-field fit. [Scores by draw](barcelona-paired/s2.csv)
+Comparing the refitted two-track car with the original point mass gives an apparent improvement on two of three lines. Giving both envelopes the same final-line refit removes that advantage. The matched zero-load-transfer force and lap tests pass. The held-out accuracy gate for adopting the two-track envelope remains open. [Held-out scores by draw](barcelona-paired/s2.csv)
+
+We also repeated the roadmap comparison on its exact eight full-field lines, using the page sweep order and seeds 1–7. The original point mass reproduced 8.425 ± 0.392 km/h (mean and sample standard deviation). Two-track with those parameters missed by 9.960 km/h on average. Refitting on each final line gave 7.882 km/h for the point mass and 7.848 km/h for two-track. Two-track led on six of eight draws, with a mean advantage of 0.034 km/h in sample. This small advantage did not carry through to the held-out comparison above. [Full-field results for all nine corners and eight draws](barcelona-paired/full-field-corners.csv)
 
 ## Turn 2
 
@@ -61,7 +63,7 @@ The primary T1 replay uses a 4 m mesh. Across five input speeds per draw, refini
 
 ## Full lap and section map
 
-The periodic hybrid solver and rolling replay completed and closed their vehicle and battery states on all three lines. The replay used 42–46% of the QSS segment energy allowance, deployed 2.14–2.16 MJ per lap and stayed within a 0.51–0.60 MJ charge swing. Its 4 m and 2 m periodic lap times differed by at most 0.03 s.
+The full-lap test needs one periodic optimisation per car and line on each of three meshes (12, 4 and 2 m), followed by a rolling replay. The finest solve used 2,282–2,289 distance intervals. One representative prediction per draw is scored against every eligible measured lap. In the separate T1 test, each lap supplies its own approach speed. The periodic solver and replay closed their vehicle and battery states on all three lines. The replay used 42–46% of the QSS segment energy allowance, deployed 2.14–2.16 MJ per lap and stayed within a 0.51–0.60 MJ charge swing. Its 4 m and 2 m periodic lap times differed by at most 0.03 s.
 
 | Holdout | Common laps | QSS lap MAE (s) | Hybrid lap MAE (s) |
 |---|---:|---:|---:|
@@ -85,6 +87,15 @@ for seed in 0 1 2; do
   .venv/bin/parc-ferme barca-paired --seed "$seed"
 done
 .venv/bin/parc-ferme barca-draw-scores 0 1 2
+```
+
+To reproduce the full-field roadmap comparison, run the published order and its seven alternate sweep orders.
+
+```sh
+.venv/bin/parc-ferme barca-field-draw
+for seed in 1 2 3 4 5 6 7; do
+  .venv/bin/parc-ferme barca-field-draw --seed "$seed"
+done
 ```
 
 The seed directories under `reports/11307/paired_draws/` contain individual lap predictions, controller trajectories, mesh checks and all currently eligible laps. The `common_laps/` directory contains scores on matched lap IDs and the exact T1 and T2 key lists. The frozen assignment is [archived with the benchmark](../src/parc_ferme/bench/barcelona_t2_holdout.csv).

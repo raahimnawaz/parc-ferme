@@ -94,6 +94,23 @@ def barca_paired(args) -> int:
     return 0
 
 
+def barca_field_draw(args) -> int:
+    from .bench import ggv
+    from .models import grip
+    from .sim.barcelona import BACKTEST_DIR, RACE
+
+    session = Session(RACE)
+    fit = grip.analyse(session, warmup.laps(session), seed=args.seed)
+    scores = ggv.score(fit, fit.minima.assign(split="full field"))
+    key = "page" if args.seed is None else str(args.seed)
+    out = BACKTEST_DIR.parent/"paired_draws"/"full_field"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out/f"{key}.csv"
+    scores.assign(draw=key, line_m=fit.model.line.length).to_csv(path, index=False)
+    print(f"Full-field paired corner fit written to {path}")
+    return 0
+
+
 def barca_draw_scores(args) -> int:
     from .bench.barcelona_draw_scores import summarise
     from .sim.barcelona import BACKTEST_DIR
@@ -565,6 +582,9 @@ def main(argv=None) -> int:
     paired = sub.add_parser("barca-paired", help="score S2, T2, the full lap and T1 braking on one shared line draw")
     paired.add_argument("--seed", type=int, required=True, help="line search sweep order")
     paired.set_defaults(func=barca_paired)
+    field_draw = sub.add_parser("barca-field-draw", help="compare S2 models on a full-field roadmap draw")
+    field_draw.add_argument("--seed", type=int, help="use the published page order when omitted")
+    field_draw.set_defaults(func=barca_field_draw)
     draw_scores = sub.add_parser("barca-draw-scores", help="compare completed line draws on identical held-out laps")
     draw_scores.add_argument("seeds", type=int, nargs="+")
     draw_scores.set_defaults(func=barca_draw_scores)
