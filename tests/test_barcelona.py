@@ -32,6 +32,15 @@ def test_test_pace_cannot_change_training_selection(monkeypatch):
     pd.testing.assert_frame_equal(fit.reset_index(drop=True), again.reset_index(drop=True))
 
 
+def test_naive_clock_is_the_stint_mean_so_far():
+    laps = pd.DataFrame({"driver_number": [1, 1, 1, 1, 1, 2, 2], "lap_number": [2, 3, 4, 5, 6, 2, 3],
+                         "stint_number": [1, 1, 2, 2, 2, 1, 1],
+                         "lap_time": [90., 92., 80., 82., 84., 70., 71.]}).sample(frac=1, random_state=0)
+    clock = backtest.naive_clock(laps)
+    expected = pd.Series([np.nan, 90., 91., 80., 81., np.nan, 70.], index=[0, 1, 2, 3, 4, 5, 6])
+    pd.testing.assert_series_equal(clock.sort_index(), expected, check_names=False)
+
+
 def test_previous_release_is_scored_only_on_the_laps_it_forecast():
     one = {name: [81.] for name in VARIANTS}
     laps = pd.DataFrame({"split": "stint", "lap_time": 80., "nominal": 81.,
