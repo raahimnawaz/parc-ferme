@@ -8,7 +8,17 @@ from scipy.interpolate import CubicSpline
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
 from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
-from parc_ferme.sim.lapsim import RaceLoads, deploy_threshold, kernel_args, simulate, zone_mask
+from parc_ferme.sim.lapsim import (
+    VMAX,
+    RaceLoads,
+    RearAxle,
+    deploy_threshold,
+    kernel_args,
+    qss_speed,
+    rear_drive_limit,
+    simulate,
+    zone_mask,
+)
 from parc_ferme.telemetry import lap_trace
 
 
@@ -113,6 +123,55 @@ def test_the_mgu_k_deploys_only_where_the_map_allows_and_spends_what_the_lap_har
     assert (lap.trace.deploy_kw.to_numpy()[~allowed] == 0).all()
     assert (lap.trace.deploy_kw.to_numpy()[allowed] > 0).any()
     assert lap.deploy_mj == pytest.approx(lap.harvest_mj, abs=1e-6)
+
+
+def test_rear_drive_limit_closes_the_rear_friction_circle_with_its_own_load_transfer():
+    car, axle = Car(), RearAxle()
+    m, half_rho = car.mass, .5 * car.rho
+    weight, aero, pitch = axle.kernel(car)
+    assert pitch == pytest.approx(axle.cg_height_m / car.rules["dimensions"]["wheelbase_m"])
+    for v, k in ((15., 0.), (30., 1 / 120), (55., 1 / 400)):
+        f = rear_drive_limit(v, m, k, car.cla_corner, car.mu, half_rho, weight, aero, pitch)
+        load = weight * m * G + aero * half_rho * car.cla_corner * v * v + f * pitch
+        assert f > 0 and np.hypot(f, weight * m * v * v * k) == pytest.approx(car.mu * load, rel=1e-12)
+    flat = rear_drive_limit(20., m, 0., car.cla_corner, car.mu, half_rho, weight, aero, 0.)
+    assert flat == pytest.approx(car.mu * (weight * m * G + aero * half_rho * car.cla_corner * 400))
+
+
+def test_a_rear_drive_car_never_asks_its_rear_axle_for_more_than_its_grip():
+    """Hairpins put the exits where the rear axle, not the power, limits the drive. Deploying everywhere (v* above
+    any speed) leaves no threshold crossing inside a segment, so each forward step's force reads back exactly."""
+    tr = stadium(radius=30.)
+    k, ds, flat = np.abs(tr.kappa), np.full(len(tr.s), tr.ds), np.zeros(len(tr.s))
+    zones = np.zeros(len(tr.s), bool)
+
+    car = Car()
+
+    def drive_and_limit(axle):
+        args = kernel_args(car, zones, axle=axle)
+        v = qss_speed(k, flat, ds, *args, VMAX)
+        force = car.mass * (np.roll(v, -1) ** 2 - v ** 2) / (2 * ds) + args[3] * .5 * car.rho * v ** 2 + args[6]
+        limit = np.array([rear_drive_limit(x, car.mass, c, car.cla_corner, car.mu, .5 * car.rho,
+                                           *RearAxle().kernel(car)) for x, c in zip(v, k, strict=True)])
+        return force, limit
+
+    force, limit = drive_and_limit(RearAxle())
+    assert (force <= limit * (1 + 1e-9)).all()
+    assert np.isclose(force, limit, rtol=1e-9).sum() > 10
+    force, limit = drive_and_limit(None)
+    assert (force > 1.2 * limit).any()
+
+
+def test_the_traction_limit_costs_time_at_one_threshold_and_the_lap_still_spends_what_it_harvests():
+    """At one deployment threshold the limit costs time. Speed by speed it need not: where the free car rides its
+    corner limit, the explicit steps leave a car just below that limit more grip to drive with (the traction bench
+    counts those points). Under the energy-neutral rule, energy the limit keeps from the exits is spent elsewhere."""
+    tr = stadium(radius=30.)
+    zones = np.zeros(len(tr.s), bool)
+    free, capped = (simulate(tr, Car(), zones, VMAX, axle=axle) for axle in (None, RearAxle()))
+    assert capped.lap_time > free.lap_time + .1
+    lap = simulate(tr, Car(), zones, axle=RearAxle())
+    assert lap.deploy_mj == pytest.approx(min(lap.harvest_mj, 8.5), abs=1e-6)
 
 
 def test_a_segment_partly_in_straight_mode_mixes_the_two_modes():

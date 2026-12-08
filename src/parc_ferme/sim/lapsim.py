@@ -6,6 +6,7 @@ energy-neutral, straight mode only inside FIA zones, and road grade.
 """
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -68,25 +69,54 @@ class Lap:
     deploy_below_kph: float
 
 
+class RearAxle(NamedTuple):
+    """Chassis for the rear-drive traction limit, which a lap runs only when given one. The rear axle's shares of the
+    weight and of the downforce and the centre-of-gravity height are estimates, the S2 two-track car's shared
+    assumptions; the wheelbase is from the rules."""
+    weight: float = .54
+    aero: float = .55
+    cg_height_m: float = .28
+
+    def kernel(self, car: Car) -> tuple:
+        """Weight share, downforce share and pitch (CG height / wheelbase), as the speed kernel takes them."""
+        return self.weight, self.aero, self.cg_height_m / car.rules["dimensions"]["wheelbase_m"]
+
+
 @njit(cache=True)
-def _drive_accel(vv, deploy, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho):
+def rear_drive_limit(vv, m, k, cla, mu, half_rho, weight, aero, pitch):
+    """Largest drive force [N] the rear axle carries at speed vv. It holds its share of the weight and downforce plus
+    the load the drive force itself moves rearward (pitch = CG height / wheelbase), and its friction circle also
+    carries its share of the cornering force, which steady yaw balance sets at its share of the weight. Solves
+    F^2 + side^2 = (mu (load + F pitch))^2 for F."""
+    load = weight * m * G + aero * half_rho * cla * vv * vv
+    side = weight * m * vv * vv * k
+    a = 1.0 - (mu * pitch) ** 2
+    reach = mu * mu * load * pitch
+    disc = reach * reach + a * ((mu * load) ** 2 - side * side)
+    return (reach + np.sqrt(disc)) / a if disc > 0.0 else 0.0
+
+
+@njit(cache=True)
+def _drive_accel(vv, deploy, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear):
     """Acceleration [m/s^2] at speed vv under power, with or without the MGU-K, limited by the grip cornering
-    leaves."""
+    leaves and, with `traction`, by the rear axle's grip (`rear` = weight share, downforce share, pitch)."""
     f_grip = mu * (m * G + half_rho * cla * vv * vv)
     f_lat = m * vv * vv * k
     f_long = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
+    if traction:
+        f_long = min(f_long, rear_drive_limit(vv, m, k, cla, mu, half_rho, rear[0], rear[1], rear[2]))
     p = ice_w + mguk_w * deploy_fraction(vv) if deploy else ice_w
     f = min(eff * p / max(vv, VMIN), f_long)
     return (f - half_rho * cda * vv * vv - rolling - m * G * grade) / m
 
 
 @njit(cache=True)
-def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho):
+def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear):
     """Squared speed at the end of a powered segment entered at vv, with the MGU-K deploying below v_star. Where the
     speed reaches v_star inside the segment the step is split there, as an integrator splits a step at a switch, so
     deployment ends (or starts) where the speed crosses v_star rather than at a segment's end. Where the engine
     alone loses speed at v_star and the MGU-K gains it, the car holds v_star on part of the MGU-K's power."""
-    args = (m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho)
+    args = (m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear)
     v2s = v_star * v_star
     on = vv < v_star
     a = _drive_accel(vv, on, *args)
@@ -110,7 +140,7 @@ def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, 
 
 @njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, ice_w, mguk_w,
-              half_rho, v_star, n_iter=3, brake_utilisation=1.0):
+              half_rho, traction, rear, v_star, n_iter=3, brake_utilisation=1.0):
     """Quasi-steady speed at each point of a closed path. Segment i runs from point i to i+1 with length ds[i].
     Forward passes are power- and grip-limited (straight-mode aero where zoned; `cla_z` and `cda_z` may mix the two
     modes where a segment runs partly in a zone); backward passes are grip-limited braking in corner mode."""
@@ -126,7 +156,7 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         for i in range(n):
             j = i - 1 if i > 0 else n - 1
             v2 = _drive_step(v[j], ds[j], v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], mu, rolling[j], eff,
-                             ice_w, mguk_w[j], half_rho)
+                             ice_w, mguk_w[j], half_rho, traction, rear)
             v[i] = min(v[i], np.sqrt(max(v2, VMIN * VMIN)), v_corner[i])
         for i in range(n - 1, -1, -1):
             j = i + 1 if i < n - 1 else 0
@@ -147,15 +177,16 @@ def mode_aero(car: Car, share: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             (1.0 - share) * car.cla_corner + share * car.cla_straight)
 
 
-def kernel_args(car: Car, zones: np.ndarray, loads=None) -> tuple:
+def kernel_args(car: Car, zones: np.ndarray, loads=None, axle: RearAxle | None = None) -> tuple:
     cda_c, cla_c = car.aero(np.zeros(len(zones), bool))
     cda_z, cla_z = mode_aero(car, zones)
     mass = np.full(len(zones), car.mass) if loads is None else loads.mass_kg
     mguk_w = np.full(len(zones), car.mguk_w)
     if loads is not None and loads.deploy_map is not None:
         mguk_w = mguk_w * np.asarray(loads.deploy_map, float)
+    rear = tuple(float(x) for x in (axle or RearAxle()).kernel(car))
     return (cla_c.astype(float), cda_c.astype(float), cla_z.astype(float), cda_z.astype(float), mass, car.mu,
-            car.crr * mass * G, car.driveline_eff, car.ice_w, mguk_w, 0.5 * car.rho)
+            car.crr * mass * G, car.driveline_eff, car.ice_w, mguk_w, 0.5 * car.rho, axle is not None, rear)
 
 
 def _path_steps(line, step_m):
@@ -167,9 +198,9 @@ def _path_steps(line, step_m):
     return ds, line.grade() * (line.ds / ds)
 
 
-def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> dict:
+def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=None) -> dict:
     """Speed profile and segment power flows at one deployment threshold, as trace columns."""
-    v = qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads), v_star,
+    v = qss_speed(np.abs(line.kappa), grade, ds, *kernel_args(car, zones, loads, axle), v_star,
                   brake_utilisation=braking_model.utilisation)
     m = car.mass if loads is None else loads.mass_kg
     v_next = np.roll(v, -1)
@@ -217,7 +248,7 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None) -> di
 
 def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int = 18, *,
                      braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
-                     budget_mj: float | None = None) -> float:
+                     budget_mj: float | None = None, axle: RearAxle | None = None) -> float:
     """Speed below which the MGU-K deploys, chosen so the lap spends what it harvests (capped per lap), or a given
     budget. The surplus spent - budget moves continuously with the threshold, since the speed kernel ends deployment
     where the speed crosses it; bisection brackets the root and a secant step through the bracket's ends places it."""
@@ -225,7 +256,7 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
     cap = car.rules["power_unit"]["harvest_per_lap_mj"]
 
     def surplus(v_star):
-        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads)
+        tr = _flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle)
         spent = float((tr["deploy_kw"] * tr["t_step"]).sum() / 1e3)
         if budget_mj is not None:
             return spent - budget_mj
@@ -246,13 +277,14 @@ def deploy_threshold(line: Track, car: Car, zones: np.ndarray, iterations: int =
 
 def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = None, *,
              braking_model: BrakingModel = BrakingModel(), step_m=None, loads=None,
-             budget_mj: float | None = None) -> Lap:
-    """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one."""
+             budget_mj: float | None = None, axle: RearAxle | None = None) -> Lap:
+    """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one. With `axle`,
+    the rear axle's grip also limits the drive force."""
     if v_star is None:
         v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
-                                  budget_mj=budget_mj)
+                                  budget_mj=budget_mj, axle=axle)
     ds, grade = _path_steps(line, step_m)
-    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads))
+    tr = pd.DataFrame(_flows(line, car, zones, v_star, braking_model, ds, grade, loads, axle))
     if loads is not None:
         tr["fuel_kg"] = loads.mass_kg - car.rules["mass"]["minimum_kg"]
         friction = np.maximum(0., tr.wheel_brake_kw - tr.regen_kw/car.regen_eff)
