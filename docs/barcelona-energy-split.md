@@ -231,3 +231,71 @@ The brake-work error is the backtest's own loss: how far the sim's braking work 
 **The sim's braking time can't be checked against the pedal.** In every section the sim brakes for longer than the drivers press the pedal, by 0.3 s in T4 to 1.8 s in T1–T3. The sim counts any braking force at the wheels above 0.1 g, including what the MGU-K recovers, and the pedal channel misses deceleration on a lift with the MGU-K recovering (estimated). So the two aren't compared here. Timing each braking phase from the drivers' speed traces would fit the braking to time, which is the owner's call.
 
 **Reading.** The 0.11 s isn't a braking error. Most of it is the energy the revised path recovers from the front axle and spends between Turn 4's exit and Turn 6's: with rear-axle recovery alone, the sum is −0.01 s. Closing the wings over the rules' maximum adds 0.003 s, though it brings the sim's peak deceleration at speed down to the drivers' plateau into Turns 4 and 10. The utilisation could hide an error this size, since brake work can't tell 0.85 from 0.90. But it moves both held-out sets together, and they disagree by 0.49 s in these sections whatever the braking or the energy. That gap, and T4 and T7–T8, stay open. The utilisation stays fitted to brake work, and the wings stay instant by default.
+
+## 5. The leftover gaps at Turns 3 and 9
+
+Two fast sections are left in the race replay that moving the energy doesn't explain. The approach to Turn 4, which starts 155 m past Turn 3's apex (the brief's T3), is −0.138 s (−0.154 to −0.120) on unseen drivers, with almost no energy deployed in it (0.002 MJ a lap). T9, from 95 m past Turn 8's apex to 100 m past Turn 9's, is −0.215 s (−0.271 to −0.167), with 0.21 MJ deployed. This step reports where they come from and changes nothing.
+
+`python -m parc_ferme.bench.speed_profiles OUT BACKTEST ...` places the drivers' speed and throttle on each draw's line through the position feed and sets them beside the replays on a 5 m grid: from 100 m before Turn 3's apex to 80 m before Turn 4's, and from 25 m before Turn 6's apex to 125 m before Turn 10's. An apex here, as for the zones above, is the corner's marker in the timing feed's layout, placed on the line. The replays are the revised path, the race replay, the race replay's energy on the straights only (step 2), the race replay with the rear-axle traction limit (step 3), and the race replay with the curvature scale the path fit gave Turn 3, 7 or 9 set back to the line's own. Nothing is fitted, and the revised and race replays match the backtest's laps exactly. A lap enters the comparison where neither feed has a gap over 0.8 s along the stretch and the position never steps back by more than 1 m: at least 192 of the 279 unseen-driver laps through Turn 3 on every draw and 142 through Turns 7 to 9. On draw 0 two thirds of the laps left out are lost to gaps in the position feed. On those laps the race replay's errors are −0.136 s on the approach and −0.182 s in T9. At the six section gates inside the two stretches, the drivers' speeds read this way differ from the backtest's own gate speeds by 0.15 km/h or less on average, with a mean absolute difference of 0.2 to 0.9 km/h.
+
+| Mean signed error, unseen drivers | Approach to T4 | T7–T8 | T9 | Back straight | Whole lap |
+|---|---:|---:|---:|---:|---:|
+| Revised path | −0.280 s | −0.053 s | −0.275 s | −0.124 s | −1.158 s |
+| Race replay | −0.138 s | −0.040 s | −0.215 s | +0.076 s | −0.203 s |
+| Its energy on the straights only | −0.391 s | +0.310 s | −0.055 s | −0.271 s | −0.048 s |
+| With the rear-axle traction limit | −0.158 s | +0.186 s | −0.214 s | +0.033 s | +0.787 s |
+| With Turn 3 on the line's own curvature | −0.127 s | −0.040 s | −0.216 s | +0.075 s | −0.141 s |
+| With Turn 7 on the line's own curvature | −0.138 s | −0.565 s (−0.651 to −0.314) | −0.220 s | +0.076 s | −0.786 s |
+| With Turn 9 on the line's own curvature | −0.139 s | −0.040 s | −0.324 s (−0.372 to −0.280) | +0.046 s | −0.353 s |
+
+The last five rows change the race replay. Each section averages over its own timed laps, 265 to 267 of the 279.
+
+**Both gaps are speed the sim brings into the section.** The race replay starts the approach to Turn 4 15.6 km/h faster than the drivers (14.1 to 17.0) and T9 26.1 km/h faster (20.8 to 27.5). Each error splits exactly into a part from the path's length and a part from its mean speed:
+
+| Race replay, unseen drivers | Error | From the path's length | From the mean speed | Mean speed, drivers and sim |
+|---|---:|---:|---:|---:|
+| Approach to T4, 241 laps | −0.137 s | −0.012 s | −0.125 s (−0.141 to −0.107) | 254.6 and 262.1 km/h |
+| T9, 246 laps | −0.209 s | −0.054 s | −0.155 s (−0.210 to −0.105) | 212.9 and 220.2 km/h |
+
+These are the laps on which the drivers' speed trace covers the section. The fitted lengths are the training laps' medians, and the unseen drivers' speed traces run 0.89 m longer on the approach and 3.11 m (3.07 to 3.16) longer in T9. Integrated along the line, the race replay gains 0.120 s on the approach itself, where it deploys almost nothing, and 0.171 s from T9's start to Turn 9's apex, then gives 0.025 s back past the apex. This split along the line is estimated: it leaves out how much longer than the line each path runs. With the length parts it comes within 0.02 s of the sections' errors on the same laps.
+
+| Unseen drivers, 192 laps or more | Turn 3's apex | +30 m | +60 m | +100 m | +155 m, approach starts | Turn 4 − 105 m, approach ends |
+|---|---:|---:|---:|---:|---:|---:|
+| Drivers | 191.6 km/h | 194.8 km/h | 201.0 km/h | 213.5 km/h | 231.6 km/h | 206.7 km/h |
+| Drivers' throttle | 55% | 65% | 75% | 90% | 99% | 0% |
+| Race replay | −5.0 | −2.0 | +7.1 | +16.1 | +15.6 | −2.0 |
+| Its deployment | 0 kW | 28 kW | 66 kW | 271 kW | 4 kW | 0 kW |
+| Its error since the last point, along the line (estimated) | | +0.011 s | −0.008 s | −0.037 s | −0.065 s | −0.120 s |
+| Energy on the straights only | −5.0 | −2.0 | +4.1 | +15.0 | +20.6 | −2.0 |
+| Rear-axle traction limit | −5.0 | −2.2 | +4.0 | +9.3 | +13.0 | −2.0 |
+| Turn 3 on the line's own curvature | −7.3 | −4.3 | +4.8 | +14.1 | +14.4 | −2.1 |
+
+Each speed is a mean over the laps, then over the draws. The replay rows give km/h above the drivers. The drivers' throttle is their pedal, and the sim's is the share of its available power it uses, so the two compare only at 0 and 100%.
+
+**Out of Turn 3 the sim gains 18 km/h on the drivers in 70 m.** The race replay reaches Turn 3's apex 5.0 km/h slower than the drivers (4.1 to 5.8), with its minimum 6.5 km/h below theirs. From 30 to 100 m past the apex it goes from 2.0 km/h slow to 16.1 km/h fast, half of that by 60 m. Over that stretch the drivers are at 65 to 90% throttle, and they reach full throttle only about 150 m past the apex. The race replay itself uses only 31 to 61% of the power available to it from the apex to 60 m past it, so in the model grip, not power, sets how fast it gains there. Deploying before the zone opens adds about 3 km/h, because the engine alone can't use all of that grip. With its energy on the straights only, the sim deploys nothing before the zone opens 52 to 54 m past the apex, and at 60 m it is 4.1 km/h fast instead of 7.1. Inside the zone both replays deploy 270 to 340 kW by 100 m. The feed has no deployment channel, so how much of that the drivers match isn't known. Deploying more there, as the straights-only replay does, takes the sim to 20.6 km/h fast at the approach and −0.391 s on it. The traction limit takes 6.8 km/h off at 100 m and leaves 13.0 km/h at the approach, −0.158 s on it. The path fit barely touches Turn 3: its scale is 0.983 (0.962 to 0.992), and setting it back to 1 makes the apex 2.3 km/h slower and the approach 0.011 s less fast.
+
+| Unseen drivers, 142 laps or more | T6 + 75 m, T7–T8 starts | Turn 7's apex | +60 m | Turn 8's apex | T8 + 95 m, T9 starts | Turn 9's apex | +60 m | +100 m, T9 ends |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Drivers | 244.2 km/h | 137.3 km/h | 142.2 km/h | 165.2 km/h | 217.4 km/h | 197.8 km/h | 206.4 km/h | 222.6 km/h |
+| Drivers' throttle | 33% | 5% | 72% | 81% | 100% | 44% | 83% | 99% |
+| Race replay | −26.0 | −21.3 | +26.9 | +30.5 | +26.1 | +5.6 | −5.6 | +5.3 |
+| Its deployment | 0 kW | 0 kW | 350 kW | 253 kW | 19 kW | 0 kW | 81 kW | 293 kW |
+| Its error since the last point, along the line (estimated) | | +0.350 s | +0.043 s | −0.113 s | −0.258 s | −0.171 s | +0.025 s | 0.000 s |
+| Energy on the straights only | −26.0 | −21.3 | +12.1 | +7.8 | −6.4 | +5.6 | −7.0 | +4.6 |
+| Rear-axle traction limit | −26.0 | −21.3 | +10.1 | +13.8 | +24.8 | +5.6 | −7.3 | −2.2 |
+| Turn 7 on the line's own curvature | −4.0 | −2.3 | +37.9 | +37.4 | +27.2 | +5.6 | −5.6 | +5.2 |
+| Turn 9 on the line's own curvature | −26.0 | −21.3 | +26.9 | +30.5 | +26.3 | +13.1 | +1.0 | +10.1 |
+
+**Out of Turn 7 the sim gains 48 km/h on the drivers in 60 m.** The race replay reaches Turn 7's apex 21.3 km/h slower than the drivers, with its minimum 16.0 km/h below theirs. 60 m past the apex it is 26.9 km/h faster, at full throttle with 350 kW deployed, where the drivers are at 72% throttle. It takes Turn 8 30.5 km/h faster than they do (8.6 to 35.6) and starts T9 26.1 km/h fast. Deployment makes about 15 km/h of the 48. With the energy on the straights only, the sim still gains 33 km/h on the drivers in those 60 m, starts T9 6.4 km/h slow and leaves T9 at −0.055 s, but T7–T8 runs 0.310 s slow, as step 2 found. The traction limit leaves T9 at −0.214 s.
+
+**The path fit hides Turn 7's exit by slowing Turn 7.** The fit tightens Turn 7 by a factor of 1.331 (1.181 to 1.375). With Turn 7 back on the line's own curvature, the race replay comes into Turn 7 within 4 km/h of the drivers, and its minimum is 1.5 km/h above theirs (−3.1 to +8.1) instead of 16.0 below. It is then 37.9 km/h fast 60 m past the apex, T7–T8 runs 0.565 s fast and the lap 0.786 s, while T9 barely moves. So on the line's own curvature the sim takes Turn 7 at the drivers' minimum speed, and the fit's extra 33% absorbs the sim's run out of it. Turn 9 works the same way on a smaller scale. The fit tightens it by 1.048 (1.006 to 1.082), which puts the sim's minimum 5.5 km/h below the drivers' (4.7 to 5.9) and holds T9 at −0.215 s instead of −0.324 s. The fit can do this because it weighs a corner's minimum speed against its sections' times ([lap-time budget](s6-s7-barcelona/lap-time-budget.md)).
+
+**The line takes Turn 9 later than the drivers do.** The line turns tightest 28.0 m past Turn 9's apex (23.8 to 37.6), and the sim is slowest 30.6 m past it (26.2 to 41.6), with or without the fit's scale there. The drivers are slowest 9.7 m past it. So at the apex the sim is still off the throttle and 5.6 km/h faster than the drivers, who are back to 44% throttle, and it is slowest about 21 m after them. At Turn 7 the order is the other way round: the line turns tightest 12.9 m past the apex (10.7 to 13.7), the sim is slowest 14.5 m past it and the drivers 20.6 m. At Turn 3 all three fall 15 to 18 m before the apex on average. How much of T9's error the later corner makes isn't separated here.
+
+**What the feed can't separate.** The position feed snaps every car onto one line, so it can't show where the drivers put the car across the track. Two readings fit both corners, and neither is tested here (estimated). The drivers' path may keep turning for longer past the apex than the line the search found, which keeps them on part throttle for 60 to 150 m. Or the field car may have more grip on these exits than the drivers use. Step 3's traction limit, a grip limit of the second kind, takes 7 to 17 km/h off the exits, but it leaves both gaps and makes the slow sections 0.13 to 0.30 s slow. A clock offset between the two feeds would shift every gate speed too. At the drivers' 5 m/s² on these exits, 0.1 s of offset is 1.8 km/h (estimated), far short of the 15.6 and 26.1 km/h gaps. The plan's joint-line bench (item 7) is the first step toward separating line from grip, and it waits for the owner's go.
+
+**The car barely slows where the zones open.** Both zones open past the apexes: 52.0 to 53.6 m past Turn 3's and 53.5 to 55.8 m past Turn 9's over the draws. From 20 m before each opening to 60 m after it, the race replay's speed never falls by more than 0.3 km/h (Turn 3) or 0.6 km/h (Turn 9) between neighbouring 2 m points, and it gains 41 and 44 km/h across that stretch. On the lines of the straightening's first test (fcfa78e), the race car slowed in straight mode there while the drivers accelerated. On the S1 lines it doesn't.
+
+**The final stints show the same pattern, with smaller gaps.** The race replay is −0.084 s (−0.099 to −0.068) on the approach to Turn 4 and −0.124 s (−0.177 to −0.078) in T9, and it starts them 12.4 and 24.1 km/h faster than the drivers. It reaches Turn 3's apex 7.2 km/h slow and Turn 7's 18.3 km/h slow, and it is 24.4 km/h fast 60 m past Turn 7's apex. With Turn 7 on the line's own curvature, T7–T8 runs 0.552 s fast. With Turn 9 on its own, T9 runs 0.233 s fast.
+
+**Reading.** Neither gap is made in its own section. Both are speed the sim carries out of the corner before, and moving the energy accounts for only part of it. Out of Turn 3 it gains 18 km/h on the drivers in 70 m. The first 9 km/h, by 60 m, come on part power, and deploying before the zone opens adds about 3 km/h of them. Past the opening the feed can't say how the drivers' deployment compares with the sim's. Out of Turn 7 it gains 48 km/h in 60 m. Deployment makes about 15 km/h of that, and without it the sim reaches T9 slow, but then T7–T8 is 0.31 s slow. The path fit hides most of the run out of Turn 7 by making Turn 7 16 km/h too slow, and part of T9's by making Turn 9 5.5 km/h too slow. About 0.05 s of T9 is path length, and the line takes Turn 9 about 20 m later than the drivers, whose cost this step doesn't measure. Whether the drivers' path out of these corners or the field car's grip on the exits makes the difference is the line-versus-grip question that the feed can't answer. Nothing was changed.
