@@ -73,7 +73,7 @@ too fast at Turn 1 on every draw (+12 ± 2 km/h) and too slow at Turn 14 (−21 
 Turn 9 moved most with the line (+4 ± 3 km/h). On the minimum-curvature line, which no car shapes, the field car
 misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran 1.5% long), the same eight draws
 missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard deviation 4 to 10 km/h). A
-1e-5 change to the car doesn't move the line (README roadmap step 1b). Straight-line braking plateaus at about 3.5 g
+1e-5 change to the car doesn't move the line (README roadmap, S2). Straight-line braking plateaus at about 3.5 g
 above 250 km/h, consistent with the wings still closing from straight mode.
 
 **How it's handled.**
@@ -94,7 +94,7 @@ above 250 km/h, consistent with the wings still closing from straight mode.
   engine-map-pinn's dynamic bicycle model with Pacejka tyres through Barcelona's corner types to measure the
   point mass's bias per corner type.
 - Out of reach from this feed: kerb strikes, differential behaviour, detailed yaw dynamics. These stay inside the
-  effective parameters and the learned correction (S12) and are never claimed as measured.
+  effective parameters and the per-corner learned correction (a side project) and are never claimed as measured.
 
 ## 3. On/off brake signal (S7)
 
@@ -167,12 +167,12 @@ calculation under its assumptions. The real feed supplies no independent frictio
 
 ## 4. Scope
 
-S8 (CFD on a generic wing) and S11 (steering angle from onboard video) don't identify any team's parameters. A
-team's downforce comes from the whole car, floor, wings and bodywork working together, so a generic wing can't
-bound it. Both leave the
-debrief roadmap and become side projects with no dependency either way. S8 comes back only if it measurably
-narrows an interval on the bench. The debrief's critical path is S1–S7, then S9 (strategy, with apex-forecast's race
-model), S10 and S12.
+Aero CFD on a generic wing and steering angle from onboard video (once numbered S8 and S11) don't identify any
+team's parameters. A team's downforce comes from the whole car, floor, wings and bodywork working together, so a
+generic wing can't bound it. Both are side projects off the S1–S15 path, with no dependency either way, and the CFD
+comes back only if it measurably narrows an interval on the bench. The path is S1–S7, then the hybrid lap model
+(S8–S10), more circuits and the car vector (S11–S12), the race simulation (S13, with apex-forecast's race model),
+the brake load index and anomalies (S14) and forward simulation (S15).
 
 ## The identifiability bench (built)
 
