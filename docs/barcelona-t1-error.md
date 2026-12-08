@@ -81,6 +81,55 @@ Each entry is mean absolute prediction error on the same 12 laps, averaged acros
 
 Keep QSS on the same path as the hybrid control. On this stint, changing the assumed path improved both solvers, and the binary brake input did not improve both target metrics. A further test of the cause requires an independently measured trajectory and calibrated brake pressure or wheel torque on the same laps. Leave CFD for a later stage.
 
+## Other FP2 long runs
+
+**QSS had the smaller T2 time error and smaller errors for all three speeds on every one of the 21 other stints.** The comparison covers 17 drivers and 125 of 172 eligible laps. Each tyre set had at least four eligible interior laps before checking telemetry coverage. Every supported hybrid solve succeeded. Requiring the same lap to have usable telemetry and both predictions in all three Sunday fits left 3–10 scored laps per stint. Lindblad’s previously studied fifth stint is excluded.
+
+Both models received the same measured speed at the same pre-braking gate on each lap. The public path supplies the same arc length, curvature and grade to both. The dynamic hybrid starts tangent to that path and holds zero lateral offset at every solver node through the T2 exit. It can recover onto its downstream guide after the exit. Each model retains its frozen Sunday power policy. The FP2 brake, throttle and traffic observations supply no control inputs to either forecast.
+
+| Cohort | Laps | T2 time MAE, QSS → hybrid (s) | T1 apex MAE, QSS → hybrid (km/h) | T2 entry MAE, QSS → hybrid (km/h) | T2 minimum MAE, QSS → hybrid (km/h) |
+|---|---:|---:|---:|---:|---:|
+| All paired laps | 125 | 0.267 → 0.288 | 7.25 → 8.36 | 11.69 → 12.73 | 10.79 → 11.83 |
+| Nearby car ahead | 34 | 0.212 → 0.229 | 5.60 → 6.35 | 9.02 → 9.92 | 8.22 → 9.11 |
+| No nearby car observed | 90 | 0.288 → 0.309 | 7.86 → 9.09 | 12.69 → 13.78 | 11.74 → 12.84 |
+| Traffic uncertain | 1 | 0.302 → 0.324 | 8.88 → 10.20 | 12.89 → 13.98 | 12.80 → 13.90 |
+
+A lap counts as nearby when another car crossed the approach, apex or exit gate within the preceding 1.5 seconds in every draw, allowing the detecting gate to differ. Hamilton’s lap 25 changed classification across draws. It contributes to the overall score and the uncertain row. The “no nearby car observed” group depends on the available position fixes. These splits describe on-track conditions. Neither solver models a tow or wake.
+
+### Stint-by-stint errors
+
+Changes below are hybrid MAE minus QSS MAE. A positive value means QSS was closer. The test requires a smaller time MAE and no increase in any speed MAE, using unrounded scores. Lap counts show scored/eligible. A dash means that stint had no matched lap in the traffic subgroup.
+
+| Driver and stint | Laps | Nearby laps | Δ T2 time (ms) | Δ time, nearby (ms) | Δ time, no nearby observed (ms) | Δ T1 apex (km/h) | Δ T2 entry (km/h) | Δ T2 minimum (km/h) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| ALB 4 | 3/8 | 1 | +7.4 | -22.2 | +22.1 | +0.14 | +0.37 | +0.37 |
+| ANT 6 | 7/9 | 1 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| BEA 5 | 7/10 | 0 | +22.1 | — | +22.1 | +1.32 | +1.10 | +1.10 |
+| BOR 6 | 3/8 | 1 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| COL 6 | 6/12 | 2 | +22.1 | +22.1 | +22.1 | +0.70 | +0.94 | +0.94 |
+| GAS 6 | 10/11 | 2 | +20.8 | +22.1 | +20.4 | +0.77 | +1.10 | +1.10 |
+| HAD 4 | 6/7 | 1 | +22.1 | +22.1 | +22.1 | +1.31 | +1.09 | +1.09 |
+| HAD 5 | 4/4 | 4 | +22.1 | +22.1 | — | +0.37 | +0.91 | +0.91 |
+| HAM 5 | 6/6 | 1 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| HUL 5 | 8/8 | 4 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| LEC 6 | 4/7 | 0 | +22.1 | — | +22.1 | +1.32 | +1.09 | +1.09 |
+| NOR 4 | 8/9 | 3 | +22.1 | +22.1 | +22.1 | +0.99 | +1.00 | +1.00 |
+| OCO 5 | 9/12 | 4 | +20.6 | +18.7 | +22.1 | +1.18 | +1.10 | +1.10 |
+| PER 5 | 6/10 | 0 | +14.8 | — | +14.8 | +1.17 | +1.10 | +1.10 |
+| PIA 5 | 6/7 | 2 | +14.4 | -1.0 | +22.1 | +0.88 | +0.73 | +0.73 |
+| RUS 4 | 6/9 | 0 | +22.1 | — | +22.1 | +1.32 | +1.10 | +1.10 |
+| RUS 5 | 4/4 | 1 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| SAI 4 | 3/4 | 2 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+| SAI 5 | 7/8 | 2 | +13.9 | −<0.1 | +19.4 | +0.93 | +1.10 | +1.10 |
+| VER 4 | 5/10 | 1 | +22.1 | +22.2 | +22.1 | +1.32 | +1.10 | +1.10 |
+| VER 5 | 7/9 | 2 | +22.1 | +22.1 | +22.1 | +1.32 | +1.10 | +1.10 |
+
+All 21 full-stint results also failed the joint test on each individual draw. Two small nearby subsets passed on the three-draw average. Albon’s fourth stint had one such lap, which passed on all three draws. Piastri’s fifth had two, with a 1 ms mean time improvement and speed-MAE changes below 0.002 km/h. None of its individual draws passed all four tests together. [All stint and traffic scores](barcelona-paired/fp2-other-stints.csv) · [Measured and predicted values by lap and draw](barcelona-paired/fp2-other-laps.csv)
+
+**Why the earlier timing gain disappeared.** Repeating the original ±0.10 m corridor method on precisely these laps reduced mean T2 time MAE from 0.267 to 0.250 s. All 21 stints gained time accuracy and all 21 lost speed accuracy. Using the public line’s native geometry and pinning the car to it reversed the clock result. This comparison changes the allowed path, its numerical representation and the initial lateral state together. It cannot attribute the reversal to 10 cm of lateral freedom alone. Halving the hybrid mesh on draw 0 preserved both outcomes across all 21 stints. On the native public line the time MAE penalty was 23 ms at 4 m and 29 ms at 2 m. [Original corridor method by stint and traffic](barcelona-paired/fp2-other-corridor.csv)
+
+**What the model misses.** Approach speeds spanned 300–354 km/h and observed T1 apex speeds spanned 109–139 km/h. Within any one frozen draw, hybrid apex predictions on the exact public line varied by less than 0.02 km/h across these laps. By T1 both solvers have largely lost sensitivity to the measured approach speed. Both predicted their T2 minimum at the entry gate. This explains why the entry- and minimum-speed error changes closely track one another. Keep QSS as the Barcelona benchmark. Independent lateral position and calibrated brake pressure or torque are still needed to separate driver behaviour from the model’s common speed limit.
+
 ## Reproduce
 
 Run each seed after preparing the paired benchmark and common lap IDs. [Benchmark commands](barcelona-paired-draws.md#reproduce)
@@ -106,3 +155,18 @@ done
 ```
 
 The individual assignments, solver statuses, score tables and mesh sensitivity outputs are in `reports/11301/transfer/`.
+
+For the other FP2 stints, use the same archived Sunday guides. Omitting `--exact-line` reproduces the earlier corridor method on the same laps.
+
+```sh
+for seed in 0 1 2; do
+  .venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed "$seed" --other-stints
+  .venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed "$seed" --other-stints --exact-line
+done
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --score --other-stints
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --score --other-stints --exact-line
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed 0 --spacing 2 --other-stints
+.venv/bin/python -m parc_ferme.bench.barcelona_fp2 --seed 0 --spacing 2 --other-stints --exact-line
+```
+
+The two sets of reports are in `reports/11301/transfer/other-stints/` and its `exact-line/` subdirectory.
