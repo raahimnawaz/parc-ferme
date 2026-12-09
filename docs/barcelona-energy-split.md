@@ -299,3 +299,62 @@ Each speed is a mean over the laps, then over the draws. The replay rows give km
 **The final stints show the same pattern, with smaller gaps.** The race replay is −0.084 s (−0.099 to −0.068) on the approach to Turn 4 and −0.124 s (−0.177 to −0.078) in T9, and it starts them 12.4 and 24.1 km/h faster than the drivers. It reaches Turn 3's apex 7.2 km/h slow and Turn 7's 18.3 km/h slow, and it is 24.4 km/h fast 60 m past Turn 7's apex. With Turn 7 on the line's own curvature, T7–T8 runs 0.552 s fast. With Turn 9 on its own, T9 runs 0.233 s fast.
 
 **Reading.** Neither gap is made in its own section. Both are speed the sim carries out of the corner before, and moving the energy accounts for only part of it. Out of Turn 3 it gains 18 km/h on the drivers in 70 m. The first 9 km/h, by 60 m, come on part power, and deploying before the zone opens adds about 3 km/h of them. Past the opening the feed can't say how the drivers' deployment compares with the sim's. Out of Turn 7 it gains 48 km/h in 60 m. Deployment makes about 15 km/h of that, and without it the sim reaches T9 slow, but then T7–T8 is 0.31 s slow. The path fit hides most of the run out of Turn 7 by making Turn 7 16 km/h too slow, and part of T9's by making Turn 9 5.5 km/h too slow. About 0.05 s of T9 is path length, and the line takes Turn 9 about 20 m later than the drivers, whose cost this step doesn't measure. Whether the drivers' path out of these corners or the field car's grip on the exits makes the difference is the line-versus-grip question that the feed can't answer. Nothing was changed.
+
+## 6. A global line search
+
+The pattern search stops short of the fastest line, at a point its sweep order sets, and the eight draws on this page are eight such stops. This step adds a second line search, `circuit_model(..., method="global")`, which `grip.analyse` passes on, in `sim/global_line.py`: dynamic programming over a grid of whole lines, then direct collocation (CasADi and IPOPT, a new dependency) from the grid's best line, then the pattern search's straightening of the zones. Nothing is fitted to lap time. The pattern search stays the default, so no other figure on this page or on the site changes.
+
+**The grid departs from the plan in two places.** The plan put the grid on the 2 m stations with about 40 offsets. A quarter-metre step between stations 2 m apart is a curvature step of 0.06 1/m, a 16 m radius, coarser than every corner here. So the grid's knots are 20 m apart, where the step is 6e-4 1/m, and a smooth correction to the minimum-curvature line runs between them. Each knot has 48 points edge to edge across the usable track, about a quarter-metre apart, and the correction moves at most 8 points from one knot to the next. A state holds two knots' corrections and the speed where the cell between them starts, in 1 m/s steps, so the grid times each line with the lap sim's braking and power rather than with a proxy such as curvature. The plan also asked for a curvature-rate limit in the grid. That, and reading the curvature where cells meet as a built line has it, would each need a third knot in the state, 17 times as many states, so the grid has neither. It times lines 0.11 s slower than the lap sim at Barcelona. The collocation holds the rate limit: 1.3e-3 1/m per metre, the sharpest of the eight pattern lines once built (1.13 to 1.30e-3).
+
+**For the same car the global line is 1.1 to 2.1 s faster than the eight draws.** Each lap is the lap sim's on the built line, at that line's own energy-neutral threshold. Car0 is the field car's first fit, on the minimum-curvature line (mu 1.905, ClA 2.843 m²), the one car both chains share. The global field car is the global chain's result below (mu 1.670, ClA 2.341 m²).
+
+| Car | Line | Length | Lap |
+|---|---|---:|---:|
+| Car0 | Minimum-curvature | 4,543.3 m | 76.407 s |
+| | Pattern search, 8 draws | 4,545.7–4,547.8 m | 74.988–75.480 s (mean 75.238) |
+| | Grid's line | 4,558.2 m | 74.559 s |
+| | Global line | 4,562.2 m | 73.396 s |
+| Global field car | Pattern search, 8 draws | 4,545.8–4,547.7 m | 81.072–81.257 s (mean 81.163) |
+| | Global line | 4,557.2 m | 79.998 s |
+
+The grid's line alone beats all eight draws by 0.43 to 0.92 s. For car0 the grid takes 22 s and the collocation 17 s, against 10 to 13 s for a pattern search. Run on from the global line with its own objective and weights, the pattern search finds 0.012 to 0.014 s more in the lap sim over three sweep orders, moving the line by 1.1 m at most, so the global line sits within about 0.01 s of the lap sim's own local best.
+
+**The collocation ends on the same line from any start.** With one steering weight, started from the grid's line, the minimum-curvature line and the fastest and slowest pattern draws, it ends on lines whose laps agree within 0.2 ms (73.3966 to 73.3968 s, all 4,562.2 m), in 426 to 1,602 iterations (19 to 66 s). At Barcelona the grid decides nothing the collocation would not. The rate limit barely matters: from 1.0e-3 to 3.0e-3 1/m per metre the lap goes from 73.411 to 73.384 s, and the built lines' sharpest rate from 1.11e-3 to 1.69e-3.
+
+**The collocation's own lap is 0.39 s faster than the lap sim's on the line built from it.** For car0, at one threshold (237.1 km/h):
+
+| | Lap | Change |
+|---|---:|---:|
+| Collocation's own lap | 73.121 s | |
+| Lap sim's speed kernel on the collocation's curvature, 0.25 m steps | 73.180 s | +0.059 s |
+| The same at 2 m steps | 73.246 s | +0.067 s |
+| The built line's curvature, on the collocation's stations | 73.487 s | +0.240 s |
+| Lap sim on the built line | 73.515 s | +0.028 s |
+
+The kernel's steps are first order: each halving from 2 m takes off half as much as the last (0.038, 0.019 and 0.009 s), so its 2 m lap runs about 0.08 s slow of where it converges on this curvature and 0.10 s on the built line (estimated by extrapolation). The build costs most. The built line's curvature, smoothed by the build, sits 3.3e-4 1/m rms off the collocation's, and 0.14 s of the 0.24 s comes at Turns 9 and 14 and on the straights after them. For car0 the downforce leaves corner speed unlimited below a curvature of 3.85e-3 1/m (a 260 m radius), and the closer a corner is to that, the more its speed moves with curvature: 3.3e-4 1/m is about 10 km/h at Turn 9 and 3 km/h at Turn 7, from the car's corner-speed limit. The last 0.06 s lies between the two speed models at fine steps and isn't split further.
+
+**The faster line fits the drivers' corner speeds worse.** S3 fits the field car on the minimum-curvature line, searches for it, refits on the searched line, searches again and reports the misfit on that line. Re-run on this branch, the pattern chain gives the analysis page's figures exactly.
+
+| S3 fit | mu | ClA | Misfit | T1 | T3 | T4 | T5 | T7 | T9 | T10 | T12 | T14 | Its lap |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| First fit, minimum-curvature line (car0) | 1.905 | 2.843 m² | 4.4 km/h | +4.0 | +8.1 | +1.3 | −3.9 | +1.7 | −0.8 | −0.5 | −4.1 | −7.6 | 76.41 s |
+| Pattern chain, 8 draws | 1.89–2.08 | 1.61–2.40 m² | 8.0–9.1 km/h (mean 8.4) | +11.6 | −1.0 | +0.0 | −3.3 | +2.9 | +3.7 | −0.2 | −4.2 | −20.8 | 76.59–77.17 s |
+| Global chain | 1.670 ± 16% | 2.341 m² ± 59% | 11.7 km/h | +11.7 | −15.1 | −7.7 | −12.9 | +14.7 | −3.2 | −4.3 | −12.6 | −15.6 | 80.00 s |
+
+Each corner is the sim's minimum speed less the drivers' median, in km/h; the pattern chain's corners are means over the draws. The drivers' minima are 124, 189, 123, 90, 125, 194, 96, 106 and 211 km/h. Each lap is the fitted car's on its own line, the one its misfit is measured on. The global chain's mu is the lowest of all and its intervals the widest (the pattern chain's draw 0 has ± 11% and ± 37%). The global chain swaps the pattern chain's misses: Turn 14 improves from −20.8 to −15.6 km/h, and Turns 3, 5, 7 and 12 are 13 to 15 km/h out where the pattern chain had them within 4.2 on average.
+
+**Held to one car, the misfit grows with the time the line saves.**
+
+| Car0 (mu 1.905, ClA 2.843 m²) | Misfit | T1 | T3 | T7 | T9 | T14 |
+|---|---:|---:|---:|---:|---:|---:|
+| Minimum-curvature line | 4.4 km/h | +4.0 | +8.1 | +1.7 | −0.8 | −7.6 |
+| Pattern lines, 8 draws | 10.7–13.7 km/h (mean 12.6) | +13.2 | +10.1 | +6.9 | +31.4 | −8.0 |
+| Global line | 26.2 km/h | +34.7 | +21.8 | +37.8 | +42.5 | +34.3 |
+
+The other four corners move by 5 km/h at most. Each line's tightest radius within 50 m of the drivers' apex tells why. Through Turns 1, 7, 9 and 14 the minimum-curvature line turns at 54, 53, 97 and 103 m, the pattern lines at 56–65, 55–58, 112–119 and 103 m, and the global line at 74, 77, 123 and 127 m, 23 to 45% wider than the minimum-curvature line. The pattern search leaves Turn 14 on the minimum-curvature arc on every draw. The global line gets its time by opening these corners, and the drivers' minimum speeds there come within 8 km/h of car0 on the tighter arcs.
+
+**Its length against Hamilton's.** Hamilton's fastest green lap (lap 44, 80.122 s) integrates his speed channel to 4,648.9 m. On straights above 150 km/h his speed channel reads 0.9998 of the speed from the position feed (1,708 sample pairs), so the figure stands: 4,648.1 m rescaled. The 22 drivers' fastest green laps integrate to 4,599.3 to 4,653.4 m (median 4,633.3 m). Their channels read 0.9996 to 1.0025 of the feed's speed, and rescaling leaves the spread as it was (standard deviation 12.4 m before, 12.7 m after). The global line is 4,562.2 m for car0 and 4,557.2 m for the global field car: 87 and 92 m short of Hamilton's lap, 71 and 76 m short of the field's median. The pattern lines are 101 to 103 m short of Hamilton's and the minimum-curvature line 106 m. The global line closes 15 m of the gap. For scale, the S1 reference, the drivers' path from the position feed, is 4,612.3 m.
+
+**Reading.** The global search does what the plan asked of it. It finds one line, the same from every start. For the same car that line is 1.1 to 2.1 s faster than the pattern search's eight stops, and the lap sim's own moves find only 0.01 s more from it. At Barcelona the grid stage decides nothing that the collocation alone would not. But the faster line fits the drivers' corner speeds worse: S3's misfit rises from 8.0–9.1 km/h to 11.7 km/h, against 4.4 km/h on the minimum-curvature line. The min-time line takes Turns 1, 7, 9 and 14 on arcs that car0 would drive 34 to 43 km/h faster than the drivers do. Two readings fit, and neither is tested here (estimated). The drivers may take those corners on tighter arcs than the line the sim finds fastest. Or the car may have less grip than car0, with corners that don't scale together. The refit takes the second reading. It cuts mu to 1.67, which brings Turn 9 within 3.2 km/h but leaves the other eight corners 4.3 to 15.6 km/h out. Separating the two is item 7's line-versus-grip question, which waits for the owner's go. Neither field car is fitted to lap time. For scale, the race's fastest green laps ran from 80.12 s (Hamilton, lap 44) to 85.90 s, median 81.73 s, on lighter fuel than the field car's race average, so they aren't like for like with the laps above.
+
+**What is left as it was.** The pattern search stays the default. Switching would change every figure downstream of the line, the backtest, S6 and the site, and this step re-ran none of them. Each search would also take 39 s instead of 10 to 13 s. Whether to switch, whether to keep the 22 s grid stage, and item 7 are the owner's calls.
