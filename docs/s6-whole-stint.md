@@ -304,6 +304,8 @@ The stop-level CSVs then add each interval, its synthetic audit coverage and whe
 
 ## Early stops and the corner-phase comparison
 
+Run on 5 December, before S1 measured distance along the smoothed path, and not re-run since.
+
 The comparison issues the same 20-lap horizon at every confirmed stop. It scores four forecasts from the
 same stop-time telemetry: the regularised lap-time pace model, the original S6 fit and rollout, a pooled
 grip fit, and that same pooled fit with measured corner phases. The pooled fits share the first-lap estimate
