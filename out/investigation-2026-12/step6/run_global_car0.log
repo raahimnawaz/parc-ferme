@@ -1,0 +1,7 @@
+min-curvature: 4543.3 m; lap sim 76.4067 s (v* 237.1 km/h), 76.4058 s at the search's v*; search objective 76.3839 s
+grid search 22 s, its own lap 74.8095 s
+grid line: 4558.2 m; lap sim 74.5589 s (v* 240.9 km/h), 74.7019 s at the search's v*; search objective 74.6778 s
+polish 17 s, 370 iterations, solved True, its own lap 73.1226 s
+polished: 4562.1 m; lap sim 73.3961 s (v* 244.6 km/h), 73.4990 s at the search's v*; search objective 73.4643 s
+straightening 0 s, 31 solves
+global line: 4562.2 m; lap sim 73.3960 s (v* 244.6 km/h), 73.4992 s at the search's v*; search objective 73.4650 s

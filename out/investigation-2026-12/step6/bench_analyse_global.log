@@ -1,0 +1,24 @@
+/Users/raahimnawaz/parc-ferme/.venv/lib/python3.12/site-packages/numpy/lib/_nanfunctions_impl.py:1215: RuntimeWarning: All-NaN slice encountered
+  return fnb._ureduce(a, func=_nanmedian, keepdims=keepdims,
+analyse with the global search: 86 s
+field car: mu 1.670 (+-16%), ClA 2.341 m2 (+-59%), misfit 11.71 km/h rms over 9 corners
+ corner  real_kph  sim_kph  diff_kph
+      1     124.0   135.70     11.70
+      3     189.0   173.94    -15.06
+      4     123.0   115.32     -7.68
+      5      90.0    77.13    -12.87
+      7     125.0   139.68     14.68
+      9     194.0   190.77     -3.23
+     10      96.0    91.66     -4.34
+     12     106.0    93.45    -12.55
+     14     211.0   195.41    -15.59
+its line: 4557.2 m, lap 79.9979 s (v* 255.6 km/h); stats {'laps': 1035, 'length_m': 4612.292, 'median_spread_m': 4.02, 'p95_spread_m': 4.703, 'elevation_range_m': 29.699, 'width_matched_share': 0.673, 'speed_integrated_lap_m': 4633.325, 'min_curvature_line_m': 4543.348, 'min_curvature_lap_s': 82.054, 'racing_line_m': 4557.203, 'line_search_evaluations': 328, 'straight_mode_share': 0.39}
+ from_m   to_m  driven_m  line_m  line_short_m
+    0.0  250.0       NaN   250.0           NaN
+  250.0  500.0     249.2   250.0          -0.8
+  500.0 1894.1    1402.5  1377.9          24.6
+ 1894.1 2646.2     754.1   740.4          13.8
+ 2646.2 2992.2     345.1   344.1           1.0
+ 2992.2 3242.2     246.2   249.9          -3.7
+ 3242.2 4112.3     875.9   846.7          29.1
+ 4112.3 4400.3     292.6   286.3           6.3

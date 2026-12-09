@@ -1,0 +1,313 @@
+section,error_s,draw,split,policy
+Start to T1 braking,0.2978927874247332,backtest,driver,fixed
+T1–T3,-0.009532340634225879,backtest,driver,fixed
+Approach to T4,-0.2462275608693578,backtest,driver,fixed
+T4,0.07576941892872796,backtest,driver,fixed
+T5–T6,-0.09584489425780639,backtest,driver,fixed
+T7–T8,-0.05060294293874545,backtest,driver,fixed
+T9,-0.25136621403166287,backtest,driver,fixed
+Back straight,-0.10217843706909546,backtest,driver,fixed
+T10–T12,-0.008605826744749181,backtest,driver,fixed
+T13–T14,-0.5727265029227813,backtest,driver,fixed
+Run to finish,-0.07418492144497484,backtest,driver,fixed
+Whole lap,-1.0382960291044254,backtest,driver,fixed
+Start to T1 braking,0.2833581781128152,backtest,driver,util_0.85
+T1–T3,0.023917991247903527,backtest,driver,util_0.85
+Approach to T4,-0.241401067044557,backtest,driver,util_0.85
+T4,0.08827403853426491,backtest,driver,util_0.85
+T5–T6,-0.04728894571661008,backtest,driver,util_0.85
+T7–T8,-0.036108135947047246,backtest,driver,util_0.85
+T9,-0.2495102804217172,backtest,driver,util_0.85
+Back straight,-0.1153684589663331,backtest,driver,util_0.85
+T10–T12,0.05261489030761868,backtest,driver,util_0.85
+T13–T14,-0.5714254682386366,backtest,driver,util_0.85
+Run to finish,-0.08581250891266837,backtest,driver,util_0.85
+Whole lap,-0.8994917564986122,backtest,driver,util_0.85
+Start to T1 braking,0.31004797720948707,backtest,driver,util_0.95
+T1–T3,-0.0399500859163985,backtest,driver,util_0.95
+Approach to T4,-0.2501668179099769,backtest,driver,util_0.95
+T4,0.06402271703688991,backtest,driver,util_0.95
+T5–T6,-0.13670220302084457,backtest,driver,util_0.95
+T7–T8,-0.0640208130396717,backtest,driver,util_0.95
+T9,-0.2524001064179621,backtest,driver,util_0.95
+Back straight,-0.08944539449922426,backtest,driver,util_0.95
+T10–T12,-0.06447189163924498,backtest,driver,util_0.95
+T13–T14,-0.5729924076657834,backtest,driver,util_0.95
+Run to finish,-0.06410064605502018,backtest,driver,util_0.95
+Whole lap,-1.1606677512020689,backtest,driver,util_0.95
+Start to T1 braking,0.32058468815568697,backtest,driver,util_1.00
+T1–T3,-0.06742180182906499,backtest,driver,util_1.00
+Approach to T4,-0.25341136172160983,backtest,driver,util_1.00
+T4,0.052974496900134976,backtest,driver,util_1.00
+T5–T6,-0.17212894470420556,backtest,driver,util_1.00
+T7–T8,-0.07647484585199497,backtest,driver,util_1.00
+T9,-0.2530046899772739,backtest,driver,util_1.00
+Back straight,-0.07766448446804033,backtest,driver,util_1.00
+T10–T12,-0.11533259331385062,backtest,driver,util_1.00
+T13–T14,-0.5729765417732328,backtest,driver,util_1.00
+Run to finish,-0.05527439500851957,backtest,driver,util_1.00
+Whole lap,-1.2705048012286273,backtest,driver,util_1.00
+Start to T1 braking,0.26727412498938724,backtest,driver,util_0.80
+T1–T3,0.060417773594520205,backtest,driver,util_0.80
+Approach to T4,-0.2346726060816201,backtest,driver,util_0.80
+T4,0.10160251852882299,backtest,driver,util_0.80
+T5–T6,0.010683332760494529,backtest,driver,util_0.80
+T7–T8,-0.020402639536326938,backtest,driver,util_0.80
+T9,-0.24690048222499983,backtest,driver,util_0.80
+Back straight,-0.1276434825920123,backtest,driver,util_0.80
+T10–T12,0.11940230241422232,backtest,driver,util_0.80
+T13–T14,-0.5691274203984918,backtest,driver,util_0.80
+Run to finish,-0.09852799957698179,backtest,driver,util_0.80
+Whole lap,-0.7386014217360835,backtest,driver,util_0.80
+Start to T1 braking,0.2978927874247332,backtest,driver,only_cool_discs
+T1–T3,-0.009532340634225879,backtest,driver,only_cool_discs
+Approach to T4,-0.2462275608693578,backtest,driver,only_cool_discs
+T4,0.07576941892872796,backtest,driver,only_cool_discs
+T5–T6,-0.09584489425780639,backtest,driver,only_cool_discs
+T7–T8,-0.05060294293874545,backtest,driver,only_cool_discs
+T9,-0.25136621403166287,backtest,driver,only_cool_discs
+Back straight,-0.10217843706909546,backtest,driver,only_cool_discs
+T10–T12,-0.008605826744749181,backtest,driver,only_cool_discs
+T13–T14,-0.5727265029227813,backtest,driver,only_cool_discs
+Run to finish,-0.07418492144497484,backtest,driver,only_cool_discs
+Whole lap,-1.0382960291044254,backtest,driver,only_cool_discs
+Start to T1 braking,0.29706069791753204,backtest,driver,only_fuel_burn
+T1–T3,-0.01020479868363908,backtest,driver,only_fuel_burn
+Approach to T4,-0.24666901141785996,backtest,driver,only_fuel_burn
+T4,0.07539818220907785,backtest,driver,only_fuel_burn
+T5–T6,-0.09691291873197562,backtest,driver,only_fuel_burn
+T7–T8,-0.051260614413079005,backtest,driver,only_fuel_burn
+T9,-0.25234232436200205,backtest,driver,only_fuel_burn
+Back straight,-0.10288225533299984,backtest,driver,only_fuel_burn
+T10–T12,-0.010100098164052732,backtest,driver,only_fuel_burn
+T13–T14,-0.5757624255410183,backtest,driver,only_fuel_burn
+Run to finish,-0.07472058759149765,backtest,driver,only_fuel_burn
+Whole lap,-1.0490834077368878,backtest,driver,only_fuel_burn
+Start to T1 braking,0.29408107587297705,backtest,driver,only_limit_deploy
+T1–T3,-0.009559659457246072,backtest,driver,only_limit_deploy
+Approach to T4,-0.2491715398499934,backtest,driver,only_limit_deploy
+T4,0.07576941892872804,backtest,driver,only_limit_deploy
+T5–T6,-0.09644010142478314,backtest,driver,only_limit_deploy
+T7–T8,-0.05060294293874561,backtest,driver,only_limit_deploy
+T9,-0.2518764711907563,backtest,driver,only_limit_deploy
+Back straight,-0.10620763148493319,backtest,driver,only_limit_deploy
+T10–T12,-0.008625069929863487,backtest,driver,only_limit_deploy
+T13–T14,-0.5740486114181105,backtest,driver,only_limit_deploy
+Run to finish,-0.07721469025273378,backtest,driver,only_limit_deploy
+Whole lap,-1.0546040755339463,backtest,driver,only_limit_deploy
+Start to T1 braking,0.4480933174542641,backtest,driver,only_rear_recovery
+T1–T3,0.004297366200286366,backtest,driver,only_rear_recovery
+Approach to T4,-0.12880037217861215,backtest,driver,only_rear_recovery
+T4,0.07576941892872792,backtest,driver,only_rear_recovery
+T5–T6,-0.012699702568236495,backtest,driver,only_rear_recovery
+T7–T8,-0.0346242466358528,backtest,driver,only_rear_recovery
+T9,-0.19027235540981674,backtest,driver,only_rear_recovery
+Back straight,0.09691960223067489,backtest,driver,only_rear_recovery
+T10–T12,-0.007588882583971112,backtest,driver,only_rear_recovery
+T13–T14,-0.44034203055074006,backtest,driver,only_rear_recovery
+Run to finish,0.059147117582109096,backtest,driver,only_rear_recovery
+Whole lap,-0.1303942109798261,backtest,driver,only_rear_recovery
+Start to T1 braking,0.29898103688551236,backtest,driver,only_traffic
+T1–T3,0.0019020232530326166,backtest,driver,only_traffic
+Approach to T4,-0.24443572688500867,backtest,driver,only_traffic
+T4,0.08354799326839754,backtest,driver,only_traffic
+T5–T6,-0.08533688091051507,backtest,driver,only_traffic
+T7–T8,-0.046453665418350575,backtest,driver,only_traffic
+T9,-0.2453619280581797,backtest,driver,only_traffic
+Back straight,-0.10108815810817985,backtest,driver,only_traffic
+T10–T12,0.005487499307759304,backtest,driver,only_traffic
+T13–T14,-0.56622480662686,backtest,driver,only_traffic
+Run to finish,-0.07383933520733019,backtest,driver,only_traffic
+Whole lap,-0.9721216162903016,backtest,driver,only_traffic
+Start to T1 braking,0.29818683465408713,backtest,driver,only_weather
+T1–T3,-0.009931823279149711,backtest,driver,only_weather
+Approach to T4,-0.24622310782188542,backtest,driver,only_weather
+T4,0.07562127552720223,backtest,driver,only_weather
+T5–T6,-0.09601126661098446,backtest,driver,only_weather
+T7–T8,-0.050682164792468364,backtest,driver,only_weather
+T9,-0.25154320220774395,backtest,driver,only_weather
+Back straight,-0.10205381343742885,backtest,driver,only_weather
+T10–T12,-0.008867009356359725,backtest,driver,only_weather
+T13–T14,-0.5730287597657318,backtest,driver,only_weather
+Run to finish,-0.07409153356844884,backtest,driver,only_weather
+Whole lap,-1.0393359799381503,backtest,driver,only_weather
+Start to T1 braking,0.4464325354425162,backtest,driver,energy
+T1–T3,0.0036889076749164556,backtest,driver,energy
+Approach to T4,-0.13036748021650785,backtest,driver,energy
+T4,0.07576941892872802,backtest,driver,energy
+T5–T6,-0.014759430943633222,backtest,driver,energy
+T7–T8,-0.03535162757955426,backtest,driver,energy
+T9,-0.19128403428412205,backtest,driver,energy
+Back straight,0.094126437225968,backtest,driver,energy
+T10–T12,-0.007608498589703311,backtest,driver,energy
+T13–T14,-0.4430932378554143,backtest,driver,energy
+Run to finish,0.057578854671084256,backtest,driver,energy
+Whole lap,-0.14519266928111624,backtest,driver,energy
+Start to T1 braking,0.44639682174527184,backtest,driver,race
+T1–T3,0.013973787984837133,backtest,driver,race
+Approach to T4,-0.1277638239799714,backtest,driver,race
+T4,0.08303059313370803,backtest,driver,race
+T5–T6,-0.005891859894556922,backtest,driver,race
+T7–T8,-0.03200401199330821,backtest,driver,race
+T9,-0.18667519598113824,backtest,driver,race
+Back straight,0.09475093941529898,backtest,driver,race
+T10–T12,0.004732460978517489,backtest,driver,race
+T13–T14,-0.44060073666337024,backtest,driver,race
+Run to finish,0.05758149711246223,backtest,driver,race
+Whole lap,-0.09143396106013185,backtest,driver,race
+Start to T1 braking,0.29136709878850503,backtest,stint,fixed
+T1–T3,0.13045571818341103,backtest,stint,fixed
+Approach to T4,-0.1875143535542435,backtest,stint,fixed
+T4,0.15144776750625993,backtest,stint,fixed
+T5–T6,-0.01438208954342287,backtest,stint,fixed
+T7–T8,-0.025856992302120012,backtest,stint,fixed
+T9,-0.15076157957259226,backtest,stint,fixed
+Back straight,-0.0645930226604764,backtest,stint,fixed
+T10–T12,0.14806941184571762,backtest,stint,fixed
+T13–T14,-0.4545902339959003,backtest,stint,fixed
+Run to finish,-0.05916793486014073,backtest,stint,fixed
+Whole lap,-0.22981226132708657,backtest,stint,fixed
+Start to T1 braking,0.2769514053272807,backtest,stint,util_0.85
+T1–T3,0.16386931994083168,backtest,stint,util_0.85
+Approach to T4,-0.1822707806278348,backtest,stint,util_0.85
+T4,0.16400135508792052,backtest,stint,util_0.85
+T5–T6,0.03543438313423996,backtest,stint,util_0.85
+T7–T8,-0.011270293240075802,backtest,stint,util_0.85
+T9,-0.14880827728650783,backtest,stint,util_0.85
+Back straight,-0.07688003136367341,backtest,stint,util_0.85
+T10–T12,0.20971354411302556,backtest,stint,util_0.85
+T13–T14,-0.4534030938957605,backtest,stint,util_0.85
+Run to finish,-0.07017859931430374,backtest,stint,util_0.85
+Whole lap,-0.08699172219846203,backtest,stint,util_0.85
+Start to T1 braking,0.3037051597884503,backtest,stint,util_0.95
+T1–T3,0.10015741071257138,backtest,stint,util_0.95
+Approach to T4,-0.19156715654675377,backtest,stint,util_0.95
+T4,0.13965052055983954,backtest,stint,util_0.95
+T5–T6,-0.05565730937060035,backtest,stint,util_0.95
+T7–T8,-0.03936497909280253,backtest,stint,util_0.95
+T9,-0.15174595204101823,backtest,stint,util_0.95
+Back straight,-0.05216765598249844,backtest,stint,util_0.95
+T10–T12,0.09187191787559666,backtest,stint,util_0.95
+T13–T14,-0.45457537469873066,backtest,stint,util_0.95
+Run to finish,-0.04926923069543535,backtest,stint,util_0.95
+Whole lap,-0.3532027943354401,backtest,stint,util_0.95
+Start to T1 braking,0.3145201917260552,backtest,stint,util_1.00
+T1–T3,0.07276833473389757,backtest,stint,util_1.00
+Approach to T4,-0.1946979738952349,backtest,stint,util_1.00
+T4,0.128550516928295,backtest,stint,util_1.00
+T5–T6,-0.09146096955459056,backtest,stint,util_1.00
+T7–T8,-0.05190893913358899,backtest,stint,util_1.00
+T9,-0.15223264511636875,backtest,stint,util_1.00
+Back straight,-0.0404021178324176,backtest,stint,util_1.00
+T10–T12,0.040873465415414534,backtest,stint,util_1.00
+T13–T14,-0.45418352107475873,backtest,stint,util_1.00
+Run to finish,-0.04035848903077893,backtest,stint,util_1.00
+Whole lap,-0.462851845894679,backtest,stint,util_1.00
+Start to T1 braking,0.2608760576332732,backtest,stint,util_0.80
+T1–T3,0.20052556028062382,backtest,stint,util_0.80
+Approach to T4,-0.17470688354853814,backtest,stint,util_0.80
+T4,0.17737683808076812,backtest,stint,util_0.80
+T5–T6,0.09482030538795146,backtest,stint,util_0.80
+T7–T8,0.004528560264578374,backtest,stint,util_0.80
+T9,-0.1459989080236951,backtest,stint,util_0.80
+Back straight,-0.08769370503356871,backtest,stint,util_0.80
+T10–T12,0.276827125142878,backtest,stint,util_0.80
+T13–T14,-0.4511557178691183,backtest,stint,util_0.80
+Run to finish,-0.08197578422309199,backtest,stint,util_0.80
+Whole lap,0.07942303787231395,backtest,stint,util_0.80
+Start to T1 braking,0.29136709878850503,backtest,stint,only_cool_discs
+T1–T3,0.13045571818341103,backtest,stint,only_cool_discs
+Approach to T4,-0.1875143535542435,backtest,stint,only_cool_discs
+T4,0.15144776750625993,backtest,stint,only_cool_discs
+T5–T6,-0.01438208954342287,backtest,stint,only_cool_discs
+T7–T8,-0.025856992302120012,backtest,stint,only_cool_discs
+T9,-0.15076157957259226,backtest,stint,only_cool_discs
+Back straight,-0.0645930226604764,backtest,stint,only_cool_discs
+T10–T12,0.14806941184571762,backtest,stint,only_cool_discs
+T13–T14,-0.4545902339959003,backtest,stint,only_cool_discs
+Run to finish,-0.05916793486014073,backtest,stint,only_cool_discs
+Whole lap,-0.22981226132708657,backtest,stint,only_cool_discs
+Start to T1 braking,0.2905498653573313,backtest,stint,only_fuel_burn
+T1–T3,0.12974329529470488,backtest,stint,only_fuel_burn
+Approach to T4,-0.187974233280268,backtest,stint,only_fuel_burn
+T4,0.15105500223114382,backtest,stint,only_fuel_burn
+T5–T6,-0.015503000806510974,backtest,stint,only_fuel_burn
+T7–T8,-0.02654097392273678,backtest,stint,only_fuel_burn
+T9,-0.15179468578328412,backtest,stint,only_fuel_burn
+Back straight,-0.06531339014479752,backtest,stint,only_fuel_burn
+T10–T12,0.14649167138313365,backtest,stint,only_fuel_burn
+T13–T14,-0.45780807346243413,backtest,stint,only_fuel_burn
+Run to finish,-0.0597086263754479,backtest,stint,only_fuel_burn
+Whole lap,-0.24109103312299784,backtest,stint,only_fuel_burn
+Start to T1 braking,0.2875562165549991,backtest,stint,only_limit_deploy
+T1–T3,0.13043638307773125,backtest,stint,only_limit_deploy
+Approach to T4,-0.19041680987011977,backtest,stint,only_limit_deploy
+T4,0.15144776750625982,backtest,stint,only_limit_deploy
+T5–T6,-0.014945634980280674,backtest,stint,only_limit_deploy
+T7–T8,-0.025856992302119824,backtest,stint,only_limit_deploy
+T9,-0.15124575704604737,backtest,stint,only_limit_deploy
+Back straight,-0.06842625096505917,backtest,stint,only_limit_deploy
+T10–T12,0.14805368165216037,backtest,stint,only_limit_deploy
+T13–T14,-0.4558947187915372,backtest,stint,only_limit_deploy
+Run to finish,-0.062079021882725294,backtest,stint,only_limit_deploy
+Whole lap,-0.24563194882386957,backtest,stint,only_limit_deploy
+Start to T1 braking,0.4418464000824568,backtest,stint,only_rear_recovery
+T1–T3,0.14401275736452834,backtest,stint,only_rear_recovery
+Approach to T4,-0.06993097059847209,backtest,stint,only_rear_recovery
+T4,0.1514477675062598,backtest,stint,only_rear_recovery
+T5–T6,0.07003727383172899,backtest,stint,only_rear_recovery
+T7–T8,-0.00976037288801379,backtest,stint,only_rear_recovery
+T9,-0.0880685009370201,backtest,stint,only_rear_recovery
+Back straight,0.13556372435654981,backtest,stint,only_rear_recovery
+T10–T12,0.14914476196431722,backtest,stint,only_rear_recovery
+T13–T14,-0.31764695160023526,backtest,stint,only_rear_recovery
+Run to finish,0.07467780360072049,backtest,stint,only_rear_recovery
+Whole lap,0.6868084206801235,backtest,stint,only_rear_recovery
+Start to T1 braking,0.2907032138981929,backtest,stint,only_traffic
+T1–T3,0.11784072007151071,backtest,stint,only_traffic
+Approach to T4,-0.18989299608299673,backtest,stint,only_traffic
+T4,0.14083689993755777,backtest,stint,only_traffic
+T5–T6,-0.025365513985293034,backtest,stint,only_traffic
+T7–T8,-0.031018444790254944,backtest,stint,only_traffic
+T9,-0.1549992188249936,backtest,stint,only_traffic
+Back straight,-0.06537305271836831,backtest,stint,only_traffic
+T10–T12,0.13208981579681012,backtest,stint,only_traffic
+T13–T14,-0.45946087239427114,backtest,stint,only_traffic
+Run to finish,-0.05948125071570883,backtest,stint,only_traffic
+Whole lap,-0.29811803667078496,backtest,stint,only_traffic
+Start to T1 braking,0.29370146157863414,backtest,stint,only_weather
+T1–T3,0.12676523153327163,backtest,stint,only_weather
+Approach to T4,-0.18767405273420912,backtest,stint,only_weather
+T4,0.15018386119860394,backtest,stint,only_weather
+T5–T6,-0.01629174790168939,backtest,stint,only_weather
+T7–T8,-0.026641866382717552,backtest,stint,only_weather
+T9,-0.15234510458213127,backtest,stint,only_weather
+Back straight,-0.06380289633599714,backtest,stint,only_weather
+T10–T12,0.1457296619665244,backtest,stint,only_weather
+T13–T14,-0.45790625634723,backtest,stint,only_weather
+Run to finish,-0.05850399899471417,backtest,stint,only_weather
+Whole lap,-0.24107448676005605,backtest,stint,only_weather
+Start to T1 braking,0.44026273596105414,backtest,stint,energy
+T1–T3,0.1434334953107812,backtest,stint,energy
+Approach to T4,-0.07149716477201092,backtest,stint,energy
+T4,0.15144776750625982,backtest,stint,energy
+T5–T6,0.06805546218566796,backtest,stint,energy
+T7–T8,-0.010460137005666139,backtest,stint,energy
+T9,-0.08904627278171544,backtest,stint,energy
+Back straight,0.13287600348592854,backtest,stint,energy
+T10–T12,0.14912541460764117,backtest,stint,energy
+T13–T14,-0.320473789461023,backtest,stint,energy
+Run to finish,0.073169058854151,backtest,stint,energy
+Whole lap,0.6723420320005341,backtest,stint,energy
+Start to T1 braking,0.44077663629958,backtest,stint,race
+T1–T3,0.12688599106802187,backtest,stint,race
+Approach to T4,-0.07467840883096397,backtest,stint,race
+T4,0.13918272885416513,backtest,stint,race
+T5–T6,0.05490814486797215,backtest,stint,race
+T7–T8,-0.016916803606097,backtest,stint,race
+T9,-0.09544217660202908,backtest,stint,race
+Back straight,0.1315083529397729,backtest,stint,race
+T10–T12,0.1292607375247443,backtest,stint,race
+T13–T14,-0.32996875342936144,backtest,stint,race
+Run to finish,0.07241475947381575,backtest,stint,race
+Whole lap,0.5837773863045483,backtest,stint,race

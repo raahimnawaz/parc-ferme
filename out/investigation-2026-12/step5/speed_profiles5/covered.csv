@@ -1,0 +1,337 @@
+split,variant,section,timed,error_s,draw
+stint,revised,Approach to T4,136,-0.18653688480631223,backtest
+stint,race,Approach to T4,136,-0.07359164047085202,backtest
+stint,straights,Approach to T4,136,-0.3099042059965348,backtest
+stint,traction,Approach to T4,136,-0.0827817844689612,backtest
+stint,"race, T3 unscaled",Approach to T4,136,-0.06796327804676039,backtest
+stint,"race, T7 unscaled",Approach to T4,136,-0.07310333923523,backtest
+stint,"race, T9 unscaled",Approach to T4,136,-0.07488960446389493,backtest
+driver,revised,Approach to T4,192,-0.2447635907727872,backtest
+driver,race,Approach to T4,192,-0.12592707532259698,backtest
+driver,straights,Approach to T4,192,-0.3597594006764025,backtest
+driver,traction,Approach to T4,192,-0.13803438709887267,backtest
+driver,"race, T3 unscaled",Approach to T4,192,-0.11972849382803302,backtest
+driver,"race, T7 unscaled",Approach to T4,192,-0.12553130081230032,backtest
+driver,"race, T9 unscaled",Approach to T4,192,-0.12714980444748583,backtest
+stint,revised,T7–T8,103,-0.037317847770240435,backtest
+stint,revised,T9,103,-0.1506726339351557,backtest
+stint,race,T7–T8,103,-0.027498137916363335,backtest
+stint,race,T9,103,-0.09337076332165174,backtest
+stint,straights,T7–T8,103,0.34540223700373823,backtest
+stint,straights,T9,103,0.06372091347165323,backtest
+stint,traction,T7–T8,103,0.21651976017767013,backtest
+stint,traction,T9,103,-0.09464997355586822,backtest
+stint,"race, T3 unscaled",T7–T8,103,-0.02755179113261667,backtest
+stint,"race, T3 unscaled",T9,103,-0.09345461781326099,backtest
+stint,"race, T7 unscaled",T7–T8,103,-0.581255233894285,backtest
+stint,"race, T7 unscaled",T9,103,-0.0983736672453734,backtest
+stint,"race, T9 unscaled",T7–T8,103,-0.028074664464411363,backtest
+stint,"race, T9 unscaled",T9,103,-0.2414165935227636,backtest
+driver,revised,T7–T8,142,-0.06278720682217949,backtest
+driver,revised,T9,142,-0.21782250127086336,backtest
+driver,race,T7–T8,142,-0.044050961597673216,backtest
+driver,race,T9,142,-0.15333899492663855,backtest
+driver,straights,T7–T8,142,0.33444372810528816,backtest
+driver,straights,T9,142,0.0036868564943460724,backtest
+driver,traction,T7–T8,142,0.19476996127339102,backtest
+driver,traction,T9,142,-0.15346396949536045,backtest
+driver,"race, T3 unscaled",T7–T8,142,-0.04411600898178837,backtest
+driver,"race, T3 unscaled",T9,142,-0.15343946376718184,backtest
+driver,"race, T7 unscaled",T7–T8,142,-0.595885821308564,backtest
+driver,"race, T7 unscaled",T9,142,-0.15838487922182884,backtest
+driver,"race, T9 unscaled",T7–T8,142,-0.04461934053046305,backtest
+driver,"race, T9 unscaled",T9,142,-0.30056352028841005,backtest
+stint,revised,Approach to T4,136,-0.202086506076319,backtest_1
+stint,race,Approach to T4,136,-0.0803400668505323,backtest_1
+stint,straights,Approach to T4,136,-0.31006363580886975,backtest_1
+stint,traction,Approach to T4,136,-0.09636787509707431,backtest_1
+stint,"race, T3 unscaled",Approach to T4,136,-0.07066996813223651,backtest_1
+stint,"race, T7 unscaled",Approach to T4,136,-0.08018675248653541,backtest_1
+stint,"race, T9 unscaled",Approach to T4,136,-0.08171020967220596,backtest_1
+driver,revised,Approach to T4,193,-0.2607713371630143,backtest_1
+driver,race,Approach to T4,193,-0.13072354776077377,backtest_1
+driver,straights,Approach to T4,193,-0.3599633986355266,backtest_1
+driver,traction,Approach to T4,193,-0.15183777560788705,backtest_1
+driver,"race, T3 unscaled",Approach to T4,193,-0.12106394614844111,backtest_1
+driver,"race, T7 unscaled",Approach to T4,193,-0.130698017027271,backtest_1
+driver,"race, T9 unscaled",Approach to T4,193,-0.13208502784955395,backtest_1
+stint,revised,T7–T8,102,-0.04319801976193265,backtest_1
+stint,revised,T9,102,-0.1346455386201254,backtest_1
+stint,race,T7–T8,102,-0.03774774610101963,backtest_1
+stint,race,T9,102,-0.0830013211181214,backtest_1
+stint,straights,T7–T8,102,0.3289324424931965,backtest_1
+stint,straights,T9,102,0.07178408757189392,backtest_1
+stint,traction,T7–T8,102,0.21428488805889168,backtest_1
+stint,traction,T9,102,-0.08310608413536975,backtest_1
+stint,"race, T3 unscaled",T7–T8,102,-0.03779818858677136,backtest_1
+stint,"race, T3 unscaled",T9,102,-0.08309784201189237,backtest_1
+stint,"race, T7 unscaled",T7–T8,102,-0.5940794194714869,backtest_1
+stint,"race, T7 unscaled",T9,102,-0.0873928779322413,backtest_1
+stint,"race, T9 unscaled",T7–T8,102,-0.03849796853311955,backtest_1
+stint,"race, T9 unscaled",T9,102,-0.23076637011180035,backtest_1
+driver,revised,T7–T8,142,-0.06753748322161927,backtest_1
+driver,revised,T9,142,-0.20595501812050193,backtest_1
+driver,race,T7–T8,142,-0.05323503362184482,backtest_1
+driver,race,T9,142,-0.1463948856268348,backtest_1
+driver,straights,T7–T8,142,0.3178764221453921,backtest_1
+driver,straights,T9,142,0.008313859490779818,backtest_1
+driver,traction,T7–T8,142,0.19289096739396563,backtest_1
+driver,traction,T9,142,-0.14497108103403197,backtest_1
+driver,"race, T3 unscaled",T7–T8,142,-0.053313774204828177,backtest_1
+driver,"race, T3 unscaled",T9,142,-0.14654941811633082,backtest_1
+driver,"race, T7 unscaled",T7–T8,142,-0.6078029670766387,backtest_1
+driver,"race, T7 unscaled",T9,142,-0.15091960685966294,backtest_1
+driver,"race, T9 unscaled",T7–T8,142,-0.05399446795870733,backtest_1
+driver,"race, T9 unscaled",T9,142,-0.2932781545692108,backtest_1
+stint,revised,Approach to T4,136,-0.24766057347573736,backtest_2
+stint,race,Approach to T4,136,-0.08409303918586536,backtest_2
+stint,straights,Approach to T4,136,-0.36943673786980563,backtest_2
+stint,traction,Approach to T4,136,-0.11367555470994194,backtest_2
+stint,"race, T3 unscaled",Approach to T4,136,-0.07986166061930934,backtest_2
+stint,"race, T7 unscaled",Approach to T4,136,-0.08404130786920672,backtest_2
+stint,"race, T9 unscaled",Approach to T4,136,-0.08499298240729637,backtest_2
+driver,revised,Approach to T4,192,-0.3077082657190268,backtest_2
+driver,race,Approach to T4,192,-0.13896865062500308,backtest_2
+driver,straights,Approach to T4,192,-0.42363212345019,backtest_2
+driver,traction,Approach to T4,192,-0.17056763646949427,backtest_2
+driver,"race, T3 unscaled",Approach to T4,192,-0.1346415408920443,backtest_2
+driver,"race, T7 unscaled",Approach to T4,192,-0.13903290645452,backtest_2
+driver,"race, T9 unscaled",Approach to T4,192,-0.13978226541755917,backtest_2
+stint,revised,T7–T8,101,-0.06250774390200228,backtest_2
+stint,revised,T9,101,-0.19203700825503855,backtest_2
+stint,race,T7–T8,101,-0.05911471646285966,backtest_2
+stint,race,T9,101,-0.13922253203077486,backtest_2
+stint,straights,T7–T8,101,0.3194233555192584,backtest_2
+stint,straights,T9,101,0.034992227766985934,backtest_2
+stint,traction,T7–T8,101,0.19340541790461965,backtest_2
+stint,traction,T9,101,-0.13640666498623563,backtest_2
+stint,"race, T3 unscaled",T7–T8,101,-0.05914774726207559,backtest_2
+stint,"race, T3 unscaled",T9,101,-0.13929768415201302,backtest_2
+stint,"race, T7 unscaled",T7–T8,101,-0.5752169271548688,backtest_2
+stint,"race, T7 unscaled",T9,101,-0.14329922315181223,backtest_2
+stint,"race, T9 unscaled",T7–T8,101,-0.05947136936861175,backtest_2
+stint,"race, T9 unscaled",T9,101,-0.20884405754721994,backtest_2
+driver,revised,T7–T8,144,-0.08819873760791236,backtest_2
+driver,revised,T9,144,-0.2666160783656635,backtest_2
+driver,race,T7–T8,144,-0.07572506748928509,backtest_2
+driver,race,T9,144,-0.2061467056790982,backtest_2
+driver,straights,T7–T8,144,0.3083709327059212,backtest_2
+driver,straights,T9,144,-0.03333739873128764,backtest_2
+driver,traction,T7–T8,144,0.17060714844698296,backtest_2
+driver,traction,T9,144,-0.20245269608627675,backtest_2
+driver,"race, T3 unscaled",T7–T8,144,-0.07576961553046517,backtest_2
+driver,"race, T3 unscaled",T9,144,-0.2062480497254403,backtest_2
+driver,"race, T7 unscaled",T7–T8,144,-0.5900622245605688,backtest_2
+driver,"race, T7 unscaled",T9,144,-0.21029293036701446,backtest_2
+driver,"race, T9 unscaled",T7–T8,144,-0.07605232915206292,backtest_2
+driver,"race, T9 unscaled",T9,144,-0.275392365313975,backtest_2
+stint,revised,Approach to T4,136,-0.19895011472112287,backtest_3
+stint,race,Approach to T4,136,-0.06703169971234066,backtest_3
+stint,straights,Approach to T4,136,-0.29619638798464554,backtest_3
+stint,traction,Approach to T4,136,-0.0793489199631856,backtest_3
+stint,"race, T3 unscaled",Approach to T4,136,-0.059307870280866454,backtest_3
+stint,"race, T7 unscaled",Approach to T4,136,-0.06639650102541582,backtest_3
+stint,"race, T9 unscaled",Approach to T4,136,-0.06803167556085137,backtest_3
+driver,revised,Approach to T4,193,-0.2582018811852683,backtest_3
+driver,race,Approach to T4,193,-0.11781646804179755,backtest_3
+driver,straights,Approach to T4,193,-0.34570880000361653,backtest_3
+driver,traction,Approach to T4,193,-0.13477820849401623,backtest_3
+driver,"race, T3 unscaled",Approach to T4,193,-0.10995431251838834,backtest_3
+driver,"race, T7 unscaled",Approach to T4,193,-0.11729406263031364,backtest_3
+driver,"race, T9 unscaled",Approach to T4,193,-0.11884613735600526,backtest_3
+stint,revised,T7–T8,101,-0.027498558514856983,backtest_3
+stint,revised,T9,101,-0.10189552147450033,backtest_3
+stint,race,T7–T8,101,-0.0333751011035583,backtest_3
+stint,race,T9,101,-0.07457309971139438,backtest_3
+stint,straights,T7–T8,101,0.17243584853385108,backtest_3
+stint,straights,T9,101,0.05573352183777056,backtest_3
+stint,traction,T7–T8,101,0.09185585577528739,backtest_3
+stint,traction,T9,101,-0.07674502864783611,backtest_3
+stint,"race, T3 unscaled",T7–T8,101,-0.03338329958519137,backtest_3
+stint,"race, T3 unscaled",T9,101,-0.0747178490487587,backtest_3
+stint,"race, T7 unscaled",T7–T8,101,-0.32022585028935796,backtest_3
+stint,"race, T7 unscaled",T9,101,-0.0743436812182865,backtest_3
+stint,"race, T9 unscaled",T7–T8,101,-0.03376695595533295,backtest_3
+stint,"race, T9 unscaled",T9,101,-0.20427078410089505,backtest_3
+driver,revised,T7–T8,142,-0.04952448030191778,backtest_3
+driver,revised,T9,142,-0.17086566865046293,backtest_3
+driver,race,T7–T8,142,-0.04613059406833421,backtest_3
+driver,race,T9,142,-0.13478391292068398,backtest_3
+driver,straights,T7–T8,142,0.16329599499394626,backtest_3
+driver,straights,T9,142,-0.0036765687257799664,backtest_3
+driver,traction,T7–T8,142,0.0770158160933436,backtest_3
+driver,traction,T9,142,-0.13487040257128188,backtest_3
+driver,"race, T3 unscaled",T7–T8,142,-0.04614185713102224,backtest_3
+driver,"race, T3 unscaled",T9,142,-0.1349875518625524,backtest_3
+driver,"race, T7 unscaled",T7–T8,142,-0.332055300098126,backtest_3
+driver,"race, T7 unscaled",T9,142,-0.1346491979664491,backtest_3
+driver,"race, T9 unscaled",T7–T8,142,-0.046547859351609426,backtest_3
+driver,"race, T9 unscaled",T9,142,-0.263573215196979,backtest_3
+stint,revised,Approach to T4,136,-0.23848410437368758,backtest_4
+stint,race,Approach to T4,136,-0.09119776876215246,backtest_4
+stint,straights,Approach to T4,136,-0.3581776495954247,backtest_4
+stint,traction,Approach to T4,136,-0.11283026417557238,backtest_4
+stint,"race, T3 unscaled",Approach to T4,136,-0.08109202602745495,backtest_4
+stint,"race, T7 unscaled",Approach to T4,136,-0.09082958075437944,backtest_4
+stint,"race, T9 unscaled",Approach to T4,136,-0.09260771331512807,backtest_4
+driver,revised,Approach to T4,192,-0.29839029154005586,backtest_4
+driver,race,Approach to T4,192,-0.14475433598502233,backtest_4
+driver,straights,Approach to T4,192,-0.4115240440885382,backtest_4
+driver,traction,Approach to T4,192,-0.16934784526040092,backtest_4
+driver,"race, T3 unscaled",Approach to T4,192,-0.13450319555774784,backtest_4
+driver,"race, T7 unscaled",Approach to T4,192,-0.14451951397198012,backtest_4
+driver,"race, T9 unscaled",Approach to T4,192,-0.1460380776304864,backtest_4
+stint,revised,T7–T8,103,-0.04598789112283386,backtest_4
+stint,revised,T9,103,-0.20256345227834543,backtest_4
+stint,race,T7–T8,103,-0.04037921442586623,backtest_4
+stint,race,T9,103,-0.14221999348833525,backtest_4
+stint,straights,T7–T8,103,0.3375467505814543,backtest_4
+stint,straights,T9,103,0.03435255942644592,backtest_4
+stint,traction,T7–T8,103,0.1891831779695927,backtest_4
+stint,traction,T9,103,-0.14086108738493788,backtest_4
+stint,"race, T3 unscaled",T7–T8,103,-0.04045187906546136,backtest_4
+stint,"race, T3 unscaled",T9,103,-0.1423600683287134,backtest_4
+stint,"race, T7 unscaled",T7–T8,103,-0.6249504650226944,backtest_4
+stint,"race, T7 unscaled",T9,103,-0.14776637933208292,backtest_4
+stint,"race, T9 unscaled",T7–T8,103,-0.0409577021678025,backtest_4
+stint,"race, T9 unscaled",T9,103,-0.27221572646729186,backtest_4
+driver,revised,T7–T8,142,-0.07249693737138965,backtest_4
+driver,revised,T9,142,-0.2709954071356048,backtest_4
+driver,race,T7–T8,142,-0.05787606616142762,backtest_4
+driver,race,T9,142,-0.20409796327729154,backtest_4
+driver,straights,T7–T8,142,0.3255502924906896,backtest_4
+driver,straights,T9,142,-0.02792252854789543,backtest_4
+driver,traction,T7–T8,142,0.16587962205017498,backtest_4
+driver,traction,T9,142,-0.20147789071747968,backtest_4
+driver,"race, T3 unscaled",T7–T8,142,-0.05796236278582501,backtest_4
+driver,"race, T3 unscaled",T9,142,-0.20426680359839933,backtest_4
+driver,"race, T7 unscaled",T7–T8,142,-0.6405649194043299,backtest_4
+driver,"race, T7 unscaled",T9,142,-0.20975626278950257,backtest_4
+driver,"race, T9 unscaled",T7–T8,142,-0.05840037316986579,backtest_4
+driver,"race, T9 unscaled",T9,142,-0.33385943702445053,backtest_4
+stint,revised,Approach to T4,136,-0.23194340008060377,backtest_5
+stint,race,Approach to T4,136,-0.09781096279911902,backtest_5
+stint,straights,Approach to T4,136,-0.3572680079448222,backtest_5
+stint,traction,Approach to T4,136,-0.11610948202451077,backtest_5
+stint,"race, T3 unscaled",Approach to T4,136,-0.07603288018507802,backtest_5
+stint,"race, T7 unscaled",Approach to T4,136,-0.09746793290193345,backtest_5
+stint,"race, T9 unscaled",Approach to T4,136,-0.09837791207539566,backtest_5
+driver,revised,Approach to T4,192,-0.2908167943164886,backtest_5
+driver,race,Approach to T4,192,-0.15240577436356875,backtest_5
+driver,straights,Approach to T4,192,-0.408554707660651,backtest_5
+driver,traction,Approach to T4,192,-0.17173485637217145,backtest_5
+driver,"race, T3 unscaled",Approach to T4,192,-0.12838096825475884,backtest_5
+driver,"race, T7 unscaled",Approach to T4,192,-0.15223236143860938,backtest_5
+driver,"race, T9 unscaled",Approach to T4,192,-0.15288760486524294,backtest_5
+stint,revised,T7–T8,103,-0.02726932293613812,backtest_5
+stint,revised,T9,103,-0.241974277447399,backtest_5
+stint,race,T7–T8,103,-0.0210623240898482,backtest_5
+stint,race,T9,103,-0.17330522323988493,backtest_5
+stint,straights,T7–T8,103,0.35673282846739285,backtest_5
+stint,straights,T9,103,0.013675061452613397,backtest_5
+stint,traction,T7–T8,103,0.20709039994031941,backtest_5
+stint,traction,T9,103,-0.1811775439765451,backtest_5
+stint,"race, T3 unscaled",T7–T8,103,-0.02147921608647069,backtest_5
+stint,"race, T3 unscaled",T9,103,-0.17412677743173244,backtest_5
+stint,"race, T7 unscaled",T7–T8,103,-0.6017370625320709,backtest_5
+stint,"race, T7 unscaled",T9,103,-0.17945445086346862,backtest_5
+stint,"race, T9 unscaled",T7–T8,103,-0.021260034353847223,backtest_5
+stint,"race, T9 unscaled",T9,103,-0.2119188522565368,backtest_5
+driver,revised,T7–T8,143,-0.05465448586772986,backtest_5
+driver,revised,T9,143,-0.3084688023489875,backtest_5
+driver,race,T7–T8,143,-0.039275659935972276,backtest_5
+driver,race,T9,143,-0.2349633331877183,backtest_5
+driver,straights,T7–T8,143,0.34401634495204436,backtest_5
+driver,straights,T9,143,-0.04874881775252122,backtest_5
+driver,traction,T7–T8,143,0.1834879617942073,backtest_5
+driver,traction,T9,143,-0.24109882220827883,backtest_5
+driver,"race, T3 unscaled",T7–T8,143,-0.03972614908564534,backtest_5
+driver,"race, T3 unscaled",T9,143,-0.23584979715832974,backtest_5
+driver,"race, T7 unscaled",T7–T8,143,-0.6176882918872331,backtest_5
+driver,"race, T7 unscaled",T9,143,-0.24111646703596762,backtest_5
+driver,"race, T9 unscaled",T7–T8,143,-0.039452010840862854,backtest_5
+driver,"race, T9 unscaled",T9,143,-0.2739609291861719,backtest_5
+stint,revised,Approach to T4,136,-0.2032262971207843,backtest_6
+stint,race,Approach to T4,136,-0.07963893434562468,backtest_6
+stint,straights,Approach to T4,136,-0.3162214669761242,backtest_6
+stint,traction,Approach to T4,136,-0.08540804133424802,backtest_6
+stint,"race, T3 unscaled",Approach to T4,136,-0.06929904289543977,backtest_6
+stint,"race, T7 unscaled",Approach to T4,136,-0.07947465079487948,backtest_6
+stint,"race, T9 unscaled",Approach to T4,136,-0.0814925989674343,backtest_6
+driver,revised,Approach to T4,193,-0.262223502684481,backtest_6
+driver,race,Approach to T4,193,-0.1320513120392748,backtest_6
+driver,straights,Approach to T4,193,-0.3667570238760535,backtest_6
+driver,traction,Approach to T4,193,-0.14149356762041224,backtest_6
+driver,"race, T3 unscaled",Approach to T4,193,-0.12125928656095004,backtest_6
+driver,"race, T7 unscaled",Approach to T4,193,-0.13195734294993494,backtest_6
+driver,"race, T9 unscaled",Approach to T4,193,-0.13389488906281433,backtest_6
+stint,revised,T7–T8,102,-0.018232955185720517,backtest_6
+stint,revised,T9,102,-0.12484994362387428,backtest_6
+stint,race,T7–T8,102,-0.015983161740871072,backtest_6
+stint,race,T9,102,-0.08290834650106294,backtest_6
+stint,straights,T7–T8,102,0.29833886830542955,backtest_6
+stint,straights,T9,102,0.061571845058105944,backtest_6
+stint,traction,T7–T8,102,0.20139048779342977,backtest_6
+stint,traction,T9,102,-0.0834110384017344,backtest_6
+stint,"race, T3 unscaled",T7–T8,102,-0.01611326187695994,backtest_6
+stint,"race, T3 unscaled",T9,102,-0.0831863927954699,backtest_6
+stint,"race, T7 unscaled",T7–T8,102,-0.6536262419047807,backtest_6
+stint,"race, T7 unscaled",T9,102,-0.08820685849021938,backtest_6
+stint,"race, T9 unscaled",T7–T8,102,-0.016663140996294783,backtest_6
+stint,"race, T9 unscaled",T9,102,-0.27842668361645984,backtest_6
+driver,revised,T7–T8,142,-0.04200164799687545,backtest_6
+driver,revised,T9,142,-0.19364481438397188,backtest_6
+driver,race,T7–T8,142,-0.030380957924210576,backtest_6
+driver,race,T9,142,-0.14387795326284106,backtest_6
+driver,straights,T7–T8,142,0.2878205706573081,backtest_6
+driver,straights,T9,142,0.0005807545384279668,backtest_6
+driver,traction,T7–T8,142,0.1828532375518952,backtest_6
+driver,traction,T9,142,-0.14286817478633815,backtest_6
+driver,"race, T3 unscaled",T7–T8,142,-0.030534829114948436,backtest_6
+driver,"race, T3 unscaled",T9,142,-0.14422619214191892,backtest_6
+driver,"race, T7 unscaled",T7–T8,142,-0.6658451068199822,backtest_6
+driver,"race, T7 unscaled",T9,142,-0.14923929321380378,backtest_6
+driver,"race, T9 unscaled",T7–T8,142,-0.031100753707044345,backtest_6
+driver,"race, T9 unscaled",T9,142,-0.33846697551810023,backtest_6
+stint,revised,Approach to T4,136,-0.2459808516832109,backtest_7
+stint,race,Approach to T4,136,-0.08893364054376039,backtest_7
+stint,straights,Approach to T4,136,-0.38012586919767904,backtest_7
+stint,traction,Approach to T4,136,-0.11698182112310379,backtest_7
+stint,"race, T3 unscaled",Approach to T4,136,-0.07290879639593296,backtest_7
+stint,"race, T7 unscaled",Approach to T4,136,-0.08889343074195832,backtest_7
+stint,"race, T9 unscaled",Approach to T4,136,-0.08912827337780771,backtest_7
+driver,revised,Approach to T4,193,-0.30655485506607844,backtest_7
+driver,race,Approach to T4,193,-0.14461765909383362,backtest_7
+driver,straights,Approach to T4,193,-0.4337514564608922,backtest_7
+driver,traction,Approach to T4,193,-0.1729462735257152,backtest_7
+driver,"race, T3 unscaled",Approach to T4,193,-0.1280223189689587,backtest_7
+driver,"race, T7 unscaled",Approach to T4,193,-0.14484472796445666,backtest_7
+driver,"race, T9 unscaled",Approach to T4,193,-0.14477093438017405,backtest_7
+stint,revised,T7–T8,101,-0.06789974444173534,backtest_7
+stint,revised,T9,101,-0.22936750029071024,backtest_7
+stint,race,T7–T8,101,-0.06484145088339267,backtest_7
+stint,race,T9,101,-0.16942183578630016,backtest_7
+stint,straights,T7–T8,101,0.3097916962248235,backtest_7
+stint,straights,T9,101,0.01465423511271517,backtest_7
+stint,traction,T7–T8,101,0.20011449858402686,backtest_7
+stint,traction,T9,101,-0.170194693013593,backtest_7
+stint,"race, T3 unscaled",T7–T8,101,-0.06498265600204835,backtest_7
+stint,"race, T3 unscaled",T9,101,-0.16977170014549545,backtest_7
+stint,"race, T7 unscaled",T7–T8,101,-0.5678871287654477,backtest_7
+stint,"race, T7 unscaled",T9,101,-0.1738163299979156,backtest_7
+stint,"race, T9 unscaled",T7–T8,101,-0.06490864219015034,backtest_7
+stint,"race, T9 unscaled",T9,101,-0.18168630104823782,backtest_7
+driver,revised,T7–T8,144,-0.09334589701444079,backtest_7
+driver,revised,T9,144,-0.30292553596448296,backtest_7
+driver,race,T7–T8,144,-0.08127790506089132,backtest_7
+driver,race,T9,144,-0.2361236422237526,backtest_7
+driver,straights,T7–T8,144,0.29900724554910835,backtest_7
+driver,straights,T9,144,-0.053860913076618014,backtest_7
+driver,traction,T7–T8,144,0.17750323021504238,backtest_7
+driver,traction,T9,144,-0.23561801153969844,backtest_7
+driver,"race, T3 unscaled",T7–T8,144,-0.08141781430474726,backtest_7
+driver,"race, T3 unscaled",T9,144,-0.23646832383869365,backtest_7
+driver,"race, T7 unscaled",T7–T8,144,-0.5824852461140266,backtest_7
+driver,"race, T7 unscaled",T9,144,-0.24066979820826517,backtest_7
+driver,"race, T9 unscaled",T7–T8,144,-0.08133038601328978,backtest_7
+driver,"race, T9 unscaled",T9,144,-0.24839821834841283,backtest_7

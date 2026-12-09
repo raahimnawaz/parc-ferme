@@ -1,0 +1,7 @@
+                  min-curvature, rate 1.3e-03:  19 s,  426 it, solved True; own 73.1236 s; built 4562.2 m, lap sim 73.3967 s, objective 73.4626 s; built line's sharpest curvature rate 1.33e-03 1/m2, max k 0.0357
+                      grid line, rate 1.3e-03:  33 s,  772 it, solved True; own 73.1235 s; built 4562.2 m, lap sim 73.3968 s, objective 73.4627 s; built line's sharpest curvature rate 1.33e-03 1/m2, max k 0.0357
+  fastest pattern draw (seed 3), rate 1.3e-03:  19 s,  444 it, solved True; own 73.1236 s; built 4562.2 m, lap sim 73.3967 s, objective 73.4627 s; built line's sharpest curvature rate 1.33e-03 1/m2, max k 0.0357
+  slowest pattern draw (seed 4), rate 1.3e-03:  66 s, 1602 it, solved True; own 73.1237 s; built 4562.2 m, lap sim 73.3966 s, objective 73.4626 s; built line's sharpest curvature rate 1.33e-03 1/m2, max k 0.0357
+                  min-curvature, rate 1.0e-03:  17 s,  382 it, solved True; own 73.1341 s; built 4562.2 m, lap sim 73.4110 s, objective 73.4705 s; built line's sharpest curvature rate 1.11e-03 1/m2, max k 0.0357
+                  min-curvature, rate 2.0e-03:  18 s,  385 it, solved True; own 73.1163 s; built 4562.1 m, lap sim 73.3857 s, objective 73.4583 s; built line's sharpest curvature rate 1.61e-03 1/m2, max k 0.0357
+                  min-curvature, rate 3.0e-03:  29 s,  683 it, solved True; own 73.1150 s; built 4562.1 m, lap sim 73.3842 s, objective 73.4575 s; built line's sharpest curvature rate 1.69e-03 1/m2, max k 0.0357

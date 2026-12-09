@@ -1,0 +1,10 @@
+polished line's correction at the knots: -3.11..+5.72 m; grid reaches -5.86..+3.86 m; clipped knots 5
+at the closing knots: +2.10, +2.33 m (the grid holds them at 0)
+largest move between knots 16 steps (grid allows 8); knots over: 12
+snapped line out of bounds at 121 stations
+                  line grid model  smoothed  lap sim search obj
+  min-curvature (base)    76.4288   76.4288  76.4058    76.3839
+         grid's choice    76.1563   76.0893  75.9756    75.9917
+     polished, snapped    77.4101   76.7604  76.4396    76.4182
+              polished    76.4025   73.4122  73.5149    73.4841
+grid's own lap for its choice: 76.0780 s

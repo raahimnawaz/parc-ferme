@@ -1,0 +1,20 @@
+            car0  global None: lap 73.3960 s (v* 244.6 km/h), 4562.2 m, misfit 26.15 km/h | T1+34.7 T3+21.8 T4+5.3 T5-3.0 T7+37.8 T9+42.5 T10+4.4 T12-2.0 T14+34.3 | 65 s
+global field car  global None: lap 79.9979 s (v* 255.6 km/h), 4557.2 m, misfit 11.71 km/h | T1+11.7 T3-15.1 T4-7.7 T5-12.9 T7+14.7 T9-3.2 T10-4.3 T12-12.6 T14-15.6 | 59 s
+            car0 pattern None: lap 75.4332 s (v* 237.9 km/h), 4547.3 m, misfit 11.01 km/h | T1+15.4 T3+10.2 T4+2.8 T5-3.9 T7+8.0 T9+24.3 T10-0.4 T12-2.7 T14-8.0 | 24 s
+            car0 pattern    1: lap 75.3185 s (v* 239.9 km/h), 4546.2 m, misfit 12.74 km/h | T1+12.2 T3+10.3 T4+1.6 T5-4.3 T7+7.0 T9+32.4 T10-0.5 T12-4.1 T14-8.5 | 23 s
+            car0 pattern    2: lap 75.3666 s (v* 239.4 km/h), 4547.0 m, misfit 13.31 km/h | T1+8.7 T3+8.7 T4+1.3 T5-3.5 T7+5.3 T9+36.3 T10-0.4 T12-3.7 T14-8.2 | 31 s
+            car0 pattern    3: lap 74.9881 s (v* 241.2 km/h), 4547.8 m, misfit 13.55 km/h | T1+17.6 T3+9.6 T4+2.8 T5-3.5 T7+9.6 T9+32.5 T10-0.3 T12-4.5 T14-7.8 | 29 s
+            car0 pattern    4: lap 75.4803 s (v* 238.3 km/h), 4545.7 m, misfit 10.72 km/h | T1+9.0 T3+11.0 T4+1.5 T5-4.0 T7+7.1 T9+26.1 T10-0.5 T12-3.8 T14-8.1 | 18 s
+            car0 pattern    5: lap 74.9953 s (v* 240.8 km/h), 4547.4 m, misfit 13.62 km/h | T1+15.7 T3+9.6 T4+2.8 T5-3.5 T7+8.3 T9+34.1 T10-0.4 T12-4.4 T14-7.7 | 17 s
+            car0 pattern    6: lap 75.1192 s (v* 241.4 km/h), 4547.2 m, misfit 13.72 km/h | T1+20.5 T3+11.2 T4+1.5 T5-3.6 T7+4.1 T9+32.1 T10-0.3 T12-5.0 T14-7.7 | 17 s
+            car0 pattern    7: lap 75.2011 s (v* 241.1 km/h), 4547.4 m, misfit 12.47 km/h | T1+6.7 T3+9.9 T4+2.5 T5-3.8 T7+5.7 T9+33.5 T10-0.4 T12-3.6 T14-8.2 | 16 s
+global field car pattern None: lap 81.1335 s (v* 252.4 km/h), 4546.9 m, misfit 16.09 km/h | T1-1.8 T3-20.0 T4-9.8 T5-10.3 T7-6.0 T9-11.2 T10-8.3 T12-11.9 T14-36.8 | 14 s
+global field car pattern    1: lap 81.2566 s (v* 252.1 km/h), 4545.9 m, misfit 17.22 km/h | T1+5.3 T3-20.9 T4-10.1 T5-10.1 T7-7.2 T9-19.6 T10-8.3 T12-11.9 T14-36.8 | 13 s
+global field car pattern    2: lap 81.2398 s (v* 249.9 km/h), 4545.8 m, misfit 15.27 km/h | T1+2.4 T3-15.3 T4-9.5 T5-9.7 T7-5.8 T9-11.3 T10-8.3 T12-11.7 T14-36.1 | 14 s
+global field car pattern    3: lap 81.2020 s (v* 250.2 km/h), 4546.7 m, misfit 16.32 km/h | T1+5.6 T3-19.1 T4-9.4 T5-10.1 T7-7.8 T9-15.6 T10-3.1 T12-11.6 T14-36.9 | 14 s
+global field car pattern    4: lap 81.1221 s (v* 253.0 km/h), 4546.7 m, misfit 16.45 km/h | T1+3.6 T3-19.7 T4-9.6 T5-10.0 T7-7.9 T9-13.7 T10-8.4 T12-12.4 T14-37.0 | 14 s
+global field car pattern    5: lap 81.0716 s (v* 251.8 km/h), 4547.7 m, misfit 16.19 km/h | T1+1.9 T3-22.6 T4-10.1 T5-9.9 T7-7.4 T9-11.8 T10-4.3 T12-11.5 T14-36.1 | 14 s
+global field car pattern    6: lap 81.1615 s (v* 252.4 km/h), 4546.4 m, misfit 16.20 km/h | T1+5.3 T3-19.5 T4-9.8 T5-9.9 T7-8.1 T9-12.8 T10-8.3 T12-11.8 T14-36.4 | 13 s
+global field car pattern    7: lap 81.1186 s (v* 252.0 km/h), 4547.2 m, misfit 16.32 km/h | T1+4.2 T3-18.8 T4-9.6 T5-9.9 T7-8.0 T9-16.8 T10-3.6 T12-11.1 T14-36.8 | 14 s
+car0: pattern lap 74.988-75.480 (mean 75.238), global 73.396 s (1.59-2.08 s faster); misfit pattern 10.72-13.72 (mean 12.64), global 26.15 km/h
+global field car: pattern lap 81.072-81.257 (mean 81.163), global 79.998 s (1.07-1.26 s faster); misfit pattern 15.27-17.22 (mean 16.26), global 11.71 km/h

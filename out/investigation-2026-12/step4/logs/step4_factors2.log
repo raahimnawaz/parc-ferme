@@ -1,0 +1,9 @@
+backtest reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.9)]
+backtest_1 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.9)]
+backtest_2 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.85)]
+backtest_3 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.85)]
+backtest_4 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.85)]
+backtest_5 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.9)]
+backtest_6 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.85)]
+backtest_7 reproduces stored fixed / race laps: 0.0 0.0 | fitted utilisation [np.float64(0.9)]
+exit 0
