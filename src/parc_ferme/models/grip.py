@@ -320,11 +320,12 @@ class GripAnalysis:
     corner_kph: pd.Series
 
 
-def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None) -> GripAnalysis:
+def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None,
+            method: str = "pattern") -> GripAnalysis:
     """S3 for an ingested session. `laps` is the lap table (warmup.laps); with a gap_ahead column, the team
-    comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air. `seed` draws the
-    line search's order (`min_time_line`); each draw stops on another line, and the field car and its misfit move
-    with it."""
+    comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air. `method` picks
+    the line search (`circuit_model`); `seed` draws the pattern search's order (`min_time_line`), and each draw stops
+    on another line, which the field car and its misfit move with."""
     from ..core.car import air_density
     from ..sim.model import circuit_model
     from ..telemetry import placed_samples
@@ -349,8 +350,8 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     def apexes(m):
         return {n: ((m.line.lap_distance(m.corner_s[n]) + apex[n]) / m.line.length) % 1.0 for n in v_ref.index}
 
-    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps, guard=guard, seed=seed), car, v_ref,
-                                 apexes)
+    model, field = fit_field_car(shape, lambda c: circuit_model(s, c, laps, guard=guard, seed=seed, method=method),
+                                 car, v_ref, apexes)
     w, rel = team_grip(minima, v_ref, field, rho)
 
     clean = None
