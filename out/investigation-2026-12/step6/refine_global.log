@@ -1,0 +1,4 @@
+global line: search lap 73.4650 s, objective 73.4920 s, lap sim 73.3960 s, 4562.2 m
+refined from it, seed None: search lap 73.4570 s, objective 73.4840 s, lap sim 73.3819 s, 4562.1 m, moved 1.10 m at most, 6818 evals, 4 s
+refined from it, seed 1: search lap 73.4578 s, objective 73.4848 s, lap sim 73.3837 s, 4562.2 m, moved 0.67 m at most, 6358 evals, 4 s
+refined from it, seed 2: search lap 73.4578 s, objective 73.4848 s, lap sim 73.3837 s, 4562.2 m, moved 0.67 m at most, 6820 evals, 4 s

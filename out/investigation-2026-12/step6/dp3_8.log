@@ -1,0 +1,9 @@
+min-curvature line: 4543.3 m, lap 76.4067 s, search objective 76.3839 s, v* 237.1 km/h
+start at knot 10, offsets 20->19, 299.2 km/h; 231 knots, 40 offsets (0.20-0.30 m), steps +-8, 96 speeds
+pass 0: backward 7.5 s; start state top speed 432.0 km/h
+        DP lap 78.0394 s, ends at (20,19) for (20,19), 297.2 km/h for 299.2
+pass 1: backward 6.4 s; start state top speed 432.0 km/h
+        DP lap 78.0624 s, ends at (20,19) for (20,19), 297.2 km/h for 297.2
+DP line: 4611.0 m, simulated lap 77.9503 s (v* 235.0 km/h), search objective 77.8841 s; out of bounds 0
+wrote /private/tmp/claude-501/s/823822654821/scratchpad/step6/dp3_car0_10_40_8_1.npz
+exit 0

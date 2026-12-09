@@ -1,0 +1,47 @@
+
+******************************************************************************
+This program contains Ipopt, a library for large-scale nonlinear optimization.
+ Ipopt is released as open source code under the Eclipse Public License (EPL).
+         For more information visit https://github.com/coin-or/Ipopt
+******************************************************************************
+
+Total number of variables............................:    13836
+                     variables with only lower bounds:        0
+                variables with lower and upper bounds:        0
+                     variables with only upper bounds:        0
+Total number of equality constraints.................:     6918
+Total number of inequality constraints...............:    20754
+        inequality constraints with only lower bounds:     4612
+   inequality constraints with lower and upper bounds:     9224
+        inequality constraints with only upper bounds:     6918
+
+
+Number of Iterations....: 3000
+
+                                   (scaled)                 (unscaled)
+Objective...............:   7.4127504224657429e+01    7.4127504224657429e+01
+Dual infeasibility......:   1.3834532928548193e-02    1.3834532928548193e-02
+Constraint violation....:   1.7571794607465021e-07    3.1403405920116256e-07
+Variable bound violation:   0.0000000000000000e+00    0.0000000000000000e+00
+Complementarity.........:   4.4637214163691116e-08    4.4637214163691116e-08
+Overall NLP error.......:   1.3834532928548193e-02    1.3834532928548193e-02
+
+
+Number of objective function evaluations             = 3219
+Number of objective gradient evaluations             = 3001
+Number of equality constraint evaluations            = 3219
+Number of inequality constraint evaluations          = 3219
+Number of equality constraint Jacobian evaluations   = 3001
+Number of inequality constraint Jacobian evaluations = 3001
+Number of Lagrangian Hessian evaluations             = 3000
+Total seconds in IPOPT                               = 92.791
+
+EXIT: Maximum Number of Iterations Exceeded.
+      solver  :   t_proc      (avg)   t_wall      (avg)    n_eval
+       nlp_f  |  73.57ms ( 22.85us)  74.04ms ( 23.00us)      3219
+       nlp_g  | 602.53ms (187.18us) 631.05ms (196.04us)      3219
+  nlp_grad_f  | 163.09ms ( 54.33us) 170.56ms ( 56.82us)      3002
+  nlp_hess_l  |   1.65 s (549.78us)   1.79 s (595.59us)      3000
+   nlp_jac_g  |   1.19 s (397.11us)   1.31 s (435.19us)      3002
+       total  |  86.98 s ( 86.98 s)  92.79 s ( 92.79 s)         1
+start lap 76.4067 s; collocation NOT solved in 94 s, its lap 74.1275 s; built line 4557.2 m, simulated 74.2951 s (v* 243.6 km/h), search objective 74.4242 s

@@ -1,0 +1,10 @@
+min-curvature line: 4543.3 m, lap 76.4067 s, search objective 76.3839 s, v* 237.1 km/h
+lateral step 0.20-0.30 m; min-curvature line moves up to 16.3 steps per knot (99th pct 14.3); allowed 18
+start at knot 10 (200 m from the line), offsets 20->19, 299.9 km/h; 231 knots, 40 offsets, steps +-18, 96 speeds
+pass 0: backward 31.0 s; start state feasible at 36-378 km/h
+        DP lap 74.3236 s, ends at (20,19) for (20,19), 304.3 km/h for 299.9
+pass 1: backward 30.4 s; start state feasible at 36-378 km/h
+        DP lap 74.2737 s, ends at (20,19) for (20,19), 304.3 km/h for 304.3
+arc spline 4550.0 m
+DP line: 4554.2 m, simulated lap 79.6602 s (v* 227.4 km/h), search objective 79.3048 s
+wrote /private/tmp/claude-501/s/823822654821/scratchpad/step6/dp_10_40_18_1.npz
