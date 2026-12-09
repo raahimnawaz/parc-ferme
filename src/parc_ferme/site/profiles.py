@@ -1,10 +1,10 @@
-"""Measured Barcelona time budgets and the paired S2 validation for the session page."""
+"""Measured Barcelona time budgets and the paired S8 envelope validation for the session page."""
 
 from html import escape
 from math import ceil
 from statistics import median
 
-from .barcelona import table
+from .barcelona import PRE_S1, known_error, table
 
 
 def delta(value):
@@ -13,6 +13,21 @@ def delta(value):
 
 def budget_cells(budget):
     return [delta(budget[key] if budget else None) for key in ("corners", "straights", "lap")]
+
+
+def sample_note(teams, few=10):
+    """The ranking has no intervals yet, so name the rows that rest on the fewest matched laps."""
+    thin = []
+    for team in teams:
+        laps = [r["field"]["laps"] for r in team["drivers"]]
+        timed = [n for n in laps if n]
+        if timed and len(timed) < len(laps):
+            thin.append(f'{escape(team["team"])} ({timed[0]} laps from one driver, none from the other)')
+        elif timed and min(timed) < few:
+            thin.append(f'{escape(team["team"])} (one driver has {min(timed)} laps)')
+    rows = f' The thinnest rows are {"; ".join(thin)}.' if thin else ""
+    return known_error("These are means without intervals yet, so the page can’t say which gaps are bigger than "
+                       f"lap-to-lap noise.{rows}")
 
 
 def overview(teams):
@@ -105,7 +120,7 @@ def workspace(d):
     return f"""<section class="ws profiles" id="ws-profiles" hidden><div class="ws-grid">
       <div class="card"><div class="card-h">Barcelona · car profiles</div><h2>Time gained and lost</h2>
       <p>Seconds per lap against comparable cars from other teams. Negative is faster.
-      The two drivers carry equal weight when both have field matches.</p>{ranking}
+      The two drivers carry equal weight when both have field matches.</p>{sample_note(teams)}{ranking}
       <details class="more"><summary>Lap selection and assumptions</summary><p>{profiles["complete_laps"]} green laps
       had timings at all eleven section gates. A match requires the same race lap and compound, tyre ages within
       five laps and average traffic exposure within 0.15 on a 0–1 scale. Exposure uses at least seven corner gaps.
@@ -135,11 +150,18 @@ def envelope_panel(d):
                 f'{r["two_track_refit"]-r["observed_kph"]:+.1f}' if "two_track_refit" in r else "—"]
                for r in study["corners"]]
     turn_headers = ["Sample", "Turn", "Laps", "Measured (km/h)", "Point mass error", "Two-track error", "Refit error"]
-    return f"""<div class="card span2"><div class="card-h">S2 · grip envelope</div><h2>Corner minimum speed</h2>
+    rms = {(r["sample"], r["model"]): r["rms_kph"] for r in study["summary"]}
+    pairs = [(labels[s].lower(), rms[s, "two_track_refit"], rms[s, "point_mass_refit"]) for s in labels
+             if (s, "two_track_refit") in rms and (s, "point_mass_refit") in rms]
+    note = "" if all(four < point for _, four, point in pairs) else known_error(
+        "Refitted on the same line, the two-track car doesn’t beat the point mass (RMS error, two-track vs point "
+        "mass): " + ", ".join(f"{name} {four:.2f} vs {point:.2f} km/h" for name, four, point in pairs)
+        + ". S8 hasn’t met its test, so the four-wheel model isn’t shown to improve corner speeds yet.")
+    return f"""<div class="card span2"><div class="card-h">S8 · grip envelope</div><h2>Corner minimum speed</h2>
       <p>The first two solvers use the same line, grip and aero. The four-wheel model adds load-sensitive tyres,
       front/rear and left/right load transfer, and rear drive. Geometry and tyre shape are assumed.
       The refits estimate field grip and corner-mode downforce separately for each solver on the same line.
-      The held-out groups use a car and line fitted only on training laps.</p>
+      The held-out groups use a car and line fitted only on training laps.</p>{note}
       {table(["Sample", "Solver", "Turns", "RMS error (km/h)", "T2, T8, T9 RMS (km/h)"], rows)}
       <details class="more"><summary>Measured speeds and signed errors by turn</summary>
       {table(turn_headers, corners)}
@@ -158,11 +180,13 @@ def energy_lap_panel(d):
     headings = ["Policy or sensitivity", "Fuel (kg)", "Tyre age (laps)", "Lap (s)", "Straights (s)", "Deployed (MJ)"]
     sensitive = [(labels[s["study"]], s) for s in scenarios
                  if s["study"] in labels and s["cda_m2"] == .5 and s["harvest_cap_mj"] == 8.5]
+    note = known_error(f"These numbers come from a run on 6 December, {PRE_S1}, so lap and straight times rest on "
+                       "the old track distances.")
     rows = [[name, f'{r["fuel_kg"]:.0f}', f'{r["tyre_age"]:.0f}', f'{r["lap_s"]:.3f}',
              f'{r["straight_s"]:.3f}', f'{r["deploy_mj"]:.2f}'] for name, r in
             [("Energy-optimal", ref)] + sensitive]
     return f"""<div class="card span2" id="optimal-lap"><div class="card-h">Barcelona · energy-optimal lap</div>
-      <h2>Where to spend the battery</h2><p>The solver uses the QSS line and two-track tyre limits.
+      <h2>Where to spend the battery</h2>{note}<p>The solver uses the QSS line and two-track tyre limits.
       It chooses speed, engine power, electric power and braking around a flying lap. The battery returns to its
       starting charge. Every row assumes 0.50 m² of straight-mode drag. The Barcelona race limits include
       an 8.5 MJ recharge allowance and the three 250 kW deployment zones, with Overtake inactive.</p>
@@ -184,6 +208,13 @@ def energy_attribution_panel(d):
         return table(headers, [[r["team"], r["driver"], r["matched_laps"], *[delta(r[k]) for k in
                                 ("observed_s", "deployment_s", "drag_s", "residual_s")]] for r in group])
 
+    joint, equal = timing["joint_mae_s"], timing["zero_delta_mae_s"]
+    note = known_error(
+        "The per-driver split between deployment and drag is not resolved. "
+        + (f"On held-out laps this model’s error ({joint:.3f} s) is larger than predicting equal times "
+           f"({equal:.3f} s), and at one circuit " if joint >= equal else "At one circuit ")
+        + "battery use trades off against drag. The split won’t resolve until S8 and more circuits (S11) are in. "
+        f"These numbers also come from the 6 December run, {PRE_S1}.")
     fine = report.get("fine_held_times")
     sensitivity = (f'At 12 m spacing the error is {fine["joint_mae_s"]:.3f} s. '
                    'The individual deployment and drag shares remain unresolved.' if fine else "")
@@ -191,7 +222,7 @@ def energy_attribution_panel(d):
                   [[r["driver"], *[delta(r.get(k)) for k in ("fine_deployment_s", "fine_drag_s", "fine_residual_s")]]
                    for r in report["drivers"] if r["sample"] == "held"])
     return f"""<div class="card span2" id="energy-attribution"><div class="card-h">Barcelona · powered straights</div>
-      <h2>How much of each car’s gain can the battery and drag explain?</h2>
+      <h2>How much of each car’s gain can the battery and drag explain?</h2>{note}
       <p>Four straight sections, in seconds per lap against matched drivers on other teams. Negative is faster.
       The measured column uses timing gates. The model columns vary straight-mode drag and the amount of energy
       a car cycles through the battery. They split the interaction equally. The remainder includes corner exits,

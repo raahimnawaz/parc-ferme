@@ -15,6 +15,14 @@ def table(headers, rows=(), body_id=None):
            '</tbody></table></div>'
 
 
+PRE_S1 = "made before S1 measured distance along the smoothed path and not re-run since"
+
+
+def known_error(text):
+    """A panel shown before it meets its test says where it is wrong, in the same place and style."""
+    return f'<p class="sum-note"><strong>Known error.</strong> {text}</p>'
+
+
 def conditions_card(study):
     if "conditions" not in study:
         return ""
@@ -386,8 +394,15 @@ def phase_backtest_panel(study):
     air_note = (f"<p>Pre-stop telemetry left the local dirty-air correction unresolved at {fallback} stops. "
                 "The pooled versions estimated grip with a zero local correction and kept the traffic term "
                 "in the pace model.</p>" if fallback else "")
+    early = [row for results in summary.values() for row in results
+             if row["group"] == "first stop before lap 17" and row["model"] == "pooled"]
+    held, scored = (sum(row[k] for row in early) for k in ("covered_20lap_stints", "tested_20lap_stints"))
+    share = f"all {scored}" if held == scored else f"{held} of {scored}"
+    early_note = (f" The pooled fit held {share} early first stops it could score over 20 laps, too few to judge "
+                  "95% coverage." if scored else "")
+    note = known_error(f"These results come from a run on 5 December, {PRE_S1}.{early_note}")
     return f"""<details class="stint-panel more" id="stint-phase-backtest">
-      <summary>20-lap tyre forecast validation</summary><div class="stint-fold">
+      <summary>20-lap tyre forecast validation · run before S1</summary><div class="stint-fold">{note}
         <p>Forecasts use laps and telemetry available at the stop. The phase variant adds measured entry and exit
           times from completed laps to the same pooled grip fit. Original S6 uses the full lap solver anchored to
           race pace at the start of the set. Errors are median absolute errors.</p>
