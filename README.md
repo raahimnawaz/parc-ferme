@@ -140,6 +140,8 @@ flowchart LR
 
 **Barcelona T9.** At the same measured approach speeds, replacing the public line’s curvature alone raised the QSS minimum from 138 to 196 km/h. The measured minimum averaged 199 km/h across 103 FP2 laps. [Curvature, speed and corner time](docs/barcelona-paired-draws.md#turn-9-on-fp2-long-runs)
 
+On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the public line used everywhere else. T9 and full-lap time both moved closer to telemetry on 84 of the same 103 laps. Shortening the joins to 40 m reversed the average gain. [Full-lap comparison](docs/barcelona-paired-draws.md#full-lap-with-the-searched-line-through-t9)
+
 ### Drag and battery validation across circuits
 
 On 1,690 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced

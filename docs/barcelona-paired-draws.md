@@ -94,6 +94,24 @@ The earlier 138 versus 203 km/h comparison was at one station on the full-lap pl
 
 Rebuilding the same timing-feed map independently from all 125 FP2 laps with the standard 40 m smoothing window produced a 66.0 m peak radius. Doubling that window gave 76.8 m. This shows the tight bend repeats in the public positions and its inferred radius depends on smoothing. The public feed cannot resolve a driver’s actual lateral path. An independently measured trajectory through the 2,780 m and 2,892 m curvature peaks would test the remaining interpretation. Repeating the direct replays on each path’s native mesh changed minimum speed by at most 0.08 km/h and section time by at most 0.007 s. [Per-draw geometry and replay scores](barcelona-paired/fp2-t9-scores.csv) · [Measured and predicted values by lap](barcelona-paired/fp2-t9-laps.csv)
 
+### Full lap with the searched line through T9
+
+On the same 103 FP2 laps, using the searched path through T9 with 50 m joins brought **both T9 time and full-lap time closer on 84 laps**. T9 time alone improved on 101. Each of the three Sunday car fits lowered both mean absolute errors. The all-public run reproduced the earlier FP2 full-lap benchmark.
+
+| Same 103 laps | Mean T9 time (s) | Mean lap time (s) | T9 mean absolute error (s) | Lap mean absolute error (s) |
+|---|---:|---:|---:|---:|
+| FP2 telemetry | 4.534 | 83.260 | — | — |
+| QSS, public throughout | 5.201 | 85.074 | 0.667 | 2.194 |
+| QSS, searched through T9, 50 m joins | 4.885 | 84.743 | 0.375 | 2.014 |
+| Sensitivity, 40 m joins | 5.397 | 85.451 | 0.863 | 2.477 |
+| Sensitivity, 60 m joins | 4.618 | 84.377 | 0.193 | 1.808 |
+
+Both ends of each join sit within the original T9 timing gates. In the primary run, the first and last 50 m connect the paths smoothly in position, heading and curvature, leaving 172 m on the searched line between them. The public coordinates and curvature stay fixed everywhere outside T9. QSS drives a continuous lap for each fit and path, with the same 35 kg fuel assumption and active-aero zones. It predicts its own T9 entry speed and balances battery deployment against harvest for the complete lap. Each prediction is scored against the same individual telemetry laps. Lap win counts compare each lap's absolute errors averaged over the three fits.
+
+The primary change shortened T9 by 0.316 s and the whole lap by 0.332 s on average. Rebuilding the same joins with the public line as both endpoints and interior shortened T9 by only 0.011 s and the lap by 0.022 s. Including all 122 laps with both timing gates gave 95 wins on both clocks. Across all 125 laps with a lap time, full-lap mean absolute error fell from 2.123 to 1.959 s.
+
+The remaining speed error points to the return to the public line. With 50 m joins, all three fits reached their minimum at 2,922 m, 32 m before the T9 exit. Mean minimum speed rose from 138 to 158 km/h, against 199 km/h measured. The shorter 40 m joins worsened both timing errors. The 60 m joins improved both further on this sample. An independent lateral trace through the exit would test which return path the drivers actually took. [Paired timing scores](barcelona-paired/fp2-t9-full-lap-scores.csv) · [Predictions and battery balance by fit](barcelona-paired/fp2-t9-full-lap-draws.csv)
+
 ## Next test
 
 The brake-onset and path tests are complete. Matching each measured brake mark left the QSS apex error unchanged. Constraining the hybrid to the QSS path lowered its apex speed by 6.8 km/h. A separate FP2 stint also favoured the public reference path. Adding the measured pedal timing to that path increased T2 time error. Independent position and brake pressure are still needed for attribution. [FP2 transfer test](barcelona-t1-error.md#fresh-barcelona-fp2-stint)
@@ -127,4 +145,13 @@ for seed in 0 1 2; do
   .venv/bin/python -m parc_ferme.bench.barcelona_t9 --seed "$seed"
 done
 .venv/bin/python -m parc_ferme.bench.barcelona_t9 --score
+```
+
+Run the continuous T9 path comparison on the same sessions. It writes per-fit clocks, speed traces and paired scores to `reports/11301/t9-full-lap/`.
+
+```sh
+for seed in 0 1 2; do
+  .venv/bin/python -m parc_ferme.bench.barcelona_t9_lap --seed "$seed"
+done
+.venv/bin/python -m parc_ferme.bench.barcelona_t9_lap --score
 ```
