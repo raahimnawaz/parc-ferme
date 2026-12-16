@@ -304,7 +304,8 @@ The stop-level CSVs then add each interval, its synthetic audit coverage and whe
 
 ## Early stops and the corner-phase comparison
 
-Run on 5 December, before S1 measured distance along the smoothed path, and not re-run since.
+Barcelona re-run on 16 December on main (d79c501), after S1 measured distance along the smoothed path. The
+Spielberg column is from 5 December, before S1, and was not re-run.
 
 The comparison issues the same 20-lap horizon at every confirmed stop. It scores four forecasts from the
 same stop-time telemetry: the regularised lap-time pace model, the original S6 fit and rollout, a pooled
@@ -329,20 +330,35 @@ pace change uses a separate calibration and audit split at each stop. A failed c
 infinite error. The reports count failures and unbounded intervals separately from finite intervals that
 cover the observed trend. Shorter stints can score lap times and the trend over their own observed span.
 
-| First replacement sets before lap 17 | Barcelona | Spielberg |
-|---|---:|---:|
-| Pooled forecasts issued | 17/17 | 4/4 |
-| Median lap-time error, pace alone | 1.419 s | 0.730 s |
-| Median lap-time error, pooled grip | 0.943 s | 0.389 s |
-| Median lap-time error, pooled grip with phases | 0.940 s | 0.376 s |
-| Real 20-lap slowdowns held, either pooled interval | 8/8 | 2/2 |
+| First replacement sets before lap 17 | Barcelona | Barcelona before S1 | Spielberg before S1 |
+|---|---:|---:|---:|
+| Pooled forecasts issued | 17/17 | 17/17 | 4/4 |
+| Median lap-time error, pace alone | 1.422 s | 1.419 s | 0.730 s |
+| Median lap-time error, pooled grip | 1.288 s | 0.943 s | 0.389 s |
+| Median lap-time error, pooled grip with phases | 1.273 s | 0.940 s | 0.376 s |
+| Median 20-lap slowdown error, pace alone | 1.872 s | 1.856 s | 1.756 s |
+| Median 20-lap slowdown error, pooled grip | 1.583 s | 0.756 s | 0.590 s |
+| Median 20-lap slowdown error, pooled grip with phases | 1.547 s | 0.746 s | 0.590 s |
+| Real 20-lap slowdowns held, pooled grip | 6/8 | 8/8 | 2/2 |
+| Real 20-lap slowdowns held, pooled grip with phases | 7/8 | 8/8 | 2/2 |
 
-The original S6 fit issued zero of these 21 early forecasts. The phase variant improved the 20-lap slowdown
-estimate on 13 of 22 paired Barcelona stints and 26 of 29 Spielberg stints. The median absolute slowdown
-error moved from 0.655 to 0.649 s at Barcelona and from 0.708 to 0.699 s at Spielberg. Median finite interval
-width increased from 3.85 to 3.94 s and from 2.88 to 3.00 s, respectively. Pace alone had a 0.340 s median
-slowdown error across the same 29 Spielberg stints. The 10 early stints with full-horizon timing provide
-limited evidence about 95% coverage. Both pooled models remain experimental.
+The original S6 fit issued zero of these 21 early forecasts. Over every stop, the phase variant improved the
+20-lap slowdown estimate on 16 of 22 paired Barcelona stints (13 before S1) and 26 of 29 Spielberg stints. The
+median absolute slowdown error moved from 0.734 to 0.697 s at Barcelona (0.655 to 0.649 s before S1) and from
+0.708 to 0.699 s at Spielberg. Median finite interval width increased from 3.97 to 4.00 s at Barcelona (3.85
+to 3.94 s before S1) and from 2.88 to 3.00 s at Spielberg. Over every Barcelona stop the pooled intervals held
+18 of 22 real slowdowns and the phase intervals 19 (20 and 20 before S1). The original S6 fit's held 13 of
+the 14 it could test (12 before S1). Pace alone had a 0.340 s median slowdown error across the same 29
+Spielberg stints. The 10 early stints with full-horizon timing provide limited evidence about 95% coverage. Both pooled models remain experimental.
+
+**S1 took away the pooled fit's lead at the early stops.** Every one of the 17 early Barcelona forecasts of the
+20-lap slowdown rose, by 0.6–1.2 s, toward pace alone's. Undoing S1 alone on the same code (the stint code as
+it reached main in c39a962) returns Piastri's first-stop forecast from 2.98 to 1.75 s (1.76 s before S1) and
+Lawson's from 3.19 to 2.03 s (2.08 s), and moves Gasly's from 2.79 to 2.21 s (1.82 s). So the pooled fit's early
+advantage rested on the old track's distances, which ran 4.9% long. On the measured track it reads a steeper
+early slowdown than the real stints show. Why is open (not traced): S1 changes where every sample sits along
+the lap, and so which samples the corner observations take. Until that is understood, the pooled fit's
+early-stop forecasts shouldn't join the page.
 
 ```sh
 .venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4
