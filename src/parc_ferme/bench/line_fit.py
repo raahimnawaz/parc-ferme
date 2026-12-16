@@ -142,6 +142,7 @@ class Obs:
     driver: np.ndarray
     fuel_kg: np.ndarray
     teams: int
+    rho: float = gb.RHO  # air density the fit assumes [kg/m^3]
 
 
 class _Model:
@@ -153,7 +154,7 @@ class _Model:
         self.mask = c.corner_mask().astype(float)
         self.grade = np.asarray(tr.grade(), float)
         self.ds = np.full(n, tr.ds)
-        base = Car(rho=gb.RHO)
+        base = Car(rho=obs.rho)
         mass = np.array([replace(base, fuel_kg=float(f)).mass for f in obs.fuel_kg])
         self.mass = np.tile(mass, self.T)
         self.rolling = base.crr * self.mass * G
@@ -286,13 +287,16 @@ def jack_se(deltas: np.ndarray, q: np.ndarray) -> np.ndarray:
     return np.sqrt((n - 1) / n * ((d - d.mean(axis=0)) ** 2).sum(axis=0))
 
 
-def readouts(C: int, T: int) -> dict[str, np.ndarray]:
-    """Each reported quantity as rows of a matrix on theta."""
+def readouts(C: int, T: int, fitted=None) -> dict[str, np.ndarray]:
+    """Each reported quantity as rows of a matrix on theta. The line's shape and scale average over the `fitted`
+    corners only (all by default), since an unfitted corner sits at the reference."""
     z = np.zeros
     centre = lambda k: np.eye(k) - 1.0 / k  # noqa: E731
+    w = np.ones(C) if fitted is None else np.asarray(fitted, float)
+    w = w / w.sum()
     return {"line": np.c_[np.eye(C), z((C, 2 * T))],
-            "shape": np.c_[centre(C), z((C, 2 * T))],
-            "scale": np.r_[np.full(C, 1.0 / C), z(2 * T)][None, :],
+            "shape": np.c_[np.eye(C) - w, z((C, 2 * T))],
+            "scale": np.r_[w, z(2 * T)][None, :],
             "mu_rel": np.c_[z((T, C)), centre(T), z((T, T))],
             "mu_field": np.r_[z(C), np.full(T, 1.0 / T), z(T)][None, :],
             "cla_rel": np.c_[z((T, C + T)), centre(T)],
@@ -302,7 +306,7 @@ def readouts(C: int, T: int) -> dict[str, np.ndarray]:
 def intervals(f: LineFit, obs: Obs, u_rms: float = 0.0) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Estimate and standard error of each quantity: the line's from a jackknife over drivers, grip's over corners,
     with u's spread added to the line, its scale and the field's grip. Without a free scale those three are NaN."""
-    q = readouts(f.C, f.T)
+    q = readouts(f.C, f.T, f.fitted)
     by_driver = jackknife(f, obs.driver)
     by_corner = jackknife(f, obs.corner, hold=lambda c: np.eye(len(f.theta))[c] if f.fitted[c] else None)
     out = {}
@@ -444,22 +448,23 @@ def exact_observations(c, line, log_mu, log_cla, fuel_kg, u: float, minima: bool
     return Obs(c, np.array(s), np.array(v), np.array(mn), np.array(corner), group, group, fuel_kg, teams)
 
 
-def truth(r: LineRace) -> dict[str, np.ndarray]:
-    """True values of each quantity: the line, and each team's grip averaged over its clean-air laps."""
+def truth(r: LineRace, fitted=None) -> dict[str, np.ndarray]:
+    """True values of each quantity: the line, and each team's grip averaged over its clean-air laps. The line's
+    shape and scale over the `fitted` corners, as a fit reads them."""
     teams = sorted(r.laps.team.unique())
     log_mu = r.laps[~r.laps.behind].groupby("team").log_mu.mean().reindex(teams).to_numpy()
     theta = np.r_[r.line, log_mu, r.log_cla]
-    return {name: mat @ theta for name, mat in readouts(len(r.line), len(teams)).items()}
+    return {name: mat @ theta for name, mat in readouts(len(r.line), len(teams), fitted).items()}
 
 
 def score(r: LineRace, world: World) -> tuple[pd.DataFrame, list[dict]]:
     """Every variant's estimates, standard errors, truths and z = (estimate - truth) / SE on one race."""
-    true = truth(r)
     rows, info = [], []
     for variant, (braking, minima) in VARIANTS.items():
         t0 = time.perf_counter()
         obs = observations(r, braking, minima)
         f = fit(obs, world.u_fit, free_scale=braking)
+        true = truth(r, f.fitted)
         est = intervals(f, obs, world.u_rms)
         for name, (e, se) in est.items():
             for i, (ei, si, ti) in enumerate(zip(e, se, true[name], strict=True)):
