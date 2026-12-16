@@ -1,0 +1,11 @@
+backtest: unseen drivers, heavy-braking sum +0.025 s, sum of |section error| 1.499 s
+backtest_1: unseen drivers, heavy-braking sum -0.005 s, sum of |section error| 1.514 s
+backtest_2: unseen drivers, heavy-braking sum -0.046 s, sum of |section error| 1.567 s
+backtest_3: unseen drivers, heavy-braking sum -0.018 s, sum of |section error| 1.466 s
+backtest_4: unseen drivers, heavy-braking sum -0.074 s, sum of |section error| 1.605 s
+backtest_5: unseen drivers, heavy-braking sum +0.011 s, sum of |section error| 1.588 s
+backtest_6: unseen drivers, heavy-braking sum +0.021 s, sum of |section error| 1.473 s
+backtest_7: unseen drivers, heavy-braking sum -0.030 s, sum of |section error| 1.647 s
+real 10.46
+user 66.25
+sys 2.30

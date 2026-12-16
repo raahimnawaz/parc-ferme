@@ -1,0 +1,83 @@
+Lap time on held-out laps [s], mean over the eight draws (min to max): MAE, then mean signed error
+
+driver lap                  distance   MAE +4.584 (+4.343 to +4.821) -> +3.689 (+3.463 to +3.889)   bias -4.584 (-4.821 to -4.343) -> -3.689 (-3.889 to -3.463)
+driver lap                  fixed      MAE +1.299 (+1.222 to +1.392) -> +0.969 (+0.932 to +0.998)   bias -1.158 (-1.296 to -1.038) -> -0.444 (-0.512 to -0.331)
+driver lap                  race       MAE +0.901 (+0.886 to +0.919) -> +0.930 (+0.903 to +0.953)   bias -0.203 (-0.312 to -0.091) -> -0.405 (-0.475 to -0.292)
+driver lap                  calibrated MAE +0.901 (+0.886 to +0.919) -> +0.930 (+0.903 to +0.953)   bias -0.203 (-0.312 to -0.091) -> -0.405 (-0.475 to -0.292)
+driver lap                  pace       MAE +0.693 (+0.687 to +0.704) -> +0.689 (+0.684 to +0.694)   bias +0.264 (+0.255 to +0.271) -> +0.264 (+0.256 to +0.270)
+driver early-to-late change distance   MAE +0.461 (+0.449 to +0.476) -> +0.463 (+0.455 to +0.475)   bias +0.092 (+0.062 to +0.111) -> +0.101 (+0.090 to +0.119)
+driver early-to-late change fixed      MAE +0.516 (+0.485 to +0.528) -> +0.531 (+0.511 to +0.546)   bias +0.204 (+0.155 to +0.225) -> +0.219 (+0.189 to +0.248)
+driver early-to-late change race       MAE +0.646 (+0.630 to +0.664) -> +0.637 (+0.619 to +0.651)   bias +0.195 (+0.170 to +0.233) -> +0.182 (+0.153 to +0.212)
+driver early-to-late change calibrated MAE +0.646 (+0.630 to +0.664) -> +0.637 (+0.619 to +0.651)   bias +0.195 (+0.170 to +0.233) -> +0.182 (+0.153 to +0.212)
+driver early-to-late change pace       MAE +0.414 (+0.410 to +0.419) -> +0.412 (+0.408 to +0.416)   bias +0.136 (+0.129 to +0.148) -> +0.134 (+0.127 to +0.145)
+
+stint  lap                  distance   MAE +3.832 (+3.596 to +4.057) -> +2.932 (+2.682 to +3.140)   bias -3.832 (-4.057 to -3.596) -> -2.932 (-3.140 to -2.682)
+stint  lap                  fixed      MAE +0.696 (+0.678 to +0.730) -> +0.780 (+0.755 to +0.826)   bias -0.387 (-0.508 to -0.279) -> +0.328 (+0.264 to +0.438)
+stint  lap                  race       MAE +0.808 (+0.763 to +0.860) -> +0.714 (+0.688 to +0.756)   bias +0.444 (+0.350 to +0.550) -> +0.242 (+0.175 to +0.351)
+stint  lap                  calibrated MAE +0.808 (+0.763 to +0.860) -> +0.714 (+0.688 to +0.756)   bias +0.444 (+0.350 to +0.550) -> +0.242 (+0.175 to +0.351)
+stint  lap                  pace       MAE +0.517 (+0.515 to +0.519) -> +0.518 (+0.516 to +0.519)   bias +0.044 (+0.031 to +0.049) -> +0.045 (+0.039 to +0.050)
+stint  early-to-late change distance   MAE +0.428 (+0.420 to +0.441) -> +0.420 (+0.409 to +0.427)   bias -0.040 (-0.079 to -0.021) -> -0.029 (-0.050 to -0.000)
+stint  early-to-late change fixed      MAE +0.417 (+0.404 to +0.423) -> +0.418 (+0.411 to +0.426)   bias +0.130 (+0.073 to +0.168) -> +0.131 (+0.088 to +0.179)
+stint  early-to-late change race       MAE +0.418 (+0.411 to +0.427) -> +0.422 (+0.411 to +0.432)   bias +0.024 (-0.012 to +0.067) -> +0.006 (-0.035 to +0.052)
+stint  early-to-late change calibrated MAE +0.418 (+0.411 to +0.427) -> +0.422 (+0.411 to +0.432)   bias +0.024 (-0.012 to +0.067) -> +0.006 (-0.035 to +0.052)
+stint  early-to-late change pace       MAE +0.446 (+0.439 to +0.463) -> +0.447 (+0.439 to +0.463)   bias -0.282 (-0.287 to -0.274) -> -0.284 (-0.288 to -0.279)
+
+driver brake work error fixed  MAE +0.164 (+0.154 to +0.177) -> +0.153 (+0.138 to +0.167) MJ
+driver brake work error race   MAE +0.152 (+0.141 to +0.163) -> +0.153 (+0.138 to +0.167) MJ
+stint  brake work error fixed  MAE +0.142 (+0.130 to +0.153) -> +0.134 (+0.123 to +0.149) MJ
+stint  brake work error race   MAE +0.133 (+0.122 to +0.146) -> +0.134 (+0.123 to +0.148) MJ
+
+Mean signed section error [s], unseen drivers, mean over the draws: before -> after (min to max after)
+
+fixed:
+  Start to T1 braking    +0.274 -> +0.439 (+0.429 to +0.446)
+  T1–T3                  -0.011 -> -0.011 (-0.055 to +0.023)
+  Approach to T4         -0.280 -> -0.145 (-0.159 to -0.132)
+  T4                     +0.070 -> +0.055 (+0.048 to +0.068)
+  T5–T6                  -0.105 -> -0.104 (-0.116 to -0.075)
+  T7–T8                  -0.053 -> -0.062 (-0.103 to -0.030)
+  T9                     -0.275 -> -0.256 (-0.305 to -0.210)
+  Back straight          -0.124 -> +0.073 (+0.058 to +0.093)
+  T10–T12                -0.013 -> -0.018 (-0.028 to -0.006)
+  T13–T14                -0.558 -> -0.464 (-0.488 to -0.449)
+  Run to finish          -0.085 -> +0.050 (+0.040 to +0.057)
+  heavy braking          -0.112 -> -0.141 (-0.183 to -0.099)
+  sum of |error|         +1.853 -> +1.687 (+1.606 to +1.753)
+
+race:
+  Start to T1 braking    +0.440 -> +0.437 (+0.427 to +0.445)
+  T1–T3                  +0.011 -> -0.002 (-0.046 to +0.033)
+  Approach to T4         -0.138 -> -0.144 (-0.159 to -0.131)
+  T4                     +0.077 -> +0.062 (+0.056 to +0.075)
+  T5–T6                  -0.024 -> -0.097 (-0.110 to -0.068)
+  T7–T8                  -0.040 -> -0.060 (-0.101 to -0.027)
+  T9                     -0.215 -> -0.253 (-0.302 to -0.207)
+  Back straight          +0.076 -> +0.071 (+0.056 to +0.091)
+  T10–T12                +0.001 -> -0.006 (-0.016 to +0.006)
+  T13–T14                -0.444 -> -0.464 (-0.489 to -0.449)
+  Run to finish          +0.051 -> +0.049 (+0.038 to +0.056)
+  heavy braking          +0.025 -> -0.102 (-0.145 to -0.060)
+  sum of |error|         +1.531 -> +1.666 (+1.584 to +1.740)
+
+fixed, held-out stints: heavy braking +0.344 -> +0.312 (+0.262 to +0.348)
+
+Fitted curvature ratio per corner, mean over the draws:
+
+        before  after  after min  after max
+corner                                     
+1        1.100  1.096      1.035      1.139
+2        1.477  1.487      1.416      1.500
+3        0.983  0.975      0.955      0.990
+4        1.045  1.041      1.025      1.052
+5        1.411  1.376      1.351      1.399
+6        1.165  1.154      1.045      1.269
+7        1.331  1.349      1.321      1.378
+8        1.191  1.095      1.049      1.226
+9        1.048  1.039      0.994      1.075
+10       1.028  1.029      0.990      1.058
+11       1.220  1.242      1.204      1.284
+12       1.158  1.146      1.125      1.173
+13       1.041  1.040      1.015      1.055
+14       0.976  0.969      0.941      1.005
+
+Largest change in any draw: 0.407

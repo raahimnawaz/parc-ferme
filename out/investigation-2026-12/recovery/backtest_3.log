@@ -1,0 +1,39 @@
+Fitting geometry and team cars on 542 training laps
+Fitting section distances, corner speeds and the tyre-age blend on training sets
+Fitting powered-straight drag on training laps with fixed braking boundaries
+Frozen fit: grip loss 0.00325/lap, brake utilisation 0.85. Scoring 493 held-out laps
+Isolating race conditions on the same held-out laps and braking windows
+ split metric                model   n      mae      bias     rmse
+driver  lap_s              nominal 279 9.666641 -9.666641 9.852472
+driver  lap_s              current 279 6.387597 -6.387597 6.487552
+driver  lap_s                tyres 279 6.181879 -6.181879 6.271042
+driver  lap_s              braking 279 6.328808 -6.328808 6.429644
+driver  lap_s             combined 279 6.115124 -6.115124 6.205925
+driver  lap_s                blend 279 6.115124 -6.115124 6.205925
+driver  lap_s             distance 279 3.877427 -3.877427 4.017459
+driver  lap_s                fixed 279 0.974295 -0.484082 1.181188
+driver  lap_s                 race 279 0.933301 -0.443747 1.140469
+driver  lap_s           calibrated 279 0.933301 -0.443747 1.140469
+driver  lap_s                 pace 279 0.693041  0.265468 0.874159
+driver  lap_s    published_physics 279 0.776542  0.113935 0.979785
+driver  lap_s       published_pace 279 0.639016  0.006145 0.862066
+driver  lap_s calibrated_same_laps 279 0.933301 -0.443747 1.140469
+driver  lap_s       pace_same_laps 279 0.693041  0.265468 0.874159
+ stint  lap_s              nominal 214 8.680770 -8.680770 8.820165
+ stint  lap_s              current 214 5.980775 -5.980775 6.093060
+ stint  lap_s                tyres 214 5.453076 -5.453076 5.529437
+ stint  lap_s              braking 214 5.924356 -5.924356 6.037718
+ stint  lap_s             combined 214 5.380507 -5.380507 5.458176
+ stint  lap_s                blend 214 5.380507 -5.380507 5.458176
+ stint  lap_s             distance 214 3.139838 -3.139838 3.271155
+ stint  lap_s                fixed 214 0.754986  0.263519 0.975586
+ stint  lap_s                 race 214 0.688163  0.175430 0.892604
+ stint  lap_s           calibrated 214 0.688163  0.175430 0.892604
+ stint  lap_s                 pace 214 0.517123  0.039182 0.739714
+ stint  lap_s    published_physics 195 0.815426  0.487962 0.991695
+ stint  lap_s       published_pace 195 0.476694 -0.114286 0.724680
+ stint  lap_s calibrated_same_laps 195 0.709330  0.208387 0.900693
+ stint  lap_s       pace_same_laps 195 0.521325  0.076618 0.729627
+real 355.49
+user 331.69
+sys 2.43
