@@ -25,8 +25,8 @@ FIT_CALLS = []
 def record_fits():
     orig = grip.fit_car
 
-    def wrapped(line, zones, car, corner_fraction, v_target):
-        r = orig(line, zones, car, corner_fraction, v_target)
+    def wrapped(line, zones, car, corner_fraction, v_target, **kw):
+        r = orig(line, zones, car, corner_fraction, v_target, **kw)
         FIT_CALLS.append({"line": line.name, "line_m": line.length, "mu": r.car.mu, "cla": r.car.cla_corner,
                           "rms_kph": r.rms_kph, "corners": r.corners.copy()})
         return r

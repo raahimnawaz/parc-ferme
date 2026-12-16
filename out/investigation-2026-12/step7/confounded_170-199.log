@@ -1,0 +1,59 @@
+confounded seed 170: race 6 s, fits 48 s
+confounded seed 171: race 7 s, fits 45 s
+confounded seed 172: race 5 s, fits 42 s
+confounded seed 173: race 9 s, fits 55 s
+confounded seed 174: race 8 s, fits 53 s
+confounded seed 175: race 9 s, fits 65 s
+confounded seed 176: race 4 s, fits 33 s
+confounded seed 177: race 4 s, fits 44 s
+confounded seed 178: race 4 s, fits 40 s
+confounded seed 179: race 4 s, fits 37 s
+confounded seed 180: race 5 s, fits 36 s
+confounded seed 181: race 4 s, fits 37 s
+confounded seed 182: race 5 s, fits 39 s
+confounded seed 183: race 4 s, fits 37 s
+confounded seed 184: race 4 s, fits 38 s
+confounded seed 185: race 4 s, fits 41 s
+confounded seed 186: race 4 s, fits 33 s
+confounded seed 187: race 4 s, fits 45 s
+confounded seed 188: race 4 s, fits 36 s
+confounded seed 189: race 4 s, fits 34 s
+confounded seed 190: race 4 s, fits 32 s
+confounded seed 191: race 4 s, fits 33 s
+confounded seed 192: race 4 s, fits 32 s
+confounded seed 193: race 4 s, fits 39 s
+confounded seed 194: race 4 s, fits 43 s
+confounded seed 195: race 5 s, fits 46 s
+confounded seed 196: race 5 s, fits 49 s
+confounded seed 197: race 4 s, fits 39 s
+confounded seed 198: race 4 s, fits 34 s
+confounded seed 199: race 4 s, fits 37 s
+confounded: 99 races
+       variant  quantity    n  mean_z   sd_z  cover_68  cover_95 calibrated  median_se  rms_error  design_sd resolved
+braking+minima      line 1274  1.2154 1.4364    0.3885    0.6994      False     0.0041     0.0077     0.0950     True
+braking+minima     shape 1274  0.4991 1.9269    0.5024    0.7708      False     0.0040     0.0081     0.0913     True
+braking+minima     scale   99  1.3517 3.0180    0.0606    0.3737      False     0.0019     0.0063     0.0263     True
+braking+minima    mu_rel 1089 -0.0220 1.1316    0.6593    0.9284       True     0.0072     0.0081     0.0238     True
+braking+minima  mu_field   99  1.2549 1.3375    0.3737    0.6465      False     0.0052     0.0104        NaN    False
+braking+minima   cla_rel 1089  0.0409 1.2184    0.6391    0.9008       True     0.0212     0.0244     0.0381    False
+braking+minima cla_field   99 -1.8471 1.2107    0.2424    0.4848      False     0.0148     0.0354        NaN    False
+       braking      line 1204  0.5388 1.2291    0.5465    0.8530      False     0.0053     0.0090     0.0950     True
+       braking     shape 1204  0.8417 1.9425    0.4684    0.7176      False     0.0049     0.0106     0.0913     True
+       braking     scale   99 -0.2133 1.9536    0.4141    0.7374      False     0.0039     0.0074     0.0263     True
+       braking    mu_rel 1089 -0.0064 1.0872    0.6749    0.9302       True     0.0071     0.0071     0.0238     True
+       braking  mu_field   99  0.2054 1.7183    0.3939    0.7374      False     0.0055     0.0128        NaN    False
+       braking   cla_rel 1089  0.0172 1.1288    0.6657    0.9164       True     0.0212     0.0219     0.0381    False
+       braking cla_field   99 -0.6745 1.7916    0.3434    0.6768      False     0.0133     0.0330        NaN    False
+        minima      line    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima     shape 1274  0.3151 1.6737    0.5078    0.7896      False     0.0096     0.0165     0.0913     True
+        minima     scale    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima    mu_rel 1089 -0.0145 1.1025    0.6483    0.9155       True     0.0110     0.0134     0.0238    False
+        minima  mu_field    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima   cla_rel 1089  0.0147 1.2703    0.6309    0.8944      False     0.0271     0.0347     0.0381    False
+        minima cla_field   99  3.8838 4.9183    0.2525    0.4141      False     0.0224     0.1217        NaN    False
+                   rows  braking_rows  minima_rows  corners_fitted  rms_kph  minima_mean_resid_kph  braking_mean_resid_kph  nfev  seconds
+variant                                                                                                                                  
+braking         28185.0       28185.0          0.0            12.0    2.101                    NaN                  -0.001  23.0   14.819
+braking+minima  37363.0       28185.0       9061.0            13.0    2.202                  0.112                  -0.037  23.0   14.418
+minima           9061.0           0.0       9061.0            13.0    2.417                  0.000                     NaN   7.0    8.893
+with u free, smallest/largest singular value: median 8.44e-05, next 1.06e-02

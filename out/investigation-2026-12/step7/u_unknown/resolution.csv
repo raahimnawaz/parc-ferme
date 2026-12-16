@@ -1,0 +1,901 @@
+variant,seed,quantity,verdict
+braking,100,cla_rel,interval only
+braking,100,mu_rel,resolved
+braking,100,shape,not resolved
+braking,101,cla_rel,interval only
+braking,101,mu_rel,resolved
+braking,101,shape,not resolved
+braking,102,cla_rel,interval only
+braking,102,mu_rel,resolved
+braking,102,shape,not resolved
+braking,103,cla_rel,interval only
+braking,103,mu_rel,resolved
+braking,103,shape,not resolved
+braking,104,cla_rel,interval only
+braking,104,mu_rel,resolved
+braking,104,shape,not resolved
+braking,105,cla_rel,interval only
+braking,105,mu_rel,interval only
+braking,105,shape,not resolved
+braking,106,cla_rel,not resolved
+braking,106,mu_rel,resolved
+braking,106,shape,not resolved
+braking,107,cla_rel,interval only
+braking,107,mu_rel,resolved
+braking,107,shape,not resolved
+braking,108,cla_rel,resolved
+braking,108,mu_rel,resolved
+braking,108,shape,not resolved
+braking,109,cla_rel,interval only
+braking,109,mu_rel,resolved
+braking,109,shape,not resolved
+braking,110,cla_rel,interval only
+braking,110,mu_rel,resolved
+braking,110,shape,not resolved
+braking,111,cla_rel,interval only
+braking,111,mu_rel,interval only
+braking,111,shape,not resolved
+braking,112,cla_rel,interval only
+braking,112,mu_rel,resolved
+braking,112,shape,not resolved
+braking,113,cla_rel,interval only
+braking,113,mu_rel,resolved
+braking,113,shape,not resolved
+braking,114,cla_rel,interval only
+braking,114,mu_rel,interval only
+braking,114,shape,not resolved
+braking,115,cla_rel,not resolved
+braking,115,mu_rel,resolved
+braking,115,shape,not resolved
+braking,116,cla_rel,interval only
+braking,116,mu_rel,resolved
+braking,116,shape,not resolved
+braking,117,cla_rel,interval only
+braking,117,mu_rel,resolved
+braking,117,shape,not resolved
+braking,118,cla_rel,interval only
+braking,118,mu_rel,resolved
+braking,118,shape,not resolved
+braking,119,cla_rel,interval only
+braking,119,mu_rel,resolved
+braking,119,shape,not resolved
+braking,120,cla_rel,interval only
+braking,120,mu_rel,interval only
+braking,120,shape,not resolved
+braking,121,cla_rel,interval only
+braking,121,mu_rel,resolved
+braking,121,shape,not resolved
+braking,122,cla_rel,interval only
+braking,122,mu_rel,interval only
+braking,122,shape,not resolved
+braking,123,cla_rel,interval only
+braking,123,mu_rel,interval only
+braking,123,shape,not resolved
+braking,124,cla_rel,interval only
+braking,124,mu_rel,resolved
+braking,124,shape,not resolved
+braking,125,cla_rel,interval only
+braking,125,mu_rel,interval only
+braking,125,shape,not resolved
+braking,126,cla_rel,interval only
+braking,126,mu_rel,resolved
+braking,126,shape,not resolved
+braking,127,cla_rel,interval only
+braking,127,mu_rel,resolved
+braking,127,shape,not resolved
+braking,128,cla_rel,interval only
+braking,128,mu_rel,resolved
+braking,128,shape,not resolved
+braking,129,cla_rel,interval only
+braking,129,mu_rel,interval only
+braking,129,shape,not resolved
+braking,130,cla_rel,interval only
+braking,130,mu_rel,interval only
+braking,130,shape,not resolved
+braking,131,cla_rel,interval only
+braking,131,mu_rel,resolved
+braking,131,shape,not resolved
+braking,132,cla_rel,interval only
+braking,132,mu_rel,resolved
+braking,132,shape,not resolved
+braking,133,cla_rel,resolved
+braking,133,mu_rel,resolved
+braking,133,shape,not resolved
+braking,134,cla_rel,interval only
+braking,134,mu_rel,interval only
+braking,134,shape,not resolved
+braking,135,cla_rel,interval only
+braking,135,mu_rel,resolved
+braking,135,shape,not resolved
+braking,136,cla_rel,interval only
+braking,136,mu_rel,resolved
+braking,136,shape,not resolved
+braking,137,cla_rel,interval only
+braking,137,mu_rel,resolved
+braking,137,shape,not resolved
+braking,138,cla_rel,interval only
+braking,138,mu_rel,resolved
+braking,138,shape,not resolved
+braking,139,cla_rel,interval only
+braking,139,mu_rel,resolved
+braking,139,shape,not resolved
+braking,140,cla_rel,interval only
+braking,140,mu_rel,resolved
+braking,140,shape,not resolved
+braking,141,cla_rel,interval only
+braking,141,mu_rel,resolved
+braking,141,shape,not resolved
+braking,142,cla_rel,interval only
+braking,142,mu_rel,resolved
+braking,142,shape,not resolved
+braking,143,cla_rel,interval only
+braking,143,mu_rel,resolved
+braking,143,shape,not resolved
+braking,144,cla_rel,interval only
+braking,144,mu_rel,interval only
+braking,144,shape,not resolved
+braking,145,cla_rel,interval only
+braking,145,mu_rel,resolved
+braking,145,shape,not resolved
+braking,146,cla_rel,interval only
+braking,146,mu_rel,interval only
+braking,146,shape,not resolved
+braking,147,cla_rel,interval only
+braking,147,mu_rel,resolved
+braking,147,shape,not resolved
+braking,148,cla_rel,resolved
+braking,148,mu_rel,resolved
+braking,148,shape,not resolved
+braking,149,cla_rel,interval only
+braking,149,mu_rel,resolved
+braking,149,shape,not resolved
+braking,150,cla_rel,interval only
+braking,150,mu_rel,resolved
+braking,150,shape,not resolved
+braking,151,cla_rel,interval only
+braking,151,mu_rel,resolved
+braking,151,shape,not resolved
+braking,152,cla_rel,interval only
+braking,152,mu_rel,resolved
+braking,152,shape,not resolved
+braking,153,cla_rel,interval only
+braking,153,mu_rel,resolved
+braking,153,shape,not resolved
+braking,154,cla_rel,interval only
+braking,154,mu_rel,resolved
+braking,154,shape,not resolved
+braking,155,cla_rel,interval only
+braking,155,mu_rel,resolved
+braking,155,shape,not resolved
+braking,156,cla_rel,interval only
+braking,156,mu_rel,resolved
+braking,156,shape,not resolved
+braking,157,cla_rel,interval only
+braking,157,mu_rel,interval only
+braking,157,shape,not resolved
+braking,158,cla_rel,interval only
+braking,158,mu_rel,resolved
+braking,158,shape,not resolved
+braking,159,cla_rel,interval only
+braking,159,mu_rel,resolved
+braking,159,shape,not resolved
+braking,160,cla_rel,resolved
+braking,160,mu_rel,resolved
+braking,160,shape,not resolved
+braking,161,cla_rel,interval only
+braking,161,mu_rel,resolved
+braking,161,shape,not resolved
+braking,162,cla_rel,interval only
+braking,162,mu_rel,resolved
+braking,162,shape,not resolved
+braking,163,cla_rel,interval only
+braking,163,mu_rel,resolved
+braking,163,shape,not resolved
+braking,164,cla_rel,interval only
+braking,164,mu_rel,resolved
+braking,164,shape,not resolved
+braking,165,cla_rel,interval only
+braking,165,mu_rel,resolved
+braking,165,shape,not resolved
+braking,166,cla_rel,resolved
+braking,166,mu_rel,resolved
+braking,166,shape,not resolved
+braking,167,cla_rel,interval only
+braking,167,mu_rel,interval only
+braking,167,shape,not resolved
+braking,168,cla_rel,interval only
+braking,168,mu_rel,resolved
+braking,168,shape,not resolved
+braking,169,cla_rel,interval only
+braking,169,mu_rel,resolved
+braking,169,shape,not resolved
+braking,170,cla_rel,interval only
+braking,170,mu_rel,resolved
+braking,170,shape,not resolved
+braking,171,cla_rel,interval only
+braking,171,mu_rel,interval only
+braking,171,shape,not resolved
+braking,172,cla_rel,interval only
+braking,172,mu_rel,resolved
+braking,172,shape,not resolved
+braking,173,cla_rel,interval only
+braking,173,mu_rel,resolved
+braking,173,shape,not resolved
+braking,174,cla_rel,interval only
+braking,174,mu_rel,interval only
+braking,174,shape,not resolved
+braking,175,cla_rel,interval only
+braking,175,mu_rel,resolved
+braking,175,shape,not resolved
+braking,176,cla_rel,interval only
+braking,176,mu_rel,resolved
+braking,176,shape,not resolved
+braking,177,cla_rel,interval only
+braking,177,mu_rel,interval only
+braking,177,shape,not resolved
+braking,178,cla_rel,interval only
+braking,178,mu_rel,resolved
+braking,178,shape,not resolved
+braking,179,cla_rel,interval only
+braking,179,mu_rel,interval only
+braking,179,shape,not resolved
+braking,180,cla_rel,interval only
+braking,180,mu_rel,resolved
+braking,180,shape,not resolved
+braking,181,cla_rel,interval only
+braking,181,mu_rel,resolved
+braking,181,shape,not resolved
+braking,182,cla_rel,interval only
+braking,182,mu_rel,resolved
+braking,182,shape,not resolved
+braking,183,cla_rel,interval only
+braking,183,mu_rel,resolved
+braking,183,shape,not resolved
+braking,184,cla_rel,interval only
+braking,184,mu_rel,interval only
+braking,184,shape,not resolved
+braking,185,cla_rel,interval only
+braking,185,mu_rel,resolved
+braking,185,shape,not resolved
+braking,186,cla_rel,interval only
+braking,186,mu_rel,resolved
+braking,186,shape,not resolved
+braking,187,cla_rel,interval only
+braking,187,mu_rel,resolved
+braking,187,shape,not resolved
+braking,188,cla_rel,interval only
+braking,188,mu_rel,resolved
+braking,188,shape,not resolved
+braking,189,cla_rel,interval only
+braking,189,mu_rel,interval only
+braking,189,shape,not resolved
+braking,190,cla_rel,interval only
+braking,190,mu_rel,resolved
+braking,190,shape,not resolved
+braking,191,cla_rel,interval only
+braking,191,mu_rel,resolved
+braking,191,shape,not resolved
+braking,192,cla_rel,interval only
+braking,192,mu_rel,interval only
+braking,192,shape,not resolved
+braking,193,cla_rel,interval only
+braking,193,mu_rel,interval only
+braking,193,shape,not resolved
+braking,194,cla_rel,interval only
+braking,194,mu_rel,interval only
+braking,194,shape,not resolved
+braking,195,cla_rel,interval only
+braking,195,mu_rel,interval only
+braking,195,shape,not resolved
+braking,196,cla_rel,interval only
+braking,196,mu_rel,resolved
+braking,196,shape,not resolved
+braking,197,cla_rel,not resolved
+braking,197,mu_rel,resolved
+braking,197,shape,not resolved
+braking,198,cla_rel,interval only
+braking,198,mu_rel,resolved
+braking,198,shape,not resolved
+braking,199,cla_rel,interval only
+braking,199,mu_rel,resolved
+braking,199,shape,not resolved
+braking+minima,100,cla_rel,interval only
+braking+minima,100,mu_rel,resolved
+braking+minima,100,shape,not resolved
+braking+minima,101,cla_rel,interval only
+braking+minima,101,mu_rel,resolved
+braking+minima,101,shape,not resolved
+braking+minima,102,cla_rel,interval only
+braking+minima,102,mu_rel,resolved
+braking+minima,102,shape,not resolved
+braking+minima,103,cla_rel,interval only
+braking+minima,103,mu_rel,resolved
+braking+minima,103,shape,not resolved
+braking+minima,104,cla_rel,interval only
+braking+minima,104,mu_rel,resolved
+braking+minima,104,shape,not resolved
+braking+minima,105,cla_rel,interval only
+braking+minima,105,mu_rel,resolved
+braking+minima,105,shape,not resolved
+braking+minima,106,cla_rel,interval only
+braking+minima,106,mu_rel,resolved
+braking+minima,106,shape,not resolved
+braking+minima,107,cla_rel,interval only
+braking+minima,107,mu_rel,resolved
+braking+minima,107,shape,not resolved
+braking+minima,108,cla_rel,interval only
+braking+minima,108,mu_rel,resolved
+braking+minima,108,shape,not resolved
+braking+minima,109,cla_rel,interval only
+braking+minima,109,mu_rel,resolved
+braking+minima,109,shape,not resolved
+braking+minima,110,cla_rel,resolved
+braking+minima,110,mu_rel,resolved
+braking+minima,110,shape,not resolved
+braking+minima,111,cla_rel,interval only
+braking+minima,111,mu_rel,resolved
+braking+minima,111,shape,not resolved
+braking+minima,112,cla_rel,interval only
+braking+minima,112,mu_rel,resolved
+braking+minima,112,shape,not resolved
+braking+minima,113,cla_rel,interval only
+braking+minima,113,mu_rel,resolved
+braking+minima,113,shape,not resolved
+braking+minima,114,cla_rel,interval only
+braking+minima,114,mu_rel,interval only
+braking+minima,114,shape,not resolved
+braking+minima,115,cla_rel,interval only
+braking+minima,115,mu_rel,resolved
+braking+minima,115,shape,not resolved
+braking+minima,116,cla_rel,not resolved
+braking+minima,116,mu_rel,resolved
+braking+minima,116,shape,not resolved
+braking+minima,117,cla_rel,interval only
+braking+minima,117,mu_rel,resolved
+braking+minima,117,shape,not resolved
+braking+minima,118,cla_rel,interval only
+braking+minima,118,mu_rel,interval only
+braking+minima,118,shape,not resolved
+braking+minima,119,cla_rel,interval only
+braking+minima,119,mu_rel,resolved
+braking+minima,119,shape,not resolved
+braking+minima,120,cla_rel,resolved
+braking+minima,120,mu_rel,resolved
+braking+minima,120,shape,not resolved
+braking+minima,121,cla_rel,interval only
+braking+minima,121,mu_rel,resolved
+braking+minima,121,shape,not resolved
+braking+minima,122,cla_rel,interval only
+braking+minima,122,mu_rel,interval only
+braking+minima,122,shape,not resolved
+braking+minima,123,cla_rel,interval only
+braking+minima,123,mu_rel,interval only
+braking+minima,123,shape,not resolved
+braking+minima,124,cla_rel,interval only
+braking+minima,124,mu_rel,resolved
+braking+minima,124,shape,not resolved
+braking+minima,125,cla_rel,interval only
+braking+minima,125,mu_rel,resolved
+braking+minima,125,shape,not resolved
+braking+minima,126,cla_rel,interval only
+braking+minima,126,mu_rel,resolved
+braking+minima,126,shape,not resolved
+braking+minima,127,cla_rel,interval only
+braking+minima,127,mu_rel,resolved
+braking+minima,127,shape,not resolved
+braking+minima,128,cla_rel,interval only
+braking+minima,128,mu_rel,resolved
+braking+minima,128,shape,not resolved
+braking+minima,129,cla_rel,interval only
+braking+minima,129,mu_rel,interval only
+braking+minima,129,shape,not resolved
+braking+minima,130,cla_rel,interval only
+braking+minima,130,mu_rel,interval only
+braking+minima,130,shape,not resolved
+braking+minima,131,cla_rel,interval only
+braking+minima,131,mu_rel,resolved
+braking+minima,131,shape,not resolved
+braking+minima,132,cla_rel,interval only
+braking+minima,132,mu_rel,resolved
+braking+minima,132,shape,not resolved
+braking+minima,133,cla_rel,interval only
+braking+minima,133,mu_rel,resolved
+braking+minima,133,shape,not resolved
+braking+minima,134,cla_rel,interval only
+braking+minima,134,mu_rel,interval only
+braking+minima,134,shape,not resolved
+braking+minima,135,cla_rel,interval only
+braking+minima,135,mu_rel,resolved
+braking+minima,135,shape,not resolved
+braking+minima,136,cla_rel,interval only
+braking+minima,136,mu_rel,interval only
+braking+minima,136,shape,not resolved
+braking+minima,137,cla_rel,resolved
+braking+minima,137,mu_rel,resolved
+braking+minima,137,shape,not resolved
+braking+minima,138,cla_rel,interval only
+braking+minima,138,mu_rel,resolved
+braking+minima,138,shape,not resolved
+braking+minima,139,cla_rel,interval only
+braking+minima,139,mu_rel,resolved
+braking+minima,139,shape,not resolved
+braking+minima,140,cla_rel,not resolved
+braking+minima,140,mu_rel,resolved
+braking+minima,140,shape,not resolved
+braking+minima,141,cla_rel,interval only
+braking+minima,141,mu_rel,resolved
+braking+minima,141,shape,not resolved
+braking+minima,142,cla_rel,interval only
+braking+minima,142,mu_rel,resolved
+braking+minima,142,shape,not resolved
+braking+minima,143,cla_rel,interval only
+braking+minima,143,mu_rel,resolved
+braking+minima,143,shape,not resolved
+braking+minima,144,cla_rel,interval only
+braking+minima,144,mu_rel,interval only
+braking+minima,144,shape,not resolved
+braking+minima,145,cla_rel,interval only
+braking+minima,145,mu_rel,interval only
+braking+minima,145,shape,not resolved
+braking+minima,146,cla_rel,interval only
+braking+minima,146,mu_rel,interval only
+braking+minima,146,shape,not resolved
+braking+minima,147,cla_rel,interval only
+braking+minima,147,mu_rel,resolved
+braking+minima,147,shape,not resolved
+braking+minima,148,cla_rel,interval only
+braking+minima,148,mu_rel,resolved
+braking+minima,148,shape,not resolved
+braking+minima,149,cla_rel,interval only
+braking+minima,149,mu_rel,interval only
+braking+minima,149,shape,not resolved
+braking+minima,150,cla_rel,interval only
+braking+minima,150,mu_rel,resolved
+braking+minima,150,shape,not resolved
+braking+minima,151,cla_rel,interval only
+braking+minima,151,mu_rel,resolved
+braking+minima,151,shape,not resolved
+braking+minima,152,cla_rel,interval only
+braking+minima,152,mu_rel,interval only
+braking+minima,152,shape,not resolved
+braking+minima,153,cla_rel,interval only
+braking+minima,153,mu_rel,resolved
+braking+minima,153,shape,not resolved
+braking+minima,154,cla_rel,interval only
+braking+minima,154,mu_rel,resolved
+braking+minima,154,shape,not resolved
+braking+minima,155,cla_rel,interval only
+braking+minima,155,mu_rel,resolved
+braking+minima,155,shape,not resolved
+braking+minima,156,cla_rel,interval only
+braking+minima,156,mu_rel,resolved
+braking+minima,156,shape,not resolved
+braking+minima,157,cla_rel,interval only
+braking+minima,157,mu_rel,interval only
+braking+minima,157,shape,not resolved
+braking+minima,158,cla_rel,interval only
+braking+minima,158,mu_rel,resolved
+braking+minima,158,shape,not resolved
+braking+minima,159,cla_rel,interval only
+braking+minima,159,mu_rel,interval only
+braking+minima,159,shape,not resolved
+braking+minima,160,cla_rel,interval only
+braking+minima,160,mu_rel,resolved
+braking+minima,160,shape,not resolved
+braking+minima,161,cla_rel,interval only
+braking+minima,161,mu_rel,resolved
+braking+minima,161,shape,not resolved
+braking+minima,162,cla_rel,interval only
+braking+minima,162,mu_rel,resolved
+braking+minima,162,shape,not resolved
+braking+minima,163,cla_rel,interval only
+braking+minima,163,mu_rel,resolved
+braking+minima,163,shape,not resolved
+braking+minima,164,cla_rel,interval only
+braking+minima,164,mu_rel,resolved
+braking+minima,164,shape,not resolved
+braking+minima,165,cla_rel,interval only
+braking+minima,165,mu_rel,resolved
+braking+minima,165,shape,not resolved
+braking+minima,166,cla_rel,interval only
+braking+minima,166,mu_rel,interval only
+braking+minima,166,shape,not resolved
+braking+minima,167,cla_rel,interval only
+braking+minima,167,mu_rel,resolved
+braking+minima,167,shape,not resolved
+braking+minima,168,cla_rel,interval only
+braking+minima,168,mu_rel,resolved
+braking+minima,168,shape,not resolved
+braking+minima,169,cla_rel,interval only
+braking+minima,169,mu_rel,resolved
+braking+minima,169,shape,not resolved
+braking+minima,170,cla_rel,interval only
+braking+minima,170,mu_rel,resolved
+braking+minima,170,shape,not resolved
+braking+minima,171,cla_rel,interval only
+braking+minima,171,mu_rel,interval only
+braking+minima,171,shape,not resolved
+braking+minima,172,cla_rel,interval only
+braking+minima,172,mu_rel,interval only
+braking+minima,172,shape,not resolved
+braking+minima,173,cla_rel,interval only
+braking+minima,173,mu_rel,resolved
+braking+minima,173,shape,not resolved
+braking+minima,174,cla_rel,interval only
+braking+minima,174,mu_rel,resolved
+braking+minima,174,shape,not resolved
+braking+minima,175,cla_rel,not resolved
+braking+minima,175,mu_rel,interval only
+braking+minima,175,shape,not resolved
+braking+minima,176,cla_rel,interval only
+braking+minima,176,mu_rel,resolved
+braking+minima,176,shape,not resolved
+braking+minima,177,cla_rel,interval only
+braking+minima,177,mu_rel,interval only
+braking+minima,177,shape,not resolved
+braking+minima,178,cla_rel,resolved
+braking+minima,178,mu_rel,resolved
+braking+minima,178,shape,not resolved
+braking+minima,179,cla_rel,interval only
+braking+minima,179,mu_rel,interval only
+braking+minima,179,shape,not resolved
+braking+minima,180,cla_rel,interval only
+braking+minima,180,mu_rel,resolved
+braking+minima,180,shape,not resolved
+braking+minima,181,cla_rel,resolved
+braking+minima,181,mu_rel,resolved
+braking+minima,181,shape,not resolved
+braking+minima,182,cla_rel,interval only
+braking+minima,182,mu_rel,resolved
+braking+minima,182,shape,not resolved
+braking+minima,183,cla_rel,interval only
+braking+minima,183,mu_rel,resolved
+braking+minima,183,shape,not resolved
+braking+minima,184,cla_rel,interval only
+braking+minima,184,mu_rel,interval only
+braking+minima,184,shape,not resolved
+braking+minima,185,cla_rel,interval only
+braking+minima,185,mu_rel,resolved
+braking+minima,185,shape,not resolved
+braking+minima,186,cla_rel,interval only
+braking+minima,186,mu_rel,resolved
+braking+minima,186,shape,not resolved
+braking+minima,187,cla_rel,resolved
+braking+minima,187,mu_rel,resolved
+braking+minima,187,shape,not resolved
+braking+minima,188,cla_rel,interval only
+braking+minima,188,mu_rel,resolved
+braking+minima,188,shape,not resolved
+braking+minima,189,cla_rel,interval only
+braking+minima,189,mu_rel,interval only
+braking+minima,189,shape,not resolved
+braking+minima,190,cla_rel,interval only
+braking+minima,190,mu_rel,resolved
+braking+minima,190,shape,not resolved
+braking+minima,191,cla_rel,interval only
+braking+minima,191,mu_rel,resolved
+braking+minima,191,shape,not resolved
+braking+minima,192,cla_rel,interval only
+braking+minima,192,mu_rel,resolved
+braking+minima,192,shape,not resolved
+braking+minima,193,cla_rel,interval only
+braking+minima,193,mu_rel,resolved
+braking+minima,193,shape,not resolved
+braking+minima,194,cla_rel,interval only
+braking+minima,194,mu_rel,interval only
+braking+minima,194,shape,not resolved
+braking+minima,195,cla_rel,interval only
+braking+minima,195,mu_rel,interval only
+braking+minima,195,shape,not resolved
+braking+minima,196,cla_rel,interval only
+braking+minima,196,mu_rel,resolved
+braking+minima,196,shape,not resolved
+braking+minima,197,cla_rel,interval only
+braking+minima,197,mu_rel,resolved
+braking+minima,197,shape,not resolved
+braking+minima,198,cla_rel,interval only
+braking+minima,198,mu_rel,resolved
+braking+minima,198,shape,not resolved
+braking+minima,199,cla_rel,interval only
+braking+minima,199,mu_rel,interval only
+braking+minima,199,shape,not resolved
+minima,100,cla_rel,not resolved
+minima,100,mu_rel,interval only
+minima,100,shape,not resolved
+minima,101,cla_rel,not resolved
+minima,101,mu_rel,interval only
+minima,101,shape,not resolved
+minima,102,cla_rel,not resolved
+minima,102,mu_rel,resolved
+minima,102,shape,not resolved
+minima,103,cla_rel,not resolved
+minima,103,mu_rel,resolved
+minima,103,shape,not resolved
+minima,104,cla_rel,not resolved
+minima,104,mu_rel,interval only
+minima,104,shape,not resolved
+minima,105,cla_rel,not resolved
+minima,105,mu_rel,interval only
+minima,105,shape,not resolved
+minima,106,cla_rel,not resolved
+minima,106,mu_rel,interval only
+minima,106,shape,not resolved
+minima,107,cla_rel,not resolved
+minima,107,mu_rel,interval only
+minima,107,shape,not resolved
+minima,108,cla_rel,not resolved
+minima,108,mu_rel,resolved
+minima,108,shape,not resolved
+minima,109,cla_rel,not resolved
+minima,109,mu_rel,resolved
+minima,109,shape,not resolved
+minima,110,cla_rel,not resolved
+minima,110,mu_rel,resolved
+minima,110,shape,not resolved
+minima,111,cla_rel,not resolved
+minima,111,mu_rel,resolved
+minima,111,shape,not resolved
+minima,112,cla_rel,not resolved
+minima,112,mu_rel,resolved
+minima,112,shape,not resolved
+minima,113,cla_rel,not resolved
+minima,113,mu_rel,resolved
+minima,113,shape,not resolved
+minima,114,cla_rel,not resolved
+minima,114,mu_rel,interval only
+minima,114,shape,not resolved
+minima,115,cla_rel,not resolved
+minima,115,mu_rel,interval only
+minima,115,shape,not resolved
+minima,116,cla_rel,not resolved
+minima,116,mu_rel,interval only
+minima,116,shape,not resolved
+minima,117,cla_rel,not resolved
+minima,117,mu_rel,resolved
+minima,117,shape,not resolved
+minima,118,cla_rel,not resolved
+minima,118,mu_rel,interval only
+minima,118,shape,not resolved
+minima,119,cla_rel,not resolved
+minima,119,mu_rel,interval only
+minima,119,shape,not resolved
+minima,120,cla_rel,not resolved
+minima,120,mu_rel,interval only
+minima,120,shape,not resolved
+minima,121,cla_rel,not resolved
+minima,121,mu_rel,resolved
+minima,121,shape,not resolved
+minima,122,cla_rel,not resolved
+minima,122,mu_rel,interval only
+minima,122,shape,not resolved
+minima,123,cla_rel,not resolved
+minima,123,mu_rel,interval only
+minima,123,shape,not resolved
+minima,124,cla_rel,not resolved
+minima,124,mu_rel,interval only
+minima,124,shape,not resolved
+minima,125,cla_rel,not resolved
+minima,125,mu_rel,interval only
+minima,125,shape,not resolved
+minima,126,cla_rel,not resolved
+minima,126,mu_rel,resolved
+minima,126,shape,not resolved
+minima,127,cla_rel,not resolved
+minima,127,mu_rel,interval only
+minima,127,shape,not resolved
+minima,128,cla_rel,not resolved
+minima,128,mu_rel,interval only
+minima,128,shape,not resolved
+minima,129,cla_rel,not resolved
+minima,129,mu_rel,interval only
+minima,129,shape,not resolved
+minima,130,cla_rel,not resolved
+minima,130,mu_rel,interval only
+minima,130,shape,not resolved
+minima,131,cla_rel,not resolved
+minima,131,mu_rel,interval only
+minima,131,shape,not resolved
+minima,132,cla_rel,not resolved
+minima,132,mu_rel,interval only
+minima,132,shape,not resolved
+minima,133,cla_rel,not resolved
+minima,133,mu_rel,interval only
+minima,133,shape,not resolved
+minima,134,cla_rel,not resolved
+minima,134,mu_rel,interval only
+minima,134,shape,not resolved
+minima,135,cla_rel,not resolved
+minima,135,mu_rel,interval only
+minima,135,shape,not resolved
+minima,136,cla_rel,not resolved
+minima,136,mu_rel,interval only
+minima,136,shape,not resolved
+minima,137,cla_rel,not resolved
+minima,137,mu_rel,resolved
+minima,137,shape,not resolved
+minima,138,cla_rel,not resolved
+minima,138,mu_rel,interval only
+minima,138,shape,not resolved
+minima,139,cla_rel,not resolved
+minima,139,mu_rel,interval only
+minima,139,shape,not resolved
+minima,140,cla_rel,not resolved
+minima,140,mu_rel,interval only
+minima,140,shape,not resolved
+minima,141,cla_rel,not resolved
+minima,141,mu_rel,interval only
+minima,141,shape,not resolved
+minima,142,cla_rel,not resolved
+minima,142,mu_rel,interval only
+minima,142,shape,not resolved
+minima,143,cla_rel,not resolved
+minima,143,mu_rel,resolved
+minima,143,shape,not resolved
+minima,144,cla_rel,not resolved
+minima,144,mu_rel,not resolved
+minima,144,shape,not resolved
+minima,145,cla_rel,not resolved
+minima,145,mu_rel,interval only
+minima,145,shape,not resolved
+minima,146,cla_rel,not resolved
+minima,146,mu_rel,interval only
+minima,146,shape,not resolved
+minima,147,cla_rel,not resolved
+minima,147,mu_rel,resolved
+minima,147,shape,not resolved
+minima,148,cla_rel,not resolved
+minima,148,mu_rel,resolved
+minima,148,shape,not resolved
+minima,149,cla_rel,not resolved
+minima,149,mu_rel,interval only
+minima,149,shape,not resolved
+minima,150,cla_rel,not resolved
+minima,150,mu_rel,interval only
+minima,150,shape,not resolved
+minima,151,cla_rel,not resolved
+minima,151,mu_rel,interval only
+minima,151,shape,not resolved
+minima,152,cla_rel,not resolved
+minima,152,mu_rel,interval only
+minima,152,shape,not resolved
+minima,153,cla_rel,not resolved
+minima,153,mu_rel,interval only
+minima,153,shape,not resolved
+minima,154,cla_rel,not resolved
+minima,154,mu_rel,interval only
+minima,154,shape,not resolved
+minima,155,cla_rel,not resolved
+minima,155,mu_rel,resolved
+minima,155,shape,not resolved
+minima,156,cla_rel,not resolved
+minima,156,mu_rel,interval only
+minima,156,shape,not resolved
+minima,157,cla_rel,not resolved
+minima,157,mu_rel,interval only
+minima,157,shape,not resolved
+minima,158,cla_rel,not resolved
+minima,158,mu_rel,resolved
+minima,158,shape,not resolved
+minima,159,cla_rel,not resolved
+minima,159,mu_rel,interval only
+minima,159,shape,not resolved
+minima,160,cla_rel,not resolved
+minima,160,mu_rel,resolved
+minima,160,shape,not resolved
+minima,161,cla_rel,not resolved
+minima,161,mu_rel,interval only
+minima,161,shape,not resolved
+minima,162,cla_rel,not resolved
+minima,162,mu_rel,resolved
+minima,162,shape,not resolved
+minima,163,cla_rel,not resolved
+minima,163,mu_rel,interval only
+minima,163,shape,not resolved
+minima,164,cla_rel,not resolved
+minima,164,mu_rel,interval only
+minima,164,shape,not resolved
+minima,165,cla_rel,not resolved
+minima,165,mu_rel,resolved
+minima,165,shape,not resolved
+minima,166,cla_rel,not resolved
+minima,166,mu_rel,interval only
+minima,166,shape,not resolved
+minima,167,cla_rel,not resolved
+minima,167,mu_rel,interval only
+minima,167,shape,not resolved
+minima,168,cla_rel,not resolved
+minima,168,mu_rel,interval only
+minima,168,shape,not resolved
+minima,169,cla_rel,not resolved
+minima,169,mu_rel,interval only
+minima,169,shape,not resolved
+minima,170,cla_rel,not resolved
+minima,170,mu_rel,interval only
+minima,170,shape,not resolved
+minima,171,cla_rel,not resolved
+minima,171,mu_rel,interval only
+minima,171,shape,not resolved
+minima,172,cla_rel,not resolved
+minima,172,mu_rel,interval only
+minima,172,shape,not resolved
+minima,173,cla_rel,not resolved
+minima,173,mu_rel,interval only
+minima,173,shape,not resolved
+minima,174,cla_rel,not resolved
+minima,174,mu_rel,resolved
+minima,174,shape,not resolved
+minima,175,cla_rel,not resolved
+minima,175,mu_rel,interval only
+minima,175,shape,not resolved
+minima,176,cla_rel,not resolved
+minima,176,mu_rel,interval only
+minima,176,shape,not resolved
+minima,177,cla_rel,not resolved
+minima,177,mu_rel,interval only
+minima,177,shape,not resolved
+minima,178,cla_rel,not resolved
+minima,178,mu_rel,interval only
+minima,178,shape,not resolved
+minima,179,cla_rel,not resolved
+minima,179,mu_rel,interval only
+minima,179,shape,not resolved
+minima,180,cla_rel,not resolved
+minima,180,mu_rel,interval only
+minima,180,shape,not resolved
+minima,181,cla_rel,not resolved
+minima,181,mu_rel,resolved
+minima,181,shape,not resolved
+minima,182,cla_rel,not resolved
+minima,182,mu_rel,interval only
+minima,182,shape,not resolved
+minima,183,cla_rel,not resolved
+minima,183,mu_rel,resolved
+minima,183,shape,not resolved
+minima,184,cla_rel,not resolved
+minima,184,mu_rel,interval only
+minima,184,shape,not resolved
+minima,185,cla_rel,not resolved
+minima,185,mu_rel,resolved
+minima,185,shape,not resolved
+minima,186,cla_rel,not resolved
+minima,186,mu_rel,interval only
+minima,186,shape,not resolved
+minima,187,cla_rel,not resolved
+minima,187,mu_rel,interval only
+minima,187,shape,not resolved
+minima,188,cla_rel,not resolved
+minima,188,mu_rel,interval only
+minima,188,shape,not resolved
+minima,189,cla_rel,not resolved
+minima,189,mu_rel,interval only
+minima,189,shape,not resolved
+minima,190,cla_rel,not resolved
+minima,190,mu_rel,interval only
+minima,190,shape,not resolved
+minima,191,cla_rel,not resolved
+minima,191,mu_rel,interval only
+minima,191,shape,not resolved
+minima,192,cla_rel,not resolved
+minima,192,mu_rel,resolved
+minima,192,shape,not resolved
+minima,193,cla_rel,not resolved
+minima,193,mu_rel,interval only
+minima,193,shape,not resolved
+minima,194,cla_rel,not resolved
+minima,194,mu_rel,interval only
+minima,194,shape,not resolved
+minima,195,cla_rel,not resolved
+minima,195,mu_rel,interval only
+minima,195,shape,not resolved
+minima,196,cla_rel,not resolved
+minima,196,mu_rel,interval only
+minima,196,shape,not resolved
+minima,197,cla_rel,not resolved
+minima,197,mu_rel,interval only
+minima,197,shape,not resolved
+minima,198,cla_rel,not resolved
+minima,198,mu_rel,interval only
+minima,198,shape,not resolved
+minima,199,cla_rel,not resolved
+minima,199,mu_rel,interval only
+minima,199,shape,not resolved
