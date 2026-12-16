@@ -1,6 +1,6 @@
 # Investigation, December 2026
 
-Branch `energy-split`, Barcelona 2026 race only. From 2026-12-08 this branch gathers information and fixes nothing. Every code change below is a test, switched off by default, and every proposal is marked as one and not applied. Steps 1–6 ran before that instruction; [barcelona-energy-split.md](barcelona-energy-split.md) has their full write-up, and this record puts all seven steps in one format. Line-dependent figures are quoted over the eight line-search draws: draw 0 is the page's sweep order, draws 1–7 are seeds 1–7. Each figure is measured unless it says estimated. Each step's scripts and logs are in [out/investigation-2026-12/](../out/investigation-2026-12/). The data files the steps wrote (CSV, NumPy, pickle and JSON) are kept out of the branch, at the same paths under the tag [`energy-split-pre-rebase`](https://github.com/raahimnawaz/parc-ferme/tree/energy-split-pre-rebase/out/investigation-2026-12). `git restore --source=energy-split-pre-rebase --worktree -- out/investigation-2026-12` puts them back in place.
+Branch `energy-split`, Barcelona 2026 race only. From 2026-12-08 this branch gathers information and fixes nothing. Every code change below is a test, switched off by default, and every proposal is marked as one and not applied. Steps 1–6 ran before that instruction; [barcelona-energy-split.md](barcelona-energy-split.md) has their full write-up, and this record puts all seven steps in one format. Steps 8–10 act on three of the proposals, at the owner's go on 2026-12-16, on the branch `followups` off this one. Step 8 changes the revised path itself, so it isn't switched off. Line-dependent figures are quoted over the eight line-search draws: draw 0 is the page's sweep order, draws 1–7 are seeds 1–7. Each figure is measured unless it says estimated. Each step's scripts and logs are in [out/investigation-2026-12/](../out/investigation-2026-12/). The data files the steps wrote (CSV, NumPy, pickle and JSON) are kept out of the branch, at the same paths under the tag [`energy-split-pre-rebase`](https://github.com/raahimnawaz/parc-ferme/tree/energy-split-pre-rebase/out/investigation-2026-12). `git restore --source=energy-split-pre-rebase --worktree -- out/investigation-2026-12` puts them back in place.
 
 ## Summary
 
@@ -8,7 +8,7 @@ The brief asked whether the revised path's fast-corner bias and its main-straigh
 
 The other gaps have causes of their own. The heavy-braking 0.11 s is front-axle recovery energy, a physical limit the revised path lacks (step 4). The fast approaches to T4 and T9 are speed carried out of T3 and T7 (step 5). A rear-axle traction cap explains a fifth of T13–T14 and makes five new errors (step 3). A global line search finds a faster line that fits the drivers' corner speeds worse (step 6). On synthetic races, a line fitted from braking samples and corner minima tells each corner's radius, against the other corners, apart from each team's grip, to about 1% of radius, though its intervals come out too narrow. It can't tell the line's overall width apart from the field's grip (step 7). The naive clock beats expected pace on unseen drivers because of one driver (step 1).
 
-Three proposals can be acted on now: the rear-axle recovery limit on the revised path (step 4), the check on why the replay runs slow on Hülkenberg (step 1), and a fit of Barcelona's corner shape from braking and minima (steps 5 and 7). The allocation waits for S9, and the traction limit for S8's per-axle tyres.
+Steps 8–10 acted on the three proposals that were ready. The rear-axle recovery limit is physics, but the path fit soaks it up: refitted, it loosens T5 and T8, and the heavy-braking sections go back to −0.14 s (step 8). The replay runs slow on Hülkenberg for two reasons of about 0.45 s each, his team's corners and the traffic term on a driver who ran close behind, and the replay lacks the tow down the main straight (step 9). By their own speeds T5 and T7 are average corners, not the path's two tightest, so the path's factors there carry something besides the corners. Braking and minima disagree at four other corners, though, so their fit can't set the path's corners yet (step 10). The next tests are each team's grip from braking in the replay (step 10) and the tow (step 9). The allocation waits for S9, and the traction limit for S8's per-axle tyres.
 
 ## Status
 
@@ -21,6 +21,9 @@ Three proposals can be acted on now: the rear-axle recovery limit on the revised
 | 5. Leftover gaps at T3 and T9 | done | bdb5130 | The drivers' speed traces beside the replays on a 5 m grid, and the race replay with T3, T7 or T9 back on the line's curvature, 8 draws | Approach to T4 entered 15.6 km/h fast, T9 26.1 km/h fast. The sim gains 18 km/h out of T3 in 70 m and 48 km/h out of T7 in 60 m | Measured. Split along the line estimated | Line or grip on the exits (step 7) |
 | 6. Global line search | done | 64cb572 | Grid search plus collocation (`method="global"`) for car0 and the global field car, and S3's chain | Same car 1.07–2.08 s faster than the 8 draws. S3 misfit 11.7 km/h, against 8.0–9.1 and 4.4. Length 4,562 m, against Hamilton's 4,649 m | Measured. Kernel convergence estimated | Switch the default? Keep the grid stage? |
 | 7. Line-fit bench | done | d5e7f63 | 100 synthetic races in each of three worlds: one radius factor per corner, shared by every car, fitted with each team's μ and C<sub>L</sub>A from braking samples and corner minima | Team μ against the field: calibrated in every world, error 0.7–0.8% against a 2.4% spread. Line shape: error 0.8% of radius against a 9.1% spread, but 95% intervals cover 77% | Measured on synthetic races. The fast-corner bias's cause estimated | Exits aren't in the fit. Where the fast corners' bias comes from |
+| 8. Rear-axle recovery, applied | done | 4bbc26e | The revised path and its fit with rear-axle-only recovery, 8 draws. The limit replayed on the base corner factors | Revised path on unseen drivers 1.16 → 0.44 s fast, section sum 1.85 → 1.69 s, but heavy braking −0.112 → −0.141 s: the refit loosens T5 and T8 (−0.014 s without it). Expected pace 0.693 → 0.689 s | Measured | A corner fit without the section times |
+| 9. Hülkenberg | done | d93061c | The backtest folders read by driver, section, race condition and gap to the car ahead, 8 draws, both builds | Replay 0.90 s slower on him than on the field: 0.48 s the Audi car's corners (his teammate's last stint, 1.58 s), 0.43 s the race conditions, almost all traffic. The main straight lacks the tow: 0.17 s within 0.5 s of the car ahead | Measured. Tow against Overtake not separable | Why the Audi car's corners run slow |
+| 10. Corner shape at Barcelona | done | 6cc179f | The line fit on each draw's clean training laps, from braking samples, corner minima or both, u 0.85–0.95, 8 draws | T7 is an average corner by its own speeds, 0.04–0.20 below the revised path's shape in every draw and variant; T5 the same, T9 and T14 the other way. Braking and minima disagree at four corners by up to 0.28. Braking puts Audi's grip 0.09 above its minima, and that gap ranks with the path's corner error across teams at 0.70 | Measured. The link to the corner error estimated | Whether braking grip per team fixes the corner sections |
 
 ## Shared inputs
 
@@ -392,3 +395,105 @@ Race by race, team μ against the field is resolved in 72 to 76 of the 100 races
 - Whether the fast corners' bias is the car slowing past its grip limit: not measured corner by corner against the sim.
 
 **Proposal, not applied.** Fit Barcelona's corner factors from braking samples and corner minima, jointly with each team's grip, as step 5 proposed, and read only their shape, each corner against the others. Their width moves with u, which brake work can't pin down at Barcelona (step 4). Quote the shape without intervals, since no world calibrates its intervals, and take each team's grip against the field from braking alone, where it is calibrated in every world. Average the bench's readouts over the fitted corners only before using braking alone for the shape. I'd act on the shape fit, because on the bench the joint fit recovers every corner's shape to 0.6–0.8% of radius whatever the confounders, while T7's factor of 1.33 is 0.29 in log radius. Barcelona's feed doesn't come from the fit's own model, so its errors will be larger (estimated).
+
+## Step 8. The rear-axle recovery limit, applied
+
+**Question.** Step 4 found that most of the revised path's 0.11 s in the heavy-braking sections is energy it recovers from the front axle, which the MGU-K can't do, and proposed giving it the race replay's rear-axle recovery limit. Put in as it would ship, with the path fit refitted on it, does the limit do what step 4's replay measured?
+
+**Code (4bbc26e).** On the branch `followups`, off this one, at the owner's go on 2026-12-16. The revised path's two stages, `distance` and `fixed`, recover only from the rear axle's share of the braking: `revised_loads` in `sim/barcelona.py` is the replay's `RaceLoads` with nothing else switched on. `fit_path` simulates its corner factors with the same limit. The limit leaves the race replay's conditions, since every revised lap now has it, so the one-condition table loses its row. It isn't a switch, because it is physics. `tests/test_barcelona.py` checks that the revised path never recovers more than the rear share.
+
+**Ran (d93061c).** The eight base backtests again on this code: `recovery/run_draws.sh none 1 2 3 4 5 6 7`, six minutes each, all eight at once. `step8/compare.py` sets them against the base ones ([compare.txt](../out/investigation-2026-12/step8/compare.txt)). `step8/old_factors.py` replays the revised path with the limit on each base backtest's own corner factors, unrefitted, which is step 4's measurement, in 10 s ([old_factors.log](../out/investigation-2026-12/step8/old_factors.log)). Run on step 8's own backtests, it gives `compare.py`'s numbers exactly, so the two measure sections the same way.
+
+| Mean over the eight draws (min to max) | Before | Limit, path refitted | Limit, base corner factors |
+|---|---|---|---|
+| Revised path, unseen drivers: heavy-braking sum | −0.112 s | −0.141 s (−0.183 to −0.099) | −0.014 s (−0.074 to +0.025) |
+| Revised path, unseen drivers: sum of \|section error\| | 1.853 s | 1.687 s (1.606 to 1.753) | 1.545 s (1.466 to 1.647) |
+| Revised path, unseen drivers: lap MAE (mean signed error) | 1.299 s (−1.158 s) | 0.969 s (−0.444 s) | not run |
+| Revised path, held-out stints: lap MAE (mean signed error) | 0.696 s (−0.387 s) | 0.780 s (+0.328 s) | not run |
+| Race replay, unseen drivers: lap MAE (mean signed error) | 0.901 s (−0.203 s) | 0.930 s (−0.405 s) | not run |
+| Race replay, held-out stints: lap MAE (mean signed error) | 0.808 s (+0.444 s) | 0.714 s (+0.242 s) | not run |
+| Race replay, unseen drivers: sum of \|section error\| | 1.531 s | 1.666 s | not run |
+| Expected pace, lap MAE: unseen drivers, held-out stints | 0.693 s, 0.517 s | 0.689 s, 0.518 s | not run |
+
+The early-to-late change moves by under 0.02 s for every clock, and the brake-work error by under 0.012 MJ. On the main straight the revised path is now as slow as the race replay, +0.44 s against +0.27 s before. The naive clock still beats expected pace on unseen drivers, 0.610 against 0.689 s, and without Hülkenberg expected pace still leads, 0.590 against 0.618 s.
+
+**What the refit did.** The path fit loosened T5 in every draw (by 0.01–0.05 in curvature ratio) and T8 in six of eight (0.05–0.41). It tightened T11 in seven (up to 0.08). In draw 3, T7 and T8 traded 0.16 against 0.41, a pair the fit can't tell apart.
+
+**Reading.** The limit is right. On the base corner factors it gives step 4's −0.014 s and the smallest section-error sum of the three. But the path fit sets each corner's curvature from the section times around it, and those times carry the energy. With less energy to deploy, the exits slow, and the fit loosens the corners to win the time back, which returns the heavy-braking sections to −0.141 s. Expected pace doesn't move, because its stint-pace term takes up the level. So the corner factors absorb an energy error as readily as a line error. That was step 5's finding for T7, and it now holds for the whole path.
+
+**What didn't work.** Step 4's 0.10 s was measured on a replay that kept the old corner factors. It doesn't survive the refit (measured).
+
+**Open.** Whether a corner fit that leaves out the section times, as step 5 proposed, keeps the limit's gain. Step 10 tests the data side of that.
+
+**Proposal, not applied.** Keep the limit: it is physics, the race replay already had it, and the path fit and the replay now share one energy model. Merging it is the owner's call, since it lowers the race replay's section fit (1.531 to 1.666 s) while it brings the revised path's level within 0.44 s on unseen drivers. A merge must also re-quote the README's two backtest paragraphs from step 8's draws: every number in them comes from the base draws, and the second lists the limit as a race condition. Fit the corner factors from each corner's own speeds rather than the section times, and only then judge the heavy-braking sections. I'd act on the corner fit, because without it the path fit can absorb any energy fix.
+
+## Step 9. Why the replay runs slow on Hülkenberg
+
+**Question.** Step 1 found that the naive clock beats expected pace on unseen drivers because of one driver. Expected pace runs 1.69 s slow on Hülkenberg, 1.02 s of it in the replay. Why, before anyone changes the pace term?
+
+**Code.** None. `step9/hulkenberg.py` reads the backtest folders and fits nothing.
+
+**Ran (d93061c).** On the eight base backtests ([base.txt](../out/investigation-2026-12/step9/base.txt)) and on step 8's eight ([recovery.txt](../out/investigation-2026-12/step9/recovery.txt)). Numbers are for draw 0 of the base backtests. Every number holds across the draws to the precision given.
+
+**Two halves of about 0.45 s each.** Against every other held-out lap, the replay runs 0.90 s slower on him (+1.02 s, against +0.12 s on the rest).
+
+- **0.48 s is the revised path, all of it in the corner sections:** T1–T3, T4, T5–T6, T9, T10–T12 and T13–T14. The straights add −0.01 s. His teammate shares it. Bortoleto's held-out last stint, on the car his own training laps fitted, is 1.58 s slow in the same corners against the rest of the field, and 0.15 s on the straights. So it is the Audi car, not the driver.
+- **0.43 s is the race conditions, almost all of it the traffic term:** 0.47 s a lap on him, against −0.01 s on the rest. He ran close behind other cars for most of his race. His median gap to the car ahead at a corner was 0.64 s, against 1.5–3.2 s for the other unseen drivers, and on laps 19–28 it was 0.1–0.9 s at every corner.
+
+**The traffic term holds on the field and fails on his laps.** Within each stint, with tyre age held, the revised path, which has no traffic term, misses −1.09 ± 0.15 s per second of traffic term across all 493 held-out laps. So the time the term charges does show up. On his 25 laps the sign flips: +1.36 ± 0.32. His close laps are also the laps after his new hard tyres came in (laps 19–28 of a stint that started on lap 15), so his laps alone can't say how much of that is traffic.
+
+**The tow the replay lacks.** Laps that leave T14 within 0.5 s of the car ahead beat the revised path down the main straight by 0.17 ± 0.04 s more than the same driver's average lap. Within 0.5–1 s the margin is 0.07 ± 0.02 s, and beyond 1 s there is none. The back straight shows no gain (−0.03 s within 1 s of the car ahead at T9). The replay's traffic term adds dirty air's loss in the corners but nothing on the straights. Whether the gain is the tow's lower drag or Overtake deployment within a second, the feed can't tell. His own close laps were 0.28 s faster on the main straight than his clear ones, against the model's change.
+
+**The pace term's 0.67 s** is its intercept, 0.53 s on every unseen driver, plus race progress. That adds 0.15 s on him, because his laps stop at lap 28, and takes 0.35–0.40 s off the drivers who ran past lap 60.
+
+**On step 8's backtests** the replay runs +0.80 s on him (from +1.02 s) and expected pace +1.67 s. The corners' excess is 0.37 s. The traffic slope is −1.11 for the field against +1.40 for him, and the main straight gains 0.17 and 0.07 s.
+
+**What didn't work.** His laps alone can't separate traffic from new tyres warming up and wearing (above).
+
+**Open.** Why the Audi car's corners run slow for both its drivers: its grip comes from corner minima, which the corner section times don't follow (not checked). Whether the main-straight gain is lower drag or Overtake.
+
+**Proposal, not applied.** Don't change the pace term on this. The unseen-driver ranking is decided by one driver whose error is half his team's corners and half running close behind. Give the traffic term the main-straight tow, as physics: lower drag behind a car within about a second, its size fitted on training laps and scored on held-out ones. Check the Audi car's grip against its own corner section times. I'd act on the tow first, because it shows on the whole field, not one driver.
+
+## Step 10. Barcelona's corner shape from braking and minima
+
+**Question.** Steps 5 and 7 proposed fitting Barcelona's corner factors from each corner's own speeds, its braking samples and its minimum, jointly with each team's grip, and reading only their shape. Step 8 added a reason: the path fit takes its factors from section times, which also carry the energy. Is T7's factor of 1.33 in T7's own speeds, and can such a fit set the revised path's corners?
+
+**Code (6cc179f).** Two changes to the bench, `bench/line_fit.py`. Its shape and width readouts now average over the corners a fit actually fitted, which fixes step 7's readout error. And the fit takes the air density it assumes as an input. `step10/barcelona_shape.py` runs the fit on a backtest draw: the draw's line and its training laps, those in clean air only (no car ahead within 1 s at any corner), the braking samples as step 7 takes them, and each lap's minimum through the nine corners that have an apex of their own, in S3's windows. Each corner's factor spreads along the line as the revised path spreads its own, linearly to the next corner, so the two compare corner for corner. Nothing here feeds the backtest or the page.
+
+**Ran.** On step 8's eight draws, each variant at u = 0.85, 0.90 and 0.95, in 6.5 minutes on four processes ([recovery.log](../out/investigation-2026-12/step10/recovery.log)). 337 of the 542 training laps are in clean air: 15 drivers in 10 teams, 14,440 braking samples and 3,033 minima. Braking alone fits ten corners, since T3, T6, T8 and T11 have fewer than 20 braking samples, and minima alone fit nine. The table takes the eight corners that every variant fits, and gives each corner's log curvature against their mean, so 0.10 is about 10% tighter than the average of the eight. `step10/deceleration.py` and `step10/team_corners.py` follow up two of the findings below.
+
+| u = 0.90, mean over the eight draws (min to max) | Revised path | Braking and minima | Braking alone | Minima alone |
+|---|---|---|---|---|
+| T1 | −0.02 | +0.08 (+0.05 to +0.12) | +0.05 (+0.03 to +0.07) | +0.16 (+0.05 to +0.23) |
+| T4 | −0.08 | −0.02 (−0.04 to −0.00) | −0.05 (−0.07 to −0.04) | −0.04 (−0.06 to −0.02) |
+| T5 | +0.20 | −0.02 (−0.13 to +0.07) | −0.14 (−0.24 to −0.07) | −0.16 (−0.22 to −0.13) |
+| T7 | +0.18 | +0.01 (−0.01 to +0.05) | +0.01 (−0.02 to +0.04) | +0.08 (+0.04 to +0.17) |
+| T9 | −0.08 | +0.20 (+0.13 to +0.27) | +0.38 (+0.34 to +0.42) | +0.12 (+0.09 to +0.14) |
+| T10 | −0.09 | −0.29 (−0.35 to −0.24) | −0.37 (−0.40 to −0.31) | −0.09 (−0.13 to −0.04) |
+| T12 | +0.02 | −0.02 (−0.10 to +0.03) | −0.09 (−0.15 to −0.05) | −0.14 (−0.16 to −0.10) |
+| T14 | −0.15 | +0.06 (−0.02 to +0.17) | +0.20 (+0.13 to +0.29) | +0.07 (+0.03 to +0.10) |
+
+**T7's factor isn't in T7's speeds.** The revised path makes T7 the second-tightest of the eight corners in seven draws and the tightest in one, 0.18 above their mean. Its factor of 1.32–1.38 is 0.28–0.32 in log. Every variant puts T7 lower in every draw, by 0.16–0.20 with braking alone or joint and by 0.04–0.14 with minima alone. By its own speeds T7 is an average corner, fourth of the eight with braking alone in every draw. T5 shows it more strongly: the path makes it the tightest in the other seven draws, and its speeds put it 0.15–0.44 lower. T9 and T14 go the other way, 0.14–0.49 looser in the path than their speeds. Moving u from 0.85 to 0.95 moves T7's shape by 0.011 at most. So the path's corner factors carry something besides the corners' speeds, as step 5 found for T7's exit and step 8 for the energy.
+
+**The two kinds of data disagree at four corners.** Braking alone and minima alone agree within 0.01–0.08 at T4, T5, T7 and T12. They differ by 0.11 at T1, 0.13 at T14, 0.26 at T9 and 0.28 at T10. On the bench, the joint fit recovered each corner's shape to within 0.6–1.1%. The joint fit can't meet both kinds here: it runs 2.2 km/h faster than the drivers through the minima (1.7–2.9 over the draws) and 0.4 km/h slower on the braking samples.
+
+**The drivers' braking rises with speed faster than the fitted car's.** Their deceleration in the braking samples, the feed's speed differenced over two samples, on draw 0, by speed ([deceleration.log](../out/investigation-2026-12/step10/deceleration.log)):
+
+| Speed | 175–200 km/h | 200–225 km/h | 225–250 km/h | 100–125 km/h | 125–150 km/h |
+|---|---|---|---|---|---|
+| Drivers, 90th percentile | 2.68 g | 3.11 g | 3.40 g | 0.94 g | 1.42 g |
+| Braking-alone field car on a straight, full grip | 2.38 g | 2.75 g | 3.18 g | 1.53 g | 1.76 g |
+
+Above 175 km/h the drivers brake harder than the fitted car can at full grip. Below 150 km/h they brake far less, trail braking into the corner. The fit takes every braking sample as braking at one utilisation, turning only as much as the reference line, so it can't follow both ends, and the corner factors take up the difference (estimated).
+
+**Team grip from braking.** Braking alone puts the teams' μ against the field between −0.096 (Alpine) and +0.097 (Ferrari), each within about ±0.01 over the draws. The revised path takes each team's grip from S3's corner minima, and minima alone here put Audi's μ 0.091 lower than braking does (0.087–0.093), the largest gap of the ten teams, then McLaren's 0.073 and Ferrari's 0.068. Across the ten teams, that gap ranks with the revised path's error over the corner sections on held-out laps at 0.70 (Spearman; [team_corners.txt](../out/investigation-2026-12/step10/team_corners.txt)). Against the other teams, the path runs slow in the corners on Audi by 0.59 s a lap, McLaren by 0.60 s and Ferrari by 0.30 s. Red Bull (0.68 s) and Alpine (0.28 s) run slow too, with gaps below zero. So part of step 9's Audi excess may be grip that the corner minima miss (estimated, not run).
+
+**What didn't work.** The fit can't set the revised path's corners yet. On the real feed its two kinds of data disagree at four corners by up to 0.28, 25 times the bench's error or more.
+
+**Open.**
+
+- Why the drivers' braking rises faster with speed than the car's: trail braking on a line that turns in before the reference line does, or more downforce under braking than the corner-mode car has (not tested).
+- Whether each team's grip from braking closes the corner sections' error on Audi, McLaren and Ferrari (not run).
+- The exits, which no step has fitted.
+
+**Proposal, not applied.** Test team grip from braking in the replay: swap S3's team μ for braking alone's and score the held-out laps. Then fit braking only where the drivers reach their plateau, above 175 km/h, add trail braking to the bench's world, and run the shape fit again. Until it passes, treat T7's 1.33 as what the section times need, not as the drivers' line. I'd act on the team-grip test first, because it's one change to the replay and the corner error already ranks with the grip gap across the teams.

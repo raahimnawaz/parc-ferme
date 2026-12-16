@@ -1,0 +1,242 @@
+backtest: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.36         1.21        1.76
+(100, 125]  1829    0.65  112.5                1.52         1.38        1.95
+(125, 150]  3788    0.90  137.5                1.72         1.60        2.19
+(150, 175]  3577    1.31  162.5                1.95         1.86        2.47
+(175, 200]  2090    2.05  187.5                2.23         2.16        2.80
+(200, 225]  1838    2.34  212.5                2.55         2.51        3.19
+(225, 250]  1326    2.55  237.5                2.90         2.90        3.61
+
+backtest {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_1: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.32         1.13        1.75
+(100, 125]  1829    0.65  112.5                1.49         1.32        1.94
+(125, 150]  3788    0.90  137.5                1.69         1.56        2.18
+(150, 175]  3577    1.31  162.5                1.94         1.84        2.46
+(175, 200]  2090    2.05  187.5                2.23         2.17        2.79
+(200, 225]  1838    2.34  212.5                2.56         2.55        3.17
+(225, 250]  1326    2.55  237.5                2.93         2.98        3.60
+
+backtest_1 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_3: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.46         1.16        1.78
+(100, 125]  1829    0.65  112.5                1.59         1.34        1.98
+(125, 150]  3788    0.90  137.5                1.76         1.57        2.22
+(150, 175]  3577    1.31  162.5                1.96         1.84        2.51
+(175, 200]  2090    2.05  187.5                2.19         2.16        2.84
+(200, 225]  1838    2.34  212.5                2.46         2.52        3.23
+(225, 250]  1326    2.55  237.5                2.76         2.93        3.66
+
+backtest_3 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_5: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.57         1.30        1.78
+(100, 125]  1829    0.65  112.5                1.68         1.46        1.97
+(125, 150]  3788    0.90  137.5                1.83         1.65        2.21
+(150, 175]  3577    1.31  162.5                2.00         1.89        2.49
+(175, 200]  2090    2.05  187.5                2.20         2.17        2.83
+(200, 225]  1838    2.34  212.5                2.43         2.48        3.21
+(225, 250]  1326    2.55  237.5                2.69         2.84        3.65
+
+backtest_5 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_6: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.42         1.26        1.76
+(100, 125]  1829    0.65  112.5                1.57         1.42        1.95
+(125, 150]  3788    0.90  137.5                1.76         1.63        2.19
+(150, 175]  3577    1.31  162.5                1.98         1.89        2.47
+(175, 200]  2090    2.05  187.5                2.24         2.18        2.81
+(200, 225]  1838    2.34  212.5                2.54         2.52        3.19
+(225, 250]  1326    2.55  237.5                2.87         2.89        3.61
+
+backtest_6 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_4: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.51         1.29        1.77
+(100, 125]  1829    0.65  112.5                1.64         1.45        1.97
+(125, 150]  3788    0.90  137.5                1.80         1.65        2.21
+(150, 175]  3577    1.31  162.5                2.00         1.89        2.49
+(175, 200]  2090    2.05  187.5                2.22         2.16        2.83
+(200, 225]  1838    2.34  212.5                2.48         2.48        3.21
+(225, 250]  1326    2.55  237.5                2.77         2.84        3.64
+
+backtest_4 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_2: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.59         1.33        1.82
+(100, 125]  1829    0.65  112.5                1.70         1.48        2.02
+(125, 150]  3788    0.90  137.5                1.83         1.66        2.26
+(150, 175]  3577    1.31  162.5                1.99         1.88        2.56
+(175, 200]  2090    2.05  187.5                2.18         2.14        2.90
+(200, 225]  1838    2.34  212.5                2.39         2.44        3.29
+(225, 250]  1326    2.55  237.5                2.64         2.77        3.73
+
+backtest_2 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+backtest_7: measured deceleration [g] in braking runs against each fitted field car at u = 0.90:
+            size  median    kph  braking+minima car  braking car  minima car
+(75, 100]     66    0.50   87.5                1.62         1.32        1.80
+(100, 125]  1829    0.65  112.5                1.72         1.47        1.99
+(125, 150]  3788    0.90  137.5                1.86         1.66        2.23
+(150, 175]  3577    1.31  162.5                2.02         1.89        2.52
+(175, 200]  2090    2.05  187.5                2.20         2.16        2.86
+(200, 225]  1838    2.34  212.5                2.41         2.46        3.25
+(225, 250]  1326    2.55  237.5                2.65         2.80        3.68
+
+backtest_7 {'laps': 542, 'clean_laps': 337, 'drivers': 15, 'teams': ['Alpine', 'Audi', 'Cadillac', 'Ferrari', 'Haas F1 Team', 'McLaren', 'Mercedes', 'Racing Bulls', 'Red Bull Racing', 'Williams'], 'braking_rows': 14440, 'minima_rows': 3033, 'own_apex': [1, 3, 4, 5, 7, 9, 10, 12, 14], 'fuel_kg': 47.42456973293769}
+
+Fits:
+       draw        variant    u  rows  fitted   scale  rms_kph  braking_resid_kph  minima_resid_kph  mu_field  cla_field  nfev  seconds
+  backtest braking+minima 0.85 17473      11 -0.2000   9.7211             0.3932           -2.1933    1.3102     4.0936    28  12.3699
+  backtest braking+minima 0.90 17473      11 -0.2563   9.6692             0.4103           -2.2568    1.2317     4.1753    28  12.3443
+  backtest braking+minima 0.95 17473      11 -0.3098   9.6221             0.4280           -2.3227    1.1610     4.2611    25  12.4039
+  backtest        braking 0.85 14440      10 -0.2273   9.7002            -0.0145               NaN    1.0980     5.5135    28  12.3122
+  backtest        braking 0.90 14440      10 -0.2849   9.6720            -0.0135               NaN    1.0392     5.5295    30  18.3602
+  backtest        braking 0.95 14440      10 -0.3398   9.6458            -0.0125               NaN    0.9853     5.5586    27  14.5566
+  backtest         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6172     3.9902     7   6.7563
+  backtest         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6172     3.9902     7   6.6323
+  backtest         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6172     3.9902     7   6.5846
+backtest_1 braking+minima 0.85 17473      11 -0.2071   9.4691             0.3649           -2.1488    1.2524     4.5198    25  15.6671
+backtest_1 braking+minima 0.90 17473      11 -0.2643   9.4161             0.3827           -2.2167    1.1742     4.6303    28  12.6207
+backtest_1 braking+minima 0.95 17473      11 -0.3209   9.3671             0.4000           -2.2979    1.0987     4.7833    34  14.2898
+backtest_1        braking 0.85 14440      10 -0.2880   9.5326            -0.0295               NaN    0.9753     6.9346    28  15.8736
+backtest_1        braking 0.90 14440      10 -0.3459   9.5050            -0.0287               NaN    0.9234     6.9465    25  13.4530
+backtest_1        braking 0.95 14440      10 -0.4006   9.4794            -0.0276               NaN    0.8771     6.9567    27  13.6838
+backtest_1         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6092     3.9902     7   6.5918
+backtest_1         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6092     3.9902     7   6.6704
+backtest_1         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6092     3.9902     7   6.6911
+backtest_2 braking+minima 0.85 17473      11 -0.1710   9.6945             0.4027           -2.1137    1.6824     1.8432    25  13.1484
+backtest_2 braking+minima 0.90 17473      11 -0.2306   9.6446             0.4413           -2.2731    1.5683     1.9854    38  20.4146
+backtest_2 braking+minima 0.95 17473      11 -0.2883   9.5995             0.4596           -2.3309    1.4656     2.1171    23   9.7867
+backtest_2        braking 0.85 14440      10 -0.3413   9.7420             0.0044               NaN    1.2875     3.8515   200 186.6104
+backtest_2        braking 0.90 14440      10 -0.4008   9.7145             0.0055               NaN    1.2148     3.8889    51  41.0262
+backtest_2        braking 0.95 14440      10 -0.4588   9.6899             0.0067               NaN    1.1509     3.9165    40  26.8687
+backtest_2         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6771     3.9902     7   7.8522
+backtest_2         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6771     3.9902     7   7.7575
+backtest_2         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6771     3.9902     7   7.6538
+backtest_3 braking+minima 0.85 17473      11 -0.1805   9.5919             0.2594           -1.6456    1.4802     2.8792    34  17.4089
+backtest_3 braking+minima 0.90 17473      11 -0.2403   9.5304             0.2781           -1.7128    1.3767     3.0392    25  12.9211
+backtest_3 braking+minima 0.95 17473      11 -0.2973   9.4749             0.2971           -1.7774    1.2824     3.2146    29  16.3539
+backtest_3        braking 0.85 14440      10 -0.2990   9.5776            -0.0241               NaN    1.0257     6.2529    34  16.6740
+backtest_3        braking 0.90 14440      10 -0.3617   9.5493            -0.0233               NaN    0.9698     6.2805    26  12.9030
+backtest_3        braking 0.95 14440      10 -0.4197   9.5232            -0.0222               NaN    0.9184     6.3222    29  14.1482
+backtest_3         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6416     3.9902     7   6.6203
+backtest_3         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6416     3.9902     7   6.5810
+backtest_3         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6416     3.9902     7   6.5631
+backtest_4 braking+minima 0.85 17473      11 -0.1575   9.8278             0.3242           -1.8270    1.5405     2.6768    40  18.1952
+backtest_4 braking+minima 0.90 17473      11 -0.2146   9.7702             0.3422           -1.9041    1.4490     2.7382    43  24.3590
+backtest_4 braking+minima 0.95 17473      11 -0.2711   9.7182             0.3602           -1.9778    1.3565     2.8639    28  20.0254
+backtest_4        braking 0.85 14440      10 -0.1959   9.8073             0.0019               NaN    1.2277     4.4001    30  23.5637
+backtest_4        braking 0.90 14440      10 -0.2566   9.7819             0.0023               NaN    1.1548     4.4731    31  25.9356
+backtest_4        braking 0.95 14440      10 -0.3155   9.7585             0.0037               NaN    1.0865     4.5760    31  24.2423
+backtest_4         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6315     3.9902     7   9.2812
+backtest_4         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6315     3.9902     7   9.0122
+backtest_4         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6315     3.9902     7   8.2388
+backtest_5 braking+minima 0.85 17473      11 -0.1537   9.9688             0.4422           -2.4546    1.6496     2.0939    28  12.2764
+backtest_5 braking+minima 0.90 17473      11 -0.2148   9.9017             0.4574           -2.5403    1.5341     2.2304    29  17.3127
+backtest_5 braking+minima 0.95 17473      11 -0.2713   9.8395             0.4721           -2.5882    1.4311     2.3791    26  16.0756
+backtest_5        braking 0.85 14440      10 -0.2120   9.7267             0.0038               NaN    1.2328     4.3707    35  21.8391
+backtest_5        braking 0.90 14440      10 -0.2707   9.6986             0.0059               NaN    1.1629     4.4167    31  23.0109
+backtest_5        braking 0.95 14440      10 -0.3292   9.6732             0.0073               NaN    1.0980     4.4860    29  23.6082
+backtest_5         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6330     3.9902     7   9.4531
+backtest_5         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6330     3.9902     7   8.4931
+backtest_5         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6330     3.9902     7   9.2314
+backtest_6 braking+minima 0.85 17473      11 -0.1792   9.8949             0.5301           -2.7924    1.4168     3.4366    27  15.1692
+backtest_6 braking+minima 0.90 17473      11 -0.2391   9.8512             0.5544           -2.8834    1.3153     3.6261    27  16.9216
+backtest_6 braking+minima 0.95 17473      11 -0.2965   9.8140             0.5791           -2.9716    1.2222     3.8397    33  22.2585
+backtest_6        braking 0.85 14440      10 -0.2257   9.8354             0.0052               NaN    1.1716     4.9334    29  21.1054
+backtest_6        braking 0.90 14440      10 -0.2884   9.8158             0.0083               NaN    1.0976     5.0586    27  18.2928
+backtest_6        braking 0.95 14440      10 -0.3466   9.7993             0.0090               NaN    1.0351     5.1451    36  26.4847
+backtest_6         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6176     3.9902     7   8.4325
+backtest_6         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6176     3.9902     7   9.4142
+backtest_6         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6176     3.9902     7   9.0309
+backtest_7 braking+minima 0.85 17473      11 -0.1417   9.8091             0.2809           -1.6271    1.7170     1.7963    28  19.1031
+backtest_7 braking+minima 0.90 17473      11 -0.2001   9.7473             0.2971           -1.6809    1.6043     1.9053    33  21.5652
+backtest_7 braking+minima 0.95 17473      11 -0.2561   9.6918             0.3140           -1.7328    1.5001     2.0314    37  18.7736
+backtest_7        braking 0.85 14440      10 -0.1888   9.7426             0.0026               NaN    1.2686     4.0486    33  21.6821
+backtest_7        braking 0.90 14440      10 -0.2493   9.7139             0.0033               NaN    1.1957     4.1014    22  10.0092
+backtest_7        braking 0.95 14440      10 -0.3090   9.6873             0.0037               NaN    1.1249     4.1988    30  20.5907
+backtest_7         minima 0.85  3033       9     NaN   3.6229                NaN           -0.0002    1.6524     3.9902     7   7.3864
+backtest_7         minima 0.90  3033       9     NaN   3.6229                NaN           -0.0002    1.6524     3.9902     7   7.4976
+backtest_7         minima 0.95  3033       9     NaN   3.6229                NaN           -0.0002    1.6524     3.9902     7   7.4223
+
+braking+minima, u = 0.90: each corner's log-curvature factor against the fitted corners' mean, mean (min to max) over the draws, beside the revised path's
+
+          rows  shape  shape_min  shape_max  revised_shape  revised_ratio  shape_ratio  revised_shape_ratio    gap
+corner                                                                                                            
+1.0     2615.0  0.015     -0.011      0.046         -0.029          1.096        1.015                0.971 -0.044
+2.0       33.0  0.456      0.400      0.498          0.276          1.487        1.578                1.317 -0.181
+3.0      337.0 -0.012     -0.057      0.051         -0.146          0.975        0.989                0.864 -0.135
+4.0     2671.0 -0.085     -0.118     -0.058         -0.081          1.041        0.918                0.922  0.004
+5.0     3132.0 -0.083     -0.211      0.014          0.198          1.376        0.920                1.219  0.281
+6.0        0.0    NaN        NaN        NaN            NaN          1.154          NaN                  NaN    NaN
+7.0     1898.5 -0.053     -0.068     -0.026          0.178          1.349        0.949                1.195  0.231
+8.0       17.5    NaN        NaN        NaN            NaN          1.095          NaN                  NaN    NaN
+9.0      714.0  0.132      0.075      0.189         -0.083          1.039        1.142                0.920 -0.216
+10.0    3178.0 -0.359     -0.419     -0.306         -0.092          1.029        0.698                0.912  0.266
+11.0       0.0    NaN        NaN        NaN            NaN          1.242          NaN                  NaN    NaN
+12.0    2177.0 -0.089     -0.174     -0.030          0.015          1.146        0.914                1.015  0.104
+13.0      38.0  0.085     -0.005      0.173         -0.082          1.040        1.089                0.922 -0.167
+14.0     662.0 -0.007     -0.080      0.093         -0.153          0.969        0.993                0.859 -0.145
+largest shape change from u = 0.85 to 0.95: 0.085
+
+braking, u = 0.90: each corner's log-curvature factor against the fitted corners' mean, mean (min to max) over the draws, beside the revised path's
+
+          rows  shape  shape_min  shape_max  revised_shape  revised_ratio  shape_ratio  revised_shape_ratio    gap
+corner                                                                                                            
+1.0     2278.0 -0.068     -0.121      0.055         -0.044          1.096        0.935                0.957  0.023
+2.0       33.0  0.722     -0.233      1.096          0.261          1.487        2.058                1.298 -0.461
+3.0        0.0    NaN        NaN        NaN            NaN          0.975          NaN                  NaN    NaN
+4.0     2334.0 -0.165     -0.204     -0.048         -0.095          1.041        0.848                0.909  0.069
+5.0     2795.0 -0.252     -0.359     -0.069          0.183          1.376        0.777                1.201  0.436
+6.0        0.0    NaN        NaN        NaN            NaN          1.154          NaN                  NaN    NaN
+7.0     1561.5 -0.110     -0.151     -0.002          0.163          1.349        0.896                1.177  0.273
+8.0       17.5    NaN        NaN        NaN            NaN          1.095          NaN                  NaN    NaN
+9.0      377.0  0.268      0.221      0.340         -0.098          1.039        1.308                0.907 -0.366
+10.0    2841.0 -0.482     -0.543     -0.381         -0.107          1.029        0.617                0.898  0.375
+11.0       0.0    NaN        NaN        NaN            NaN          1.242          NaN                  NaN    NaN
+12.0    1840.0 -0.201     -0.262     -0.057          0.000          1.146        0.818                1.000  0.201
+13.0      38.0  0.200      0.117      0.274         -0.096          1.040        1.222                0.908 -0.297
+14.0     325.0  0.087     -0.001      0.179         -0.167          0.969        1.091                0.846 -0.255
+largest shape change from u = 0.85 to 0.95: 0.1053
+
+minima, u = 0.90: each corner's log-curvature factor against the fitted corners' mean, mean (min to max) over the draws, beside the revised path's
+
+         rows  shape  shape_min  shape_max  revised_shape  revised_ratio  shape_ratio  revised_shape_ratio    gap
+corner                                                                                                           
+1.0     337.0  0.149      0.041      0.220         -0.008          1.096        1.161                0.992 -0.157
+2.0       0.0    NaN        NaN        NaN            NaN          1.487          NaN                  NaN    NaN
+3.0     337.0  0.061      0.040      0.099         -0.125          0.975        1.062                0.883 -0.185
+4.0     337.0 -0.051     -0.066     -0.035         -0.059          1.041        0.950                0.943 -0.008
+5.0     337.0 -0.170     -0.223     -0.137          0.219          1.376        0.844                1.245  0.390
+6.0       0.0    NaN        NaN        NaN            NaN          1.154          NaN                  NaN    NaN
+7.0     337.0  0.076      0.031      0.161          0.200          1.349        1.079                1.221  0.124
+8.0       0.0    NaN        NaN        NaN            NaN          1.095          NaN                  NaN    NaN
+9.0     337.0  0.112      0.084      0.128         -0.062          1.039        1.119                0.940 -0.174
+10.0    337.0 -0.096     -0.138     -0.044         -0.071          1.029        0.909                0.932  0.025
+11.0      0.0    NaN        NaN        NaN            NaN          1.242          NaN                  NaN    NaN
+12.0    337.0 -0.145     -0.171     -0.111          0.037          1.146        0.865                1.037  0.182
+13.0      0.0    NaN        NaN        NaN            NaN          1.040          NaN                  NaN    NaN
+14.0    337.0  0.064      0.022      0.094         -0.131          0.969        1.066                0.877 -0.195
+largest shape change from u = 0.85 to 0.95: 0.0
+
+Team grip against the field, u = 0.90, mean over the draws [log]:
+
+                cla_rel                        mu_rel                      
+variant         braking braking+minima minima braking braking+minima minima
+team                                                                       
+Alpine            0.173          0.102  0.023  -0.096         -0.065 -0.024
+Audi             -0.081         -0.158  0.049   0.056          0.066 -0.034
+Cadillac          0.009         -0.056 -0.082  -0.042         -0.032 -0.014
+Ferrari          -0.082         -0.139  0.007   0.097          0.108  0.029
+Haas F1 Team      0.074         -0.015 -0.010  -0.041         -0.015 -0.010
+McLaren          -0.209         -0.020  0.037   0.083          0.025  0.010
+Mercedes         -0.030          0.234  0.033   0.007         -0.056  0.036
+Racing Bulls      0.109          0.093  0.014  -0.082         -0.071 -0.028
+Red Bull Racing   0.070          0.134  0.020  -0.001         -0.006  0.021
+Williams         -0.034         -0.174 -0.091   0.018          0.045  0.016
+real 386.26
+user 1188.29
+sys 8.72

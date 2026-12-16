@@ -78,8 +78,9 @@ def traffic_within_stints(laps):
     x = np.c_[laps.traffic_s - group.traffic_s.transform("mean"), laps.tyre_age - group.tyre_age.transform("mean")]
     y = (err - err.groupby([laps.driver, laps.stint_number]).transform("mean")).to_numpy()
     out = {}
-    for name, keep in (("all held-out", laps.split.notna()), ("unseen minus HUL", laps.split.eq("driver")
-                                                               & ~laps.driver.eq("HUL")), ("HUL", laps.driver.eq("HUL"))):
+    sets = (("all held-out", laps.split.notna()), ("unseen minus HUL", laps.split.eq("driver") & ~laps.driver.eq("HUL")),
+            ("HUL", laps.driver.eq("HUL")))
+    for name, keep in sets:
         m = keep.to_numpy()
         b, *_ = np.linalg.lstsq(x[m], y[m], rcond=None)
         r = y[m] - x[m] @ b
