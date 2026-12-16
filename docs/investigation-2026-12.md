@@ -4,7 +4,11 @@ Branch `energy-split`, Barcelona 2026 race only. From 2026-12-08 this branch gat
 
 ## Summary
 
-Written when step 7 finishes.
+The brief asked whether the revised path's fast-corner bias and its main-straight deficit are one battery-allocation error. The one allocation tested says no. Moving the same energy onto the straights fixes the main straight and Turns 13–14 together (step 2), as one allocation error would, but every corner section that loses deployment turns slow, and the sum of the section errors grows from 1.53 to 1.96 s. Whether the drivers' real allocation does better is S9's test.
+
+The other gaps have causes of their own. The heavy-braking 0.11 s is front-axle recovery energy, a physical limit the revised path lacks (step 4). The fast approaches to T4 and T9 are speed carried out of T3 and T7 (step 5). A rear-axle traction cap explains a fifth of T13–T14 and makes five new errors (step 3). A global line search finds a faster line that fits the drivers' corner speeds worse (step 6). On synthetic races, a line fitted from braking samples and corner minima tells each corner's radius, against the other corners, apart from each team's grip, to about 1% of radius, though its intervals come out too narrow. It can't tell the line's overall width apart from the field's grip (step 7). The naive clock beats expected pace on unseen drivers because of one driver (step 1).
+
+Three proposals can be acted on now: the rear-axle recovery limit on the revised path (step 4), the check on why the replay runs slow on Hülkenberg (step 1), and a fit of Barcelona's corner shape from braking and minima (steps 5 and 7). The allocation waits for S9, and the traction limit for S8's per-axle tyres.
 
 ## Status
 
@@ -16,7 +20,7 @@ Written when step 7 finishes.
 | 4. Heavy-braking sections | done | 9fca7ec | Revised path with utilisation 0.80–1.00, wings closing over 0.2 or 0.4 s, and each race factor alone, 8 draws | Sum of the five −0.112 s, −0.014 s with rear-axle recovery alone. Wings over 0.4 s: +0.002 s | Measured. The zeroing utilisation is estimated | The 0.49 s gap between the held-out sets. T4 slow and T7–T8 fast |
 | 5. Leftover gaps at T3 and T9 | done | bdb5130 | The drivers' speed traces beside the replays on a 5 m grid, and the race replay with T3, T7 or T9 back on the line's curvature, 8 draws | Approach to T4 entered 15.6 km/h fast, T9 26.1 km/h fast. The sim gains 18 km/h out of T3 in 70 m and 48 km/h out of T7 in 60 m | Measured. Split along the line estimated | Line or grip on the exits (step 7) |
 | 6. Global line search | done | 64cb572 | Grid search plus collocation (`method="global"`) for car0 and the global field car, and S3's chain | Same car 1.07–2.08 s faster than the 8 draws. S3 misfit 11.7 km/h, against 8.0–9.1 and 4.4. Length 4,562 m, against Hamilton's 4,649 m | Measured. Kernel convergence estimated | Switch the default? Keep the grid stage? |
-| 7. Line-fit bench | running | — | Synthetic circuit: one shared line per corner and grip per team, fitted from speed traces | — | — | — |
+| 7. Line-fit bench | done | d5e7f63 | 100 synthetic races in each of three worlds: one radius factor per corner, shared by every car, fitted with each team's μ and C<sub>L</sub>A from braking samples and corner minima | Team μ against the field: calibrated in every world, error 0.7–0.8% against a 2.4% spread. Line shape: error 0.8% of radius against a 9.1% spread, but 95% intervals cover 77% | Measured on synthetic races. The fast-corner bias's cause estimated | Exits aren't in the fit. Where the fast corners' bias comes from |
 
 ## Shared inputs
 
@@ -39,6 +43,19 @@ with SEED `none` for draw 0 and 1 to 7 for the others (`base/run_draws.sh`). The
 - naive clock: `naive`, added in step 1
 
 **Section tables.** [section_tables.md](../out/investigation-2026-12/section_tables.md) has every replay of steps 1–5 for both held-out sets. `tools/section_tables.py` generates it from the raw outputs. The tables below are the unseen drivers' and come from `tools/compact_tables.py`. Each section averages over its own timed laps on each draw. The tables give the mean over the eight draws and, in brackets, the range.
+
+**The rebase onto main.** On 2026-12-16 the branch was rebased onto main at d79c501, which had added the two-track car and open sections to the lap sim. Both sides' additions are off by default, and the merged kernel keeps all of them. Every step ran on its commit from before the rebase, and this record cites those. The tag `energy-split-pre-rebase` keeps them, with the data files. Rerun on the rebased branch, base backtest draw 0 matches the stored folder in all 22 files (largest difference 0), and step 7's first clean race matches its stored scores exactly.
+
+| Step | Ran at | Rebased |
+|---|---|---|
+| 1 | b34b44f | 1d1451a |
+| 2 | f451ee1 | 0c36e76 |
+| 3 | 1df3523 | 73a98a3 |
+| 4 | 9fca7ec | d064cb6 |
+| 5 | bdb5130 | 7dade2d |
+| 6 | 64cb572 | 28318e4 |
+| This record | 56f803b | 94ae0d9 |
+| 7 | d5e7f63 | 48f5cdf |
 
 ## Step 1. A naive clock beside the lap clocks
 
@@ -320,4 +337,58 @@ The four logs of the last two pairs were re-run on 2026-12-08 so that their outp
 
 ## Step 7. A line fitted to the data (bench only)
 
-Running. This section is filled in as the bench runs.
+**Question.** Step 5 left open whether the gains out of T3 and T7 come from the drivers' line or the car's grip. Before fitting a line to Barcelona's feed, can a fit separate the two at all? On synthetic races whose line and team grip are known, fit one radius factor per corner, shared by every car, together with each team's grip, and check the fit's intervals against the truth with the coverage gate: calibrated when 95% intervals cover at least 0.90 and the z-scores' spread is at most 1.25, resolved when the median standard error is at most a third of the design spread.
+
+**What the physics allows.** At a corner's grip limit, 1/v² = κ/(μg) − ρC<sub>L</sub>A/(2mg). Every corner tighter by a factor k and every car's grip higher by k give the same corner speeds. Braking breaks the tie only through the braking utilisation u: (μk, κk, u/k) leaves every braking speed unchanged too. So the line's shape, each corner against the others, and each team's grip against the field can be separated from speed traces. The line's overall width and the field's absolute grip can be separated only as well as u is known, and step 4 found that brake work can't tell 0.85 from 0.90.
+
+**Code (d5e7f63).** The bench is `bench/line_fit.py`, tested by `tests/test_line_fit.py`. Nothing in it feeds S3, the backtest or the page. The fit has one log-radius factor per corner on top of the reference line, the same for every car, and each team's log μ and log C<sub>L</sub>A. It takes clean-air laps only, and two kinds of data from them: the braking samples below 250 km/h, without the first and last of each braking run, and each lap's lowest speed through each corner, as S3 takes it. Exits are left out. Standard errors are one-step jackknives, over drivers for the line and over corners for grip. Where u is uncertain, its spread is added to the line's width and the field's grip. Three variants: braking and minima together, braking alone, and minima alone.
+
+**Ran.** `PYTHONPATH=src python -m parc_ferme.bench.line_fit out/investigation-2026-12/step7 WORLD 100-199`, 100 races (seeds 100–199) of 11 teams and 50 laps in each of three worlds:
+
+- clean: the cars' line off the sim's by 9.5% per corner (the bench's harsher test of Barcelona's misfit), the same for every car, and nothing else. u = 0.90, and the fit knows it.
+- confounded: the same line error plus every confounder of the grip bench: each driver's own line and grip share, lap-to-lap scatter, compounds, wear, fuel, track evolution, dirty air, traffic and lost samples. u = 0.90, known.
+- u_unknown: as confounded, with u drawn from 0.85–0.95 for each race while the fit assumes 0.90.
+
+The two confounded worlds ran on three processes each; the bench skips a race whose scores exist. Each world's log is in [step7/](../out/investigation-2026-12/step7/). `step7/tables.py` builds [step7/tables.md](../out/investigation-2026-12/step7/tables.md) from the outputs.
+
+Values are in log units, so 0.01 is about 1%. Joint is braking and minima together. A corner's factor is its log-radius against the reference line, its shape is the factor less the mean over corners, and the line's width is that mean. "Against the field" is each team's value less the field's mean. † marks figures that carry the readout error under "What didn't work".
+
+| 95% coverage / z spread | Clean: joint | Clean: braking | Confounded: joint | Confounded: braking | u unknown: joint | u unknown: braking |
+|---|---|---|---|---|---|---|
+| Line shape | 0.13 / 20.3 | 0.35 / 16.2 † | 0.77 / 1.92 | 0.72 / 1.94 † | 0.79 / 1.99 | 0.74 / 2.04 † |
+| Each corner's factor | 0.23 / 8.00 | 0.22 / 1.85 | 0.70 / 1.43 | 0.85 / 1.22 | 0.98 / 0.98 ✓ | 0.99 / 0.98 ✓ |
+| Line width | 0.04 / 20.9 | 0.17 / 11.0 † | 0.37 / 3.01 | 0.73 / 1.96 † | 1.00 / 0.98 ✓ | 1.00 / 0.95 ✓ † |
+| Team μ against the field | 0.94 / 1.07 ✓ | 0.93 / 1.10 ✓ | 0.93 / 1.13 ✓ | 0.93 / 1.08 ✓ | 0.92 / 1.12 ✓ | 0.92 / 1.11 ✓ |
+| Team C<sub>L</sub>A against the field | 0.91 / 1.18 ✓ | 0.93 / 1.10 ✓ | 0.90 / 1.21 ✓ | 0.92 / 1.12 ✓ | 0.90 / 1.19 ✓ | 0.91 / 1.18 ✓ |
+| Field μ | 0.87 / 0.42 | 0.92 / 1.08 ✓ | 0.65 / 1.33 | 0.74 / 1.71 | 0.97 / 0.99 ✓ | 0.98 / 1.00 ✓ |
+| Field C<sub>L</sub>A | 0.57 / 0.43 | 0.97 / 0.91 ✓ | 0.49 / 1.21 | 0.68 / 1.78 | 0.47 / 1.14 | 0.69 / 1.63 |
+
+✓ calibrated.
+
+| RMS error (median SE) | Design spread | Clean: joint | Clean: braking | Confounded: joint | Confounded: braking | u unknown: joint | u unknown: braking |
+|---|---:|---|---|---|---|---|---|
+| Line shape | 0.091 | 0.006 (0.0003) | 0.007 (0.0006) † | 0.008 (0.004) | 0.011 (0.005) † | 0.008 (0.004) | 0.011 (0.005) † |
+| Each corner's factor | 0.095 | 0.004 (0.0004) | 0.003 (0.0006) | 0.008 (0.004) | 0.009 (0.005) | 0.033 (0.032) | 0.033 (0.033) |
+| Line width | 0.026 | 0.006 (0.0003) | 0.006 (0.0006) † | 0.006 (0.002) | 0.007 (0.004) † | 0.032 (0.032) | 0.031 (0.032) † |
+| Team μ against the field | 0.024 | 0.004 (0.0005) | 0.0007 (0.0006) | 0.008 (0.007) | 0.007 (0.007) | 0.008 (0.007) | 0.007 (0.007) |
+| Team C<sub>L</sub>A against the field | 0.038 | 0.011 (0.0015) | 0.002 (0.002) | 0.024 (0.021) | 0.022 (0.021) | 0.024 (0.021) | 0.022 (0.021) |
+| Field μ | — | 0.006 (0.003) | 0.004 (0.002) | 0.010 (0.005) | 0.013 (0.006) | 0.033 (0.033) | 0.034 (0.033) |
+| Field C<sub>L</sub>A | — | 0.020 (0.009) | 0.011 (0.005) | 0.035 (0.015) | 0.033 (0.013) | 0.038 (0.014) | 0.033 (0.012) |
+
+Race by race, team μ against the field is resolved in 72 to 76 of the 100 races of each confounded world, with braking alone or joint, and in 98 to 100 clean races. The line's shape is resolved in none, since it isn't calibrated. The free-u direction is flat, as the physics says: with u freed, the fit's smallest singular value is 7e-5 to 8e-5 of its largest (median), against 1e-2 for the next. A clean race takes 3 s to make and 2 s to fit; a confounded one 4 s and 38 s. [step7/tables.md](../out/investigation-2026-12/step7/tables.md) has every variant, minima alone included, and the per-race verdicts.
+
+**What didn't work.**
+
+- **The line's intervals.** The shape's error is 0.6–1.1% of radius against a 9.1% spread, but its 95% intervals cover the truth 72–79% of the time with confounders and 13–35% in the clean world. The jackknife over drivers sees each driver's scatter, not an error every driver shares, and two such errors show in the clean world. Braking alone puts every corner it fits 0.1–0.5% too wide. The minima add more at the fast corners: in the joint fit the z-scores average 12 to 18 at the six corners taken at 138 km/h or more, 3 to 9 at the three taken at 112–122 km/h, and under 2 in size at the four below 100 km/h. That fits the sim's car slowing on drag past its grip limit in fast corners, which the fit's envelope leaves out (estimated).
+- **The line's width.** With u known, the joint fit's width covers the truth 4% of the time in the clean world and 37% with confounders. With u drawn from 0.85–0.95 and its spread added, it covers the truth, but its standard error, 0.032, is larger than the width's whole design spread of 0.026. The fit can't say how much wider the whole line is, as the physics predicts.
+- **The field's downforce** is biased in every world in the joint fit, with z-scores averaging −1.8 to −2.0 and coverage 0.47–0.57, and with confounders in braking alone too (0.68–0.69). With confounders, minima alone push it the other way, +3.5 to +3.9.
+- **Team downforce against the field** is calibrated in every world with braking, but resolved only in the clean world. With confounders its median SE is 0.021, against the 0.013 the gate needs.
+- **Minima alone** need the fuel burn. At a corner's limit the downforce term is ρC<sub>L</sub>A/(2mg), so at the clean world's fixed fuel a team's downforce trades exactly against an equal shift in every corner's curvature, which changes the shape. The shape's median SE is then 0.91, ten times its spread. With fuel burning, in the confounded worlds, it is 0.010, but its intervals cover 79–81%.
+- **A readout error in the bench.** Braking alone leaves a corner out when it has fewer than 20 braking samples below 250 km/h: the 167 km/h corner in 69 of 100 clean races and 73 of 100 confounded ones, the 194 km/h corner in 7 and 10. The fit holds that corner at the reference line, but the shape and width readouts still average over all 13 corners. That puts the left-out corner's true offset, about 0.007 after dividing by 13, into every corner's shape and the width, where the jackknife can't see it. Each corner's factor and the joint fit are unaffected.
+
+**Open.**
+
+- Exits aren't in the fit, so step 5's question stays open for the exits: whether the drivers' path keeps turning past the apex, or the car has grip on the exits that the drivers don't use.
+- Whether the fast corners' bias is the car slowing past its grip limit: not measured corner by corner against the sim.
+
+**Proposal, not applied.** Fit Barcelona's corner factors from braking samples and corner minima, jointly with each team's grip, as step 5 proposed, and read only their shape, each corner against the others. Their width moves with u, which brake work can't pin down at Barcelona (step 4). Quote the shape without intervals, since no world calibrates its intervals, and take each team's grip against the field from braking alone, where it is calibrated in every world. Average the bench's readouts over the fitted corners only before using braking alone for the shape. I'd act on the shape fit, because on the bench the joint fit recovers every corner's shape to 0.6–0.8% of radius whatever the confounders, while T7's factor of 1.33 is 0.29 in log radius. Barcelona's feed doesn't come from the fit's own model, so its errors will be larger (estimated).
