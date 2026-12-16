@@ -494,7 +494,7 @@ Above 175 km/h the drivers brake harder than the fitted car can at full grip. Be
 |---|---|---|---|---|---|---|
 | Line shape, step 7 | 0.13 / 20.3 (0.006) | 0.35 / 16.2 (0.007) | 0.77 / 1.92 (0.008) | 0.72 / 1.94 (0.011) | 0.79 / 1.99 (0.008) | 0.74 / 2.04 (0.011) |
 | Line shape, fixed | 0.15 / 5.64 (0.003) | 0.70 / 1.86 (0.002) | 0.87 / 1.30 (0.006) | 0.90 / 1.18 (0.007) ✓ | 0.87 / 1.33 (0.006) | 0.90 / 1.19 (0.007) ✓ |
-| Line width, step 7 | 0.04 / 20.9 (0.006) | 0.17 / 11.0 (0.006) | 0.37 / 3.01 (0.006) | 0.73 / 1.96 (0.007) | 1.00 / 0.98 (0.032) ✓ | 1.00 / 0.95 (0.031) ✓ |
+| Line width, step 7 | 0.04 / 20.9 (0.005) | 0.17 / 11.0 (0.006) | 0.37 / 3.01 (0.006) | 0.73 / 1.96 (0.007) | 1.00 / 0.98 (0.032) ✓ | 1.00 / 0.95 (0.031) ✓ |
 | Line width, fixed | 0.04 / 3.50 (0.003) | 0.12 / 1.64 (0.002) | 0.42 / 1.08 (0.005) | 0.87 / 1.02 (0.005) | 0.99 / 0.98 (0.033) ✓ | 1.00 / 0.97 (0.032) ✓ |
 
 With the readout fixed, braking alone's shape is calibrated with confounders, and resolved in all 100 races of both confounded worlds, where step 7 resolved it in none. The joint fit's isn't, at 87% coverage. The clean world's intervals stay too narrow, as step 7 found. None of this carries over to Barcelona's feed: there braking alone and minima alone disagree by 0.26–0.28 at T9 and T10, about 50 times the bench's median standard error of 0.005, so the feed breaks the model the intervals rest on.
