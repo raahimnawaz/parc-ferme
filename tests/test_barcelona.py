@@ -211,6 +211,22 @@ def test_straight_replay_keeps_brake_entry_exit_work_and_battery_budget():
         fit_race_model(None, None, pd.DataFrame({"split": ["driver"]}), None)
 
 
+def test_revised_path_recovers_only_from_the_rear_axle():
+    from parc_ferme.sim.barcelona import BarcelonaPath
+    from parc_ferme.sim.lapsim import RaceLoads
+
+    line, _ = rounded_rectangle()
+    path = BarcelonaPath([line.length], [line.length], [0., line.length/2], [0., 0.], 1.)
+    cal = BarcelonaCalibration(1.55, 3.7, 1.15, {}, 6., .002, .9, path)
+    args = (line, np.abs(line.kappa) < 1e-3, "field", 6., 28.)
+    car = cal.car("field", 6., 28.)
+    for revision in ("distance", "fixed"):
+        tr = cal.lap(*args, revision=revision).trace
+        assert (tr.regen_kw > 0).any()
+        assert (tr.regen_kw <= car.regen_eff*(1-RaceLoads.front_share)*tr.wheel_brake_kw + 1e-9).all()
+    assert cal.lap(*args, revision="original").harvest_mj > cal.lap(*args, revision="distance").harvest_mj
+
+
 def test_stint_pace_uses_training_support_and_transfers_to_unseen_drivers(tmp_path):
     from parc_ferme.sim.barcelona_pace import PaceModel, fit
 

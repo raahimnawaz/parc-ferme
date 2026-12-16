@@ -147,8 +147,7 @@ def draw(folder):
 # can't separate.
 CHANGES = {"utilisation +0.05": ("utilisation 0.95", "utilisation 0.85", .5),
            "wings 0.4 s": ("wings 0.4 s", "revised", 1.),
-           "wings 0.4 s, same energy": ("wings 0.4 s, same energy", "revised", 1.),
-           "rear-axle recovery": ("only rear_recovery", "revised", 1.)}
+           "wings 0.4 s, same energy": ("wings 0.4 s, same energy", "revised", 1.)}
 
 
 def spread(x):
