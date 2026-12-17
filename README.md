@@ -165,6 +165,14 @@ Models and roadmap steps share one numbering, S1 to S15, in build order.
 
 On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the public line used everywhere else. T9 and full-lap time both moved closer to telemetry on 84 of the same 103 laps. Shortening the joins to 40 m reversed the average gain. [Full-lap comparison](docs/barcelona-paired-draws.md#full-lap-with-the-searched-line-through-t9)
 
+**Car systems pages (Barcelona).** A new debrief workspace, designed and not yet built: a top-down car that plays
+through a real lap above Loads, Brakes, Tyres and Power unit panels. The feed has no suspension, wheel-load, brake or
+tyre-temperature channels, so it shows units the feed can bound: wheel loads in kN, front-disc heat in MJ, g, and
+grip used as a share of the team's fitted grip, each as a band with its assumptions named. Grip used is shown for the
+whole car, since the feed can't see how it splits between the axles. Before the page, the steps that turn measured
+channels into loads, grip used and disc heat must recover the sim's own laps within tolerances set before the run.
+Tyre temperature waits on S8 and a bench. [Design](docs/car-systems.md)
+
 ### Drag and battery validation across circuits
 
 On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
