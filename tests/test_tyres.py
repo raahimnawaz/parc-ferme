@@ -9,8 +9,8 @@ from parc_ferme.bench.phase_stints import interval_scores
 from parc_ferme.bench.tyres import generate
 from parc_ferme.core.track import FEED_UNITS_PER_M
 from parc_ferme.models.track_traffic import corner_gaps
-from parc_ferme.sim.stint import HORIZON, Response, change_scores, forecast, prepare, traffic_check
-from parc_ferme.sim.stint_comparison import compare
+from parc_ferme.sim.stint import HORIZON, Response, change_scores, forecast, pace_change, prepare, traffic_check
+from parc_ferme.sim.stint_comparison import compare, pace_prediction, pooled_change
 
 
 def test_gap_uses_previous_physical_passage_for_leader():
@@ -204,6 +204,30 @@ def test_phase_forecast_can_issue_before_the_knot_on_an_unseen_compound(resolve_
     unsupported, _, measured = compare(panel, future, response, dirty, shares, phases.iloc[:0], None, None)
     assert measured == 0
     np.testing.assert_array_equal(unsupported["phases"], preds["pooled"])
+
+
+@pytest.mark.parametrize("levels_off", [True, False])
+def test_tyre_age_term_flattens_wear_that_levels_off_without_flattening_straight_wear(levels_off):
+    loss = (lambda age: .2*np.minimum(age, 8)) if levels_off else (lambda age: .1*age)
+    rng = np.random.default_rng(3)
+    rows = []
+    for i, driver in enumerate(["AAA", "BBB", "CCC", "DDD", "EEE", "FFF"]):
+        for lap in range(2, 15):
+            time = 80 + .3*i + loss(lap - 1) + rng.normal(0, .05)
+            rows.append({"driver": driver, "team": "ABC"[i//2], "driver_number": i + 1, "compound": "MEDIUM",
+                         "lap_number": lap, "tyre_age": lap - 1, "s1": .3*time, "s2": .4*time, "s3": .3*time,
+                         "gap_c1": 5., "gap_c2": 5., "grip": -loss(lap - 1)/45 + rng.normal(0, .001)})
+    panel = pd.DataFrame(rows)
+    future = pd.DataFrame({"driver": "AAA", "compound": "MEDIUM", "lap_number": 15 + np.arange(HORIZON),
+                           "tyre_age": np.arange(HORIZON)})
+    truth = pace_change(future.lap_number, loss(future.tyre_age))
+    forecasts = (pace_prediction(panel, future, pd.Series([.2, .5], index=[1, 2])),
+                 pooled_change(panel, future, Response(-45., -12., 0., 1., 800.), panel.grip))
+    for forecast_laps in forecasts:
+        change = pace_change(future.lap_number, forecast_laps)
+        # A straight line through these laps reads the levelling wear 0.4-0.5 s high. Straight wear is read
+        # low, by 0.6-0.8 s here (the measured cost of the break), but not flattened.
+        assert abs(change - truth) < .3 if levels_off else change > .5*truth
 
 
 def test_phase_audit_keeps_unbounded_fits_in_the_calibration_and_audit_counts():
