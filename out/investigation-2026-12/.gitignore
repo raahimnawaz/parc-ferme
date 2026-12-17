@@ -1,0 +1,5 @@
+# The data files live under the tag energy-split-pre-rebase, at these paths. See docs/investigation-2026-12.md.
+*.csv
+*.npz
+*.pkl
+*.json

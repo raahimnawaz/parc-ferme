@@ -1,0 +1,129 @@
+clean seed 100: race 6 s, fits 3 s
+clean seed 101: race 7 s, fits 4 s
+clean seed 102: race 6 s, fits 3 s
+clean seed 103: race 10 s, fits 3 s
+clean seed 104: race 7 s, fits 3 s
+clean seed 105: race 6 s, fits 3 s
+clean seed 106: race 6 s, fits 3 s
+clean seed 107: race 6 s, fits 4 s
+clean seed 108: race 8 s, fits 3 s
+clean seed 109: race 7 s, fits 3 s
+clean seed 110: race 5 s, fits 3 s
+clean seed 111: race 6 s, fits 3 s
+clean seed 112: race 6 s, fits 3 s
+clean seed 113: race 6 s, fits 3 s
+clean seed 114: race 10 s, fits 4 s
+clean seed 115: race 6 s, fits 7 s
+clean seed 116: race 7 s, fits 3 s
+clean seed 117: race 6 s, fits 3 s
+clean seed 118: race 6 s, fits 3 s
+clean seed 119: race 6 s, fits 2 s
+clean seed 120: race 6 s, fits 3 s
+clean seed 121: race 5 s, fits 3 s
+clean seed 122: race 5 s, fits 3 s
+clean seed 123: race 5 s, fits 3 s
+clean seed 124: race 5 s, fits 3 s
+clean seed 125: race 5 s, fits 6 s
+clean seed 126: race 6 s, fits 3 s
+clean seed 127: race 10 s, fits 3 s
+clean seed 128: race 10 s, fits 3 s
+clean seed 129: race 6 s, fits 3 s
+clean seed 130: race 7 s, fits 4 s
+clean seed 131: race 6 s, fits 3 s
+clean seed 132: race 6 s, fits 3 s
+clean seed 133: race 5 s, fits 4 s
+clean seed 134: race 6 s, fits 4 s
+clean seed 135: race 5 s, fits 3 s
+clean seed 136: race 6 s, fits 4 s
+clean seed 137: race 5 s, fits 3 s
+clean seed 138: race 6 s, fits 3 s
+clean seed 139: race 8 s, fits 3 s
+clean seed 140: race 6 s, fits 8 s
+clean seed 141: race 5 s, fits 3 s
+clean seed 142: race 10 s, fits 4 s
+clean seed 143: race 7 s, fits 4 s
+clean seed 144: race 6 s, fits 3 s
+clean seed 145: race 5 s, fits 3 s
+clean seed 146: race 5 s, fits 3 s
+clean seed 147: race 5 s, fits 3 s
+clean seed 148: race 6 s, fits 3 s
+clean seed 149: race 8 s, fits 3 s
+clean seed 150: race 9 s, fits 4 s
+clean seed 151: race 5 s, fits 7 s
+clean seed 152: race 5 s, fits 3 s
+clean seed 153: race 6 s, fits 5 s
+clean seed 154: race 9 s, fits 3 s
+clean seed 155: race 10 s, fits 3 s
+clean seed 156: race 6 s, fits 3 s
+clean seed 157: race 6 s, fits 3 s
+clean seed 158: race 7 s, fits 3 s
+clean seed 159: race 5 s, fits 3 s
+clean seed 160: race 5 s, fits 3 s
+clean seed 161: race 5 s, fits 3 s
+clean seed 162: race 5 s, fits 3 s
+clean seed 163: race 5 s, fits 5 s
+clean seed 164: race 5 s, fits 3 s
+clean seed 165: race 7 s, fits 2 s
+clean seed 166: race 7 s, fits 3 s
+clean seed 167: race 5 s, fits 5 s
+clean seed 168: race 5 s, fits 3 s
+clean seed 169: race 10 s, fits 3 s
+clean seed 170: race 5 s, fits 3 s
+clean seed 171: race 5 s, fits 3 s
+clean seed 172: race 5 s, fits 2 s
+clean seed 173: race 4 s, fits 2 s
+clean seed 174: race 4 s, fits 2 s
+clean seed 175: race 4 s, fits 2 s
+clean seed 176: race 4 s, fits 2 s
+clean seed 177: race 4 s, fits 2 s
+clean seed 178: race 4 s, fits 2 s
+clean seed 179: race 4 s, fits 3 s
+clean seed 180: race 4 s, fits 3 s
+clean seed 181: race 4 s, fits 2 s
+clean seed 182: race 4 s, fits 2 s
+clean seed 183: race 4 s, fits 3 s
+clean seed 184: race 5 s, fits 3 s
+clean seed 185: race 4 s, fits 3 s
+clean seed 186: race 4 s, fits 3 s
+clean seed 187: race 5 s, fits 2 s
+clean seed 188: race 4 s, fits 3 s
+clean seed 189: race 5 s, fits 3 s
+clean seed 190: race 4 s, fits 2 s
+clean seed 191: race 4 s, fits 2 s
+clean seed 192: race 4 s, fits 2 s
+clean seed 193: race 4 s, fits 3 s
+clean seed 194: race 4 s, fits 3 s
+clean seed 195: race 5 s, fits 3 s
+clean seed 196: race 5 s, fits 2 s
+clean seed 197: race 5 s, fits 2 s
+clean seed 198: race 5 s, fits 3 s
+clean seed 199: race 4 s, fits 3 s
+clean: 100 races
+       variant  quantity    n  mean_z   sd_z  cover_68  cover_95 calibrated  median_se  rms_error  design_sd resolved
+braking+minima      line 1288  8.6182 8.0028    0.1289    0.2298      False     0.0004     0.0040     0.0950     True
+braking+minima     shape 1288  0.0192 5.6357    0.0854    0.1483      False     0.0003     0.0030     0.0913     True
+braking+minima     scale  100  9.1337 3.4988    0.0200    0.0400      False     0.0003     0.0026     0.0263     True
+braking+minima    mu_rel 1100 -0.0657 1.0748    0.6627    0.9391       True     0.0005     0.0037     0.0238     True
+braking+minima  mu_field  100  1.4674 0.4174    0.1000    0.8700      False     0.0032     0.0059        NaN    False
+braking+minima   cla_rel 1100  0.0838 1.1779    0.6355    0.9109       True     0.0015     0.0110     0.0381     True
+braking+minima cla_field  100 -1.9546 0.4304    0.0000    0.5700      False     0.0092     0.0204        NaN    False
+       braking      line 1224  3.1720 1.8456    0.0972    0.2165      False     0.0006     0.0031     0.0950     True
+       braking     shape 1224 -0.2856 1.8624    0.3905    0.6969      False     0.0006     0.0020     0.0913     True
+       braking     scale  100  3.5322 1.6380    0.0800    0.1200      False     0.0006     0.0024     0.0263     True
+       braking    mu_rel 1100  0.0001 1.1013    0.6882    0.9255       True     0.0006     0.0007     0.0238     True
+       braking  mu_field  100 -0.5662 1.0775    0.6800    0.9200       True     0.0020     0.0040        NaN    False
+       braking   cla_rel 1100 -0.0001 1.0967    0.6891    0.9291       True     0.0018     0.0022     0.0381     True
+       braking cla_field  100 -0.1017 0.9108    0.7300    0.9700       True     0.0049     0.0106        NaN    False
+        minima      line    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima     shape 1288  0.0085 0.1478    0.9992    0.9992       True     0.9112     0.0495     0.0913    False
+        minima     scale    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima    mu_rel 1100 -0.0796 1.1447    0.6109    0.9218       True     0.0013     0.0070     0.0238     True
+        minima  mu_field    0     NaN    NaN       NaN       NaN        NaN        NaN        NaN        NaN      NaN
+        minima   cla_rel 1100  0.0086 0.1663    0.9936    1.0000       True     0.6407     0.0523     0.0381    False
+        minima cla_field  100  0.0131 0.0653    1.0000    1.0000       True    20.4623     0.4853        NaN    False
+                   rows  braking_rows  minima_rows  corners_fitted  rms_kph  minima_mean_resid_kph  braking_mean_resid_kph  nfev  seconds
+variant                                                                                                                                  
+braking         45729.5       45729.5          0.0            12.0    1.150                    NaN                  -0.000  21.0    0.973
+braking+minima  59703.5       45729.5      14014.0            13.0    1.043                   0.08                  -0.024  21.0    1.317
+minima          14014.0           0.0      14014.0            13.0    0.528                  -0.00                     NaN  18.0    0.585
+with u free, smallest/largest singular value: median 6.89e-05, next 9.91e-03

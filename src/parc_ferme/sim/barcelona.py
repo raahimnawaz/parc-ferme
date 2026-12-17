@@ -18,7 +18,7 @@ BACKTEST_DIR = REPORTS / str(RACE) / "lap_backtest"
 FIELD_DIR = REPORTS / str(RACE) / "stint_field"
 BURN_KG_PER_LAP = .976
 SHOWCASE = ("HAM", 44)
-RACE_FACTORS = frozenset(("weather", "traffic", "fuel_burn", "rear_recovery", "limit_deploy", "cool_discs"))
+RACE_FACTORS = frozenset(("weather", "traffic", "fuel_burn", "limit_deploy", "cool_discs"))
 REVISIONS = ("original", "blend", "distance", "fixed", "race", "calibrated")
 CONDITIONED = frozenset(("race", "calibrated"))
 # Backtest models as (tyre wear, braking limit, revision).
@@ -30,6 +30,12 @@ VARIANTS = {"current": (False, False, "original"), "tyres": (True, False, "origi
 def fuel(lap_number):
     """Shared S7 declining-load scenario, kg at the start of the lap."""
     return race_fuel(lap_number, BURN_KG_PER_LAP)
+
+
+def revised_loads(car, steps):
+    """The revised path's loads: constant mass, and recovery from the rear axle's share of the braking alone, since
+    the MGU-K drives only the rear axle."""
+    return RaceLoads(np.full_like(steps, car.mass), limit_deploy=False, cool_discs=False)
 
 
 @dataclass(frozen=True)
@@ -89,7 +95,7 @@ class BarcelonaCalibration:
         if self.path is not None and revision in {"distance", "fixed", *CONDITIONED}:
             line, steps = self.path.apply(line, curvature=revision != "distance")
         model = BrakingModel(self.brake_utilisation, dc_cap=True) if braking else BrakingModel()
-        loads = None
+        loads = None if steps is None else revised_loads(car, steps)
         if revision in CONDITIONED:
             if conditions is None or self.path is None or self.traffic_loss is None:
                 raise ValueError("race replay requires fitted traffic, a revised path and observed lap conditions")
@@ -113,8 +119,7 @@ class BarcelonaCalibration:
                 order = np.argsort(s)
                 mid_distance = np.cumsum(steps[order]) - .5*steps[order]
                 mass[order] -= min(fuel_kg, BURN_KG_PER_LAP)*mid_distance/steps.sum()
-            loads = RaceLoads(mass, rear_recovery="rear_recovery" in factors, limit_deploy="limit_deploy" in factors,
-                              cool_discs="cool_discs" in factors)
+            loads = RaceLoads(mass, limit_deploy="limit_deploy" in factors, cool_discs="cool_discs" in factors)
         return line, car, model, steps, loads
 
     def lap(self, line, zones, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,

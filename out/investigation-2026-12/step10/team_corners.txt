@@ -1,0 +1,17 @@
+Revised path, corner sections summed, held-out laps, each team less the other teams [s], mean (min to max) over the draws; beside braking-alone minus minima-alone team log mu:
+
+                 laps   drivers  corner_excess_s  excess_min  excess_max  braking_minus_minima_mu
+team                                                                                             
+Alpine             80  COL, GAS            0.283       0.266       0.295                   -0.072
+Racing Bulls       78  LAW, LIN           -0.193      -0.224      -0.173                   -0.053
+Haas F1 Team       21  BEA, OCO           -0.003      -0.034       0.034                   -0.031
+Mercedes           76  ANT, RUS           -1.022      -1.049      -0.979                   -0.029
+Cadillac           20       PER            0.093       0.055       0.127                   -0.027
+Red Bull Racing    24  HAD, VER            0.682       0.660       0.703                   -0.022
+Williams            6  ALB, SAI            0.514       0.473       0.543                    0.003
+Ferrari            76  HAM, LEC            0.295       0.273       0.330                    0.068
+McLaren            47  NOR, PIA            0.598       0.579       0.609                    0.073
+Audi               31  BOR, HUL            0.589       0.571       0.614                    0.091
+Aston Martin       34       ALO           -0.706      -0.737      -0.663                      NaN
+
+rank correlation over 10 teams: 0.697

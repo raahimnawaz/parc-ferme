@@ -15,7 +15,7 @@ from .race_conditions import WEATHER
 FACTORS = {"baseline": "Revised path alone", "air_temperature": "Air temperature", "pressure": "Air pressure",
            "humidity": "Humidity", "weather": "All weather inputs", "traffic": "Corner traffic",
            "fuel_burn": "Fuel burn within lap", "limit_deploy": "Deployment power limit",
-           "rear_recovery": "Rear-axle recovery limit", "cool_discs": "Front-disc cooling", "all": "All together"}
+           "cool_discs": "Front-disc cooling", "all": "All together"}
 
 
 def single_factor_runs(model, cal, test, inputs, weather, windows):

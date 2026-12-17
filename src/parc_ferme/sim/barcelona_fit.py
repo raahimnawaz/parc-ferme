@@ -10,7 +10,7 @@ from ..laps import thirds
 from ..models.grip import WINDOW, corner_minima
 from ..models.state import MAX_GAP_S
 from ..telemetry import placed_samples
-from .barcelona import BarcelonaPath, fuel
+from .barcelona import BarcelonaPath, fuel, revised_loads
 from .barcelona_sections import LAP, SET, gate_times, section_gates, section_observations
 from .lapsim import BrakingModel, deploy_threshold, simulate
 
@@ -80,11 +80,13 @@ def fit_path(session, model, cal, train):
     car = cal.car(None, cal.reference_age, float(np.median(fuel(train.lap_number))))
     brakes = BrakingModel(cal.brake_utilisation, dc_cap=True)
     _, steps = path.apply(line, curvature=False)
-    v_star = deploy_threshold(line, car, model.zones, step_m=steps, braking_model=brakes)
+    loads = revised_loads(car, steps)
+    v_star = deploy_threshold(line, car, model.zones, step_m=steps, braking_model=brakes, loads=loads)
 
     def predict_change(params):
         revised, _ = replace(path, log_curvature_scale=params.tolist()).apply(line)
-        return features(simulate(revised, car, model.zones, v_star, step_m=steps, braking_model=brakes).trace)
+        return features(simulate(revised, car, model.zones, v_star, step_m=steps, braking_model=brakes,
+                                 loads=loads).trace)
 
     original = predict_change(np.zeros(len(numbers)))
     # Balance typical local timing and minimum-speed errors and shrink poorly constrained corrections toward zero.

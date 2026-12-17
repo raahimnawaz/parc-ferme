@@ -1,0 +1,9 @@
+backtest utilisation 0.90 T1 3.81 T1 peak 4.48 T4 3.36 T4 peak 3.76 T10 3.56 T10 peak 3.96
+backtest_1 utilisation 0.90 T1 3.68 T1 peak 4.50 T4 3.42 T4 peak 3.84 T10 3.59 T10 peak 4.07
+backtest_2 utilisation 0.85 T1 3.47 T1 peak 4.23 T4 3.28 T4 peak 3.64 T10 3.42 T10 peak 3.83
+backtest_3 utilisation 0.85 T1 3.62 T1 peak 4.41 T4 3.36 T4 peak 3.82 T10 3.54 T10 peak 4.00
+backtest_4 utilisation 0.85 T1 3.64 T1 peak 4.33 T4 3.31 T4 peak 3.76 T10 3.48 T10 peak 3.89
+backtest_5 utilisation 0.90 T1 3.73 T1 peak 4.52 T4 3.43 T4 peak 3.87 T10 3.62 T10 peak 4.06
+backtest_6 utilisation 0.85 T1 3.66 T1 peak 4.50 T4 3.36 T4 peak 3.84 T10 3.58 T10 peak 4.01
+backtest_7 utilisation 0.90 T1 3.69 T1 peak 4.41 T4 3.41 T4 peak 3.81 T10 3.56 T10 peak 3.97
+exit 0

@@ -1,0 +1,6 @@
+               laps  slowing  worst_drop  edge_past_apex_min  edge_past_apex_max   gain  deploy_kw  throttle
+split  corner                                                                                               
+driver 3       2232      502        0.30               51.99               53.60  41.23     168.99     78.12
+       9       2232     1394        0.56               53.46               55.78  43.87     205.83     78.64
+stint  3       1560      373        0.30               51.99               53.60  41.38     168.34     77.48
+       9       1560      972        0.56               53.46               55.78  44.02     204.71     78.07

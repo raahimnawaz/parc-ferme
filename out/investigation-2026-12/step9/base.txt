@@ -1,0 +1,84 @@
+## backtest
+
+Mean signed error per lap on unseen drivers [s], prediction minus measured:
+
+        err_fixed  err_race  err_pace
+driver                               
+ALO        -2.142    -1.185    -0.339
+ANT        -1.736    -0.729    -0.486
+GAS        -0.678     0.301     0.520
+HAM        -0.422     0.371     0.517
+HUL        -0.279     1.024     1.692
+LIN        -1.024    -0.179     0.210
+
+Race-condition terms per lap, each alone minus the revised path [s], all held-out laps:
+
+factor           all  fuel_burn  limit_deploy  rear_recovery  traffic  weather
+who                                                                           
+BOR            0.758     -0.012        -0.015          0.879   -0.085   -0.017
+HUL            1.303     -0.011        -0.014          0.851    0.473    0.008
+everyone else  0.875     -0.011        -0.016          0.915   -0.009   -0.006
+
+Revised path's section error [s] (BOR: his held-out stint; everyone else: all other held-out laps):
+
+who                    BOR    HUL  everyone else
+section                                         
+Start to T1 braking  0.326  0.436          0.287
+T1–T3                0.371  0.157          0.032
+Approach to T4      -0.182 -0.256         -0.221
+T4                   0.353  0.164          0.100
+T5–T6                0.189 -0.001         -0.065
+T7–T8                0.050 -0.163         -0.037
+T9                  -0.099 -0.128         -0.214
+Back straight       -0.036 -0.163         -0.083
+T10–T12              0.413  0.178          0.047
+T13–T14             -0.363 -0.393         -0.532
+Run to finish       -0.046 -0.111         -0.069
+
+Excess over everyone else [s]: {'HUL': {'corners': 0.484, 'straights': -0.008}, 'BOR': {'corners': 1.583, 'straights': 0.148}}
+
+Stint-pace term on unseen drivers, by feature [s]:
+
+       age  compound  driver  intercept  opening  race progress  total
+ALO -0.015     0.065     0.0      0.533    0.244          0.019  0.846
+ANT  0.015    -0.003     0.0      0.533    0.049         -0.352  0.242
+GAS  0.009     0.006     0.0      0.533    0.046         -0.375  0.219
+HAM -0.024    -0.003     0.0      0.533    0.040         -0.400  0.146
+HUL -0.053    -0.047     0.0      0.533    0.081          0.153  0.668
+LIN  0.015     0.035     0.0      0.533    0.170         -0.365  0.389
+
+Last lap scored: {'ALO': 37, 'ANT': 61, 'GAS': 65, 'HAM': 66, 'HUL': 28, 'LIN': 65}
+Median corner gap to the car ahead, unseen drivers [s]: {'ALO': 2.42, 'ANT': 1.54, 'GAS': 1.5, 'HAM': 2.97, 'HUL': 0.64, 'LIN': 3.17}
+
+Revised path's error per second of traffic term, within stints, tyre age held [s/s]:
+
+    draw              set  coefficient    se  laps
+backtest     all held-out       -1.092 0.153   493
+backtest unseen minus HUL       -0.702 0.170   254
+backtest              HUL        1.363 0.317    25
+
+Over the draws, mean (min to max): {'HUL': '+1.420 (+1.363 to +1.449)', 'all held-out': '-1.100 (-1.110 to -1.077)', 'unseen minus HUL': '-0.691 (-0.703 to -0.671)'}
+
+Start to T1 braking: revised path's error by the gap at T14, within each driver [s]:
+
+         size   mean    sem
+gap_t14                    
+<0.5       19  0.170  0.043
+0.5-1      70  0.069  0.023
+1-1.5      68 -0.004  0.016
+1.5-2.5   107 -0.020  0.020
+>2.5      229 -0.025  0.010
+
+Over the draws, mean by gap: {'<0.5': 0.17, '0.5-1': 0.072, '1-1.5': -0.001, '1.5-2.5': -0.019, '>2.5': -0.028} range: 0.006
+
+Back straight: revised path's error by the gap at T9, within each driver [s]:
+
+         size   mean    sem
+gap_t9                     
+<0.5       12 -0.023  0.025
+0.5-1      88 -0.033  0.009
+1-1.5      57  0.013  0.011
+1.5-2.5   114  0.023  0.009
+>2.5      222  0.000  0.008
+
+Over the draws, mean by gap: {'<0.5': -0.021, '0.5-1': -0.033, '1-1.5': 0.014, '1.5-2.5': 0.023, '>2.5': -0.001} range: 0.004

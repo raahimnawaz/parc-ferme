@@ -36,7 +36,7 @@ A weighted average of the two previous Hamilton predictions would still have bee
 
 The speed traces also showed that the simulated path was short. Between each pair of fixed position gates, I integrated car speed over time, took the median within each training set, then the median across sets. That raised the modelled distance from **4,567.5 to 4,622.7 m**. The largest addition was about 26 m through T10–T12. T1–T3 gained 12.5 m. The solver now uses the measured segment distances for acceleration, braking, grade and energy as well as time.
 
-Distance explained part of the gap. I fitted one smoothly interpolated curvature multiplier per corner to the remaining training-section time and corner minimum-speed errors after accounting for team, fuel and tyre age. The largest increases in effective curvature were about 30% at T2 and 31% at T8. These parameters describe the corner demand seen by the point-mass model. Telemetry alone cannot separate a different driving line from grip utilisation or race management.
+Distance explained part of the gap. I fitted one smoothly interpolated curvature multiplier per corner to the remaining training-section time and corner minimum-speed errors after accounting for team, fuel and tyre age. The largest increases in effective curvature were about 30% at T2 and 31% at T8. These parameters describe the corner demand seen by the point-mass model. Telemetry alone cannot separate a different driving line from grip utilisation or race management. On the S1 lines, Turn 7's factor (1.33 over the eight draws) stands in for the sim's run out of the corner, not the corner itself: set back to 1, the race replay's minimum there is 1.5 km/h above the unseen drivers' (−3.1 to +8.1) and T7–T8 runs 0.57 s fast ([energy split, step 5](../barcelona-energy-split.md#5-the-leftover-gaps-at-turns-3-and-9)).
 
 | Model stage | HAM 44 prediction | Held-out driver lap MAE | Held-out stint lap MAE |
 |---|---:|---:|---:|
@@ -208,6 +208,8 @@ One draw each, in the default sweep order. Errors are mean signed error, sim min
 | `57df205` | S1 | 1.75, 2.67 m² | −1.43 s | −1.04 s (1.222 s) | 0.80 m² |
 
 `b024d9d`, the last commit before the split change, reproduces `099b240` exactly, and `3184a85` reproduces `6ff91f4`. The small error on the 12-03 page came from a field car with ClA 6.4 m², fitted on the same over-long track, not from a path anchored to the lap clock. The drag fit has sat at one edge of its grid since 12-03, at the bottom before the split change and at the top after it.
+
+How these clocks compare with a naive clock, and whether the fast bias and the main-straight deficit are one battery-allocation error, is in [the energy split](../barcelona-energy-split.md).
 
 ## Reproduce
 
