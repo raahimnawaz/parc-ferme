@@ -393,9 +393,50 @@ two standard errors either way and mu refitted, Piastri's stays within 2.86–3.
 the grip weight but lowers the lap-time response. No fix to S1 follows, and the old lead shouldn't be restored.
 What the old car partly masked is that both forecasts read more than twice the real early slowdown: on the 8 stints
 with full timing the median forecast is 2.96 s pooled (2.10 s with S1 undone) and 3.23 s for pace alone, against
-1.34 s measured. That is the next trace. A first check, not yet run: whether the sim's response times the panel's
-grip trend reproduces the pre-stop laps' own lap-time trend. Until then the pooled fit's early-stop forecasts
-shouldn't join the page.
+1.34 s measured. Until that is fixed the pooled fit's early-stop forecasts shouldn't join the page.
+
+**Both forecasts read over twice the early slowdown because each fresh set's fast early loss levels off.** The
+trace (16 December, from the backtest's own inputs at all 47 stops) found that neither forecast misreads the laps
+before the stop. Over the 17 early stops those laps rise a median 3.37 s within each driver, in the slowdown's own
+units (the fitted slope over 19 laps). Pace alone fits 2.87 s of that and forecasts 3.22 s for the new set: its
+tyre-age term gives 3.02 s, the hard tyre's own slope 0.18 s and the race-lap term 0.03 s. The corner speeds times
+the sim's lap-time response, less the fuel burnt, give 2.68 s (2.44 s as fitted), so they see about four-fifths of
+the rise, and the pooled fit forecasts 2.94 s: tyre terms 3.27 s, track terms 0.22 s and fuel −0.44 s (medians,
+which don't add).
+
+The rise doesn't carry over to the new set because it isn't a straight line. Each fresh set loses pace fast for
+about 9 laps and then levels off. On the first sets (medium and soft from the start) lap times rise 1.57 s from age
+1 to age 9, 0.20 s a lap (medians against each set's laps at ages 3–5), and then barely move: −0.01 s a lap within
+driver over laps 10–16. On the hard sets the early stoppers put on they rise 1.05 s over ages 1–10, 0.12 s a lap,
+and about 0.03 s a lap from there to age 20. The fast phase follows the set, not the race: over the same race laps
+13–22 the 17 fresh second sets slowed 0.094 s a lap and the three first sets still running 0.051 s a lap. It isn't
+traffic, since a driver's slope over laps 2–10 doesn't follow their gap to the car ahead (correlation 0.05 over 20
+drivers), and it isn't the track, which held at 49–51 °C. At the start it ran at the same rate on all three
+compounds over laps 2–12: hard 0.20 ± 0.04 s a lap (Alonso's and Stroll's 14 laps), medium 0.19 and soft 0.21.
+Friday's FP2 long runs show the same shape on sets that were mostly already used: 0.30 s a lap over a run's first
+nine laps, then −0.02 s a lap (7 runs; only 21 laps from the ninth on). A set heating up through its first laps
+would behave like this, but the public feed carries no tyre temperatures, so that cause is an inference, not a
+measurement.
+
+Before an early stop 77–94% of the laps come from that fast phase, so a tyre-age term that is one straight line
+takes its slope, and both forecasts carry it across all 19 laps of the new set. At the later stops the laps include
+whole sets with their level phase, and a negative race-lap term (−0.87 s for pace alone and −0.86 s of track terms
+pooled, medians over the 16 later stops onto hards) offsets part of the same steep age slope (3.08 s). That is why
+the later forecasts miss by less: pooled +0.23 s and pace alone +0.53 s, medians over 13 timed stints.
+
+A tyre-age term that may change slope once removes most of the early overshoot (a diagnostic on scratch copies, not
+applied). With the break placed where each stop's own pre-stop laps fit best, searched over 4–12 laps, it lands at
+9 laps at 16 of the 17 early stops for pace alone and at 15 for the pooled fit. The early median forecast then
+falls from 3.22 to 2.01 s for pace alone and from 2.94 to 1.87 s pooled, and the median miss on the 8 timed early
+stints from +1.87 to +0.60 s and from +1.58 to +0.42 s. Seven of the eight improve under both; Ocon's real 3.23 s
+is now read 1.15 s low by pace alone and 1.27 s low pooled. At the 13 timed later stints it barely moves (pace
+alone +0.53 to +0.46 s, pooled +0.23 to +0.24 s). Breaks fixed at 6, 8, 10 or 12 laps give early medians of
+1.80–2.64 s. What remains early, about 0.4–0.6 s, fits the hard sets' gentler fast phase (0.12 against 0.20 s a
+lap); that split is an estimate. Proposed fix, for the owner's go: give both forecasts this two-phase tyre-age
+term, with its break chosen from the laps before each stop, in the S6 code and not in `pit_exit.design`, which the
+live pit-exit forecast shares. The idea came from this race's own laps after the stops, so its 8 early stints can
+check it but not choose it. FP2 is the only independent sign so far, and another race should confirm it before the
+early-stop forecasts join the page.
 
 ```sh
 .venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4
