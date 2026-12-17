@@ -352,13 +352,50 @@ the 14 it could test (12 before S1). Pace alone had a 0.340 s median slowdown er
 Spielberg stints. The 10 early stints with full-horizon timing provide limited evidence about 95% coverage. Both pooled models remain experimental.
 
 **S1 took away the pooled fit's lead at the early stops.** Every one of the 17 early Barcelona forecasts of the
-20-lap slowdown rose, by 0.6–1.2 s, toward pace alone's. Undoing S1 alone on the same code (the stint code as
-it reached main in c39a962) returns Piastri's first-stop forecast from 2.98 to 1.75 s (1.76 s before S1) and
-Lawson's from 3.19 to 2.03 s (2.08 s), and moves Gasly's from 2.79 to 2.21 s (1.82 s). So the pooled fit's early
-advantage rested on the old track's distances, which ran 4.9% long. On the measured track it reads a steeper
-early slowdown than the real stints show. Why is open (not traced): S1 changes where every sample sits along
-the lap, and so which samples the corner observations take. Until that is understood, the pooled fit's
-early-stop forecasts shouldn't join the page.
+20-lap slowdown rose, by 0.6–1.2 s, toward pace alone's. S1 did 94% of it. Undoing S1 alone on the same code (the
+stint code as it reached main in c39a962) lowers the 17 forecasts by 0.36–1.25 s (median 0.80 s, 13.8 of the 14.7 s
+summed rise). It returns Piastri's first-stop forecast from 2.98 to 1.75 s (1.76 s before S1) and Lawson's from
+3.19 to 2.03 s (2.08 s), and moves Gasly's from 2.79 to 2.21 s (1.82 s). The commits between add −0.24 to +0.38 s a
+stop.
+
+The trace (16 December: Piastri's first stop with and without S1, then every stop) found that the corner speeds did
+not move. Every corner's median minimum is within 2 km/h either way, and most laps' minima are identical. What
+moved is the field car the pooled fit reads them through, fitted at each stop to those speeds on the line searched
+there. Before S1, the track built from the laps before an early stop ran far more than 4.9% long: 5,194 m of s for
+a 4,612 m path at Piastri's stop, and 12.6–17.7% long at the 17 early stops, each built from 198–264 laps (1.9–7.1%
+at the later stops, built from 480–960). Its points lay 0.66–2.30 m apart but counted 2 m each, and were bunched
+most through the fast corners: s ran 21–23% long through Turns 9, 11 and 13 and 2–7% through the slow ones. The
+minimum-curvature solve sums squared differences between neighbouring points, which track curvature only when the
+points are evenly spaced (read from the code), so it left the fast corners tight, and the line searched from it
+kept them: 68, 60 and 92 m radius at Turns 3, 9 and 13, against 105, 111 and 122 m on S1's line, though the track's
+own radii there agree within 7%. At the speeds drivers carried (186, 189 and 217 km/h) the old radii need 4.0, 4.7
+and 4.1 g, and S1's 2.6, 2.5 and 3.0 g. Fitted on the old line, the field car took more grip and 50% more downforce
+(mu 1.52 and ClA 6.21 m², against 1.45 and 4.07 m²) and still ran Turns 3 and 9 30 and 50 km/h slow: a 21.9 km/h
+rms misfit, against 9.1 km/h with S1. Over the 17 early stops the old car's ClA was 4.7–9.0 m² (3.0–4.1 with S1)
+and its misfit 15–28 km/h (6–10).
+
+The pooled fit takes three things from that car: each corner's aero share w, whose weight 2(1−w) turns a change in
+corner speed into a change in grip; the lap sim's lap-time change per unit of log grip; and the lap-time cost of a
+kilogram of fuel. More downforce means larger shares, so the old cars cut the mean weight from 1.44 to 1.13
+(medians over the early stops), and at Piastri's stop the old car's lap time also responded 27% less to grip (−32.8
+against −45.2 s). Putting the old car's three inputs into the S1 fit accounts for all of the change at 16 early
+stops (13.1 s against 12.6 s summed: the shares alone 6.5 s, the response 4.8 s and the fuel term 2.3 s, which
+don't add exactly), while putting back the old corner minima raises the forecasts by 0.5 s summed. Hamilton's
+lap-12 stop is left out of that sum, because before S1 it also counted Turn 6 as a lifted corner. Over all 47 stops
+the change in the forecast follows how long the old track ran (correlation 0.90), and at the later stops it moved
+by a median of 0.003 s. Where the sim measured each corner was not the cause: before S1 its windows sat up to 43 m
+off the markers (within 9 m with S1), but centring them moved Piastri's forecast by 0.02 s.
+
+So S1's numbers are the physically right ones, and the old early-stop lead was an artifact of the line, like the
+revised path's closer pre-S1 draws. S1's line fits the corner speeds about as well as the page's field car does
+(8.0–9.1 km/h over eight draws). On it the forecast barely depends on how the car splits its grip: with ClA moved
+two standard errors either way and mu refitted, Piastri's stays within 2.86–3.16 s, because less downforce raises
+the grip weight but lowers the lap-time response. No fix to S1 follows, and the old lead shouldn't be restored.
+What the old car partly masked is that both forecasts read more than twice the real early slowdown: on the 8 stints
+with full timing the median forecast is 2.96 s pooled (2.10 s with S1 undone) and 3.23 s for pace alone, against
+1.34 s measured. That is the next trace. A first check, not yet run: whether the sim's response times the panel's
+grip trend reproduces the pre-stop laps' own lap-time trend. Until then the pooled fit's early-stop forecasts
+shouldn't join the page.
 
 ```sh
 .venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4
