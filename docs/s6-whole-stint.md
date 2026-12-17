@@ -304,8 +304,9 @@ The stop-level CSVs then add each interval, its synthetic audit coverage and whe
 
 ## Early stops and the corner-phase comparison
 
-Barcelona re-run on 16 December on main (d79c501), after S1 measured distance along the smoothed path. The
-Spielberg column is from 5 December, before S1, and was not re-run.
+Barcelona re-run on 16 December on main (d79c501), after S1 measured distance along the smoothed path; the
+Spielberg column in that run is from 5 December, before S1. Both races were re-run on 17 December with the
+tyre-age term that can flatten once: see the last part of this section.
 
 The comparison issues the same 20-lap horizon at every confirmed stop. It scores four forecasts from the
 same stop-time telemetry: the regularised lap-time pace model, the original S6 fit and rollout, a pooled
@@ -437,6 +438,36 @@ term, with its break chosen from the laps before each stop, in the S6 code and n
 live pit-exit forecast shares. The idea came from this race's own laps after the stops, so its 8 early stints can
 check it but not choose it. FP2 is the only independent sign so far, and another race should confirm it before the
 early-stop forecasts join the page.
+
+**Applied on 17 December (726b9f8, merged in e1f3760), and stopped there with a known error.** Pace alone and both
+pooled fits now split tyre age into two straight pieces that meet at a break (ridge 2 on each) and keep the break,
+4–12 laps and below the oldest pre-stop tyre, that fits the laps before the stop best. `pit_exit.py` is untouched,
+so the live pit-exit forecast doesn't change. Both races were re-run on that code with 100 bench races per split.
+
+| Median signed 20-lap miss, straight line → two phases | Pace alone | Pooled |
+|---|---:|---:|
+| Barcelona, first stop before lap 17 (8 timed) | +1.87 → +0.60 s | +1.58 → +0.42 s |
+| Barcelona, later stops (13) | +0.53 → +0.46 s | +0.23 → +0.24 s |
+| Spielberg, first stop from lap 17 (12) | +0.64 → +0.44 s, 11 closer | −0.67 → −0.58 s, 10 closer |
+| Spielberg, later stops (15) | +0.06 → −0.03 s, 8 closer | −0.18 → −0.31 s, 3 closer |
+| Spielberg, first stop before lap 17 (2) | +1.81 → +1.89 s | +0.55 → +1.15 s |
+
+At Barcelona both forecasts' 95% intervals now hold all 8 early slowdowns (6 of 8 with the straight line), at
+median widths of 5.4 s for pace alone and 5.2 s pooled (4.8 and 4.7 s before). Over all 22 timed Barcelona stints
+pace alone and pooled hold 20 (18 before) and phases 20 (19). At Spielberg pace alone holds 25 of 29, pooled 26
+and phases 28; S6's own forecast holds 19 of 27 and misses 7 of the 12 first stops from lap 17. Spielberg backs
+the term for pace alone at the first stops from lap 17. The pooled fit there takes the 4-lap edge of the break
+range at every stop and misses the later stops by more. Corner phases cut the slowdown error in 15 of 22 paired
+Barcelona stints (median 0.57 to 0.53 s) and 22 of 29 at Spielberg (0.52 to 0.42 s).
+
+Known error: the synthetic bench (`bench/tyres.generate`) wears tyres in a straight line plus a saturating track
+term, so its early stints bend the wrong way. There the straight-line forecasts read about 0.9 s low, where
+Barcelona's real early stints read 1.6–1.9 s high, so the 95% intervals at early stops are calibrated on errors
+the race doesn't make. A scratch run that drew the bend on the bench moved it the right way but not far enough:
+the first stints before Barcelona's early stops rise 1.84 s in the race, 0.45 s on that bench and 0.23 s on the
+current one. Sizing the bend from FP2 would make the straight-line world unphysical (0.34 s a lap for 20 laps),
+and nothing independent measures the track term. The owner stopped there on 17 December: the bench stays as it
+is, and the page's tyre validation panel carries the note.
 
 ```sh
 .venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4

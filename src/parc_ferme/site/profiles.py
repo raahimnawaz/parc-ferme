@@ -4,7 +4,7 @@ from html import escape
 from math import ceil
 from statistics import median
 
-from .barcelona import PRE_S1, known_error, table
+from .barcelona import known_error, table
 
 
 def delta(value):
@@ -180,13 +180,11 @@ def energy_lap_panel(d):
     headings = ["Policy or sensitivity", "Fuel (kg)", "Tyre age (laps)", "Lap (s)", "Straights (s)", "Deployed (MJ)"]
     sensitive = [(labels[s["study"]], s) for s in scenarios
                  if s["study"] in labels and s["cda_m2"] == .5 and s["harvest_cap_mj"] == 8.5]
-    note = known_error(f"These numbers come from a run on 6 December, {PRE_S1}, so lap and straight times rest on "
-                       "the old track distances.")
     rows = [[name, f'{r["fuel_kg"]:.0f}', f'{r["tyre_age"]:.0f}', f'{r["lap_s"]:.3f}',
              f'{r["straight_s"]:.3f}', f'{r["deploy_mj"]:.2f}'] for name, r in
             [("Energy-optimal", ref)] + sensitive]
     return f"""<div class="card span2" id="optimal-lap"><div class="card-h">Barcelona · energy-optimal lap</div>
-      <h2>Where to spend the battery</h2>{note}<p>The solver uses the QSS line and two-track tyre limits.
+      <h2>Where to spend the battery</h2><p>The solver uses the QSS line and two-track tyre limits.
       It chooses speed, engine power, electric power and braking around a flying lap. The battery returns to its
       starting charge. Every row assumes 0.50 m² of straight-mode drag. The Barcelona race limits include
       an 8.5 MJ recharge allowance and the three 250 kW deployment zones, with Overtake inactive.</p>
@@ -213,8 +211,7 @@ def energy_attribution_panel(d):
         "The per-driver split between deployment and drag is not resolved. "
         + (f"On held-out laps this model’s error ({joint:.3f} s) is larger than predicting equal times "
            f"({equal:.3f} s), and at one circuit " if joint >= equal else "At one circuit ")
-        + "battery use trades off against drag. The split won’t resolve until S8 and more circuits (S11) are in. "
-        f"These numbers also come from the 6 December run, {PRE_S1}.")
+        + "battery use trades off against drag. The split won’t resolve until S8 and more circuits (S11) are in.")
     fine = report.get("fine_held_times")
     sensitivity = (f'At 12 m spacing the error is {fine["joint_mae_s"]:.3f} s. '
                    'The individual deployment and drag shares remain unresolved.' if fine else "")

@@ -15,9 +15,6 @@ def table(headers, rows=(), body_id=None):
            '</tbody></table></div>'
 
 
-PRE_S1 = "made before S1 measured distance along the smoothed path and not re-run since"
-
-
 def known_error(text):
     """A panel shown before it meets its test says where it is wrong, in the same place and style."""
     return f'<p class="sum-note"><strong>Known error.</strong> {text}</p>'
@@ -400,12 +397,15 @@ def phase_backtest_panel(study):
     share = f"all {scored}" if held == scored else f"{held} of {scored}"
     early_note = (f" The pooled fit held {share} early first stops it could score over 20 laps, too few to judge "
                   "95% coverage." if scored else "")
-    note = known_error(f"These results come from a run on 5 December, {PRE_S1}.{early_note}")
+    note = known_error("The 95% intervals are calibrated on synthetic races whose tyres lose pace in a straight line. "
+                       "Real sets lose it fast for about nine laps and then level off, so at early stops the "
+                       f"intervals are sized for errors the real races don't make.{early_note}")
     return f"""<details class="stint-panel more" id="stint-phase-backtest">
-      <summary>20-lap tyre forecast validation · run before S1</summary><div class="stint-fold">{note}
-        <p>Forecasts use laps and telemetry available at the stop. The phase variant adds measured entry and exit
-          times from completed laps to the same pooled grip fit. Original S6 uses the full lap solver anchored to
-          race pace at the start of the set. Errors are median absolute errors.</p>
+      <summary>20-lap tyre forecast validation</summary><div class="stint-fold">{note}
+        <p>Forecasts use laps and telemetry available at the stop. Pace alone and both pooled fits let tyre age
+          change slope once, at the break (4–12 laps) that best fits the laps before the stop. The phase variant
+          adds measured entry and exit times from completed laps to the same pooled grip fit. Original S6 uses the
+          full lap solver anchored to race pace at the start of the set. Errors are median absolute errors.</p>
         <h3>Real stints</h3>{observed}
         <p>Shorter stints test the trend over the observed span. A 95% interval is scored only when the stint has
           timing through lap 20 of the forecast. Coverage counts stints held by a finite interval.</p>
