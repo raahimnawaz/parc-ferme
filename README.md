@@ -171,7 +171,7 @@ On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deploy
 exit-speed error by 0.118 km/h on the 24 m grid (to 5.04 km/h) and 0.023 km/h on the 12 m grid (to 3.92 km/h).
 Local speed history achieved 2.01 km/h mean absolute error by capturing repeatable patterns whose causes are
 still unknown. On 134 matched driver-laps, predicting equal times across four straights gave 0.242 s mean
-absolute error. The two physics fits gave 0.351 s and 0.232 s. Barcelona leaves the shares of observed error
+absolute error. The two physics fits gave 0.350 s and 0.232 s. Barcelona leaves the shares of observed error
 attributable to drag, deployment and other model assumptions unresolved. A charge-neutral lap also misses a
 push lap funded by energy saved on a preceding lap. Re-run on the S1 track on 17 December. [Held-out results and per-car breakdown](docs/barcelona-optimal-energy.md#held-out-predictions)
 
