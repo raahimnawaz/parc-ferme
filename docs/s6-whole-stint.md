@@ -465,9 +465,33 @@ term, so its early stints bend the wrong way. There the straight-line forecasts 
 Barcelona's real early stints read 1.6–1.9 s high, so the 95% intervals at early stops are calibrated on errors
 the race doesn't make. A scratch run that drew the bend on the bench moved it the right way but not far enough:
 the first stints before Barcelona's early stops rise 1.84 s in the race, 0.45 s on that bench and 0.23 s on the
-current one. Sizing the bend from FP2 would make the straight-line world unphysical (0.34 s a lap for 20 laps),
-and nothing independent measures the track term. The owner stopped there on 17 December: the bench stays as it
-is, and the page's tyre validation panel carries the note.
+current one. Nothing independent measures the track term.
+
+One more try was allowed on 17 December, with its check fixed before any synthetic race was drawn. It kept the
+bend (break 4–12 laps, later slope 0–1 times the opening one, drawn per race) and sized each compound's opening
+slope from one of the meeting's FP2 long runs, converted to grip through each stop's lap-time response. Barcelona's
+7 runs open at 0.13–0.71 s a lap (median 0.37), Spielberg's 8 at −0.67 to +0.46 s (median 0.19). The track term
+and every other draw stayed as they were. For both forecasts, the race's median signed miss had to sit inside the
+bench's 5–95% range for a median over the same timed stops (20 synthetic races per stop), at Barcelona's early
+stops and at Spielberg's early stops and first stops from lap 17.
+
+| Straight-line forecasts, median signed 20-lap miss | Pace alone | Pooled |
+|---|---:|---:|
+| Barcelona, first stop before lap 17 (8 timed): race | +1.87 s | +1.58 s |
+| current bench | −1.06 s | −0.94 s |
+| bench that draws the bend | −0.39 s | −0.25 s |
+| FP2-sized bench, 5–95% range | −0.02 s (−1.02 to +1.51), outside | +0.11 s (−0.84 to +1.56), outside |
+| Spielberg, first stop from lap 17 (12): race | +0.64 s | −0.67 s |
+| FP2-sized bench, 5–95% range | −0.29 s (−1.24 to +0.29), outside | −0.35 s (−1.25 to +0.19), inside |
+| Spielberg, first stop before lap 17 (2): race | +1.81 s | +0.55 s |
+| FP2-sized bench, 5–95% range | +0.05 s (−7.55 to +6.45), inside | +0.04 s (−7.42 to +6.39), inside |
+
+It failed, with 3 of 6 inside. On the FP2-sized bench the first stints before Barcelona's early stops rose 1.89 s
+(median; 10–90% 0.45–5.18 s), against 1.84 s in the race, so its tyres wear like the race's over the first stint.
+Yet its straight-line forecasts barely miss there: wear sized like the race's doesn't by itself produce the
+overshoot. One Spielberg run (Ocon's hards) opens at −0.67 s a lap over 3 laps and was used as fitted, as fixed
+beforehand. It widens Spielberg's bench, and Barcelona's failure doesn't involve it. The owner stopped there: the
+bench stays as it is, and the page's tyre validation panel carries the note.
 
 ```sh
 .venv/bin/parc-ferme tyre-phase-backtest 11307 --bench-races 100 --workers 4
