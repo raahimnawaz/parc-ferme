@@ -9,6 +9,7 @@ from . import pit_exit, race_conditions, stint
 
 MIN_DRIVER_LAPS = 3
 PHASE_COLUMNS = ["entry_to_apex_s", "apex_to_exit_s"]
+AGE_BREAKS = range(4, 13)
 
 
 def measure_phases(session, panel, cutoff, circuit, corners):
@@ -53,26 +54,65 @@ def phase_grip(panel, phases, shares, response, dirty):
     return .75*panel.grip + .25*proxy.fillna(panel.grip), int(proxy.notna().sum())
 
 
+def age_pieces(age, k):
+    """Tyre age as two straight pieces meeting at age k, in 10-lap units."""
+    age = np.asarray(age, float)
+    return np.minimum(age, k)/10, np.maximum(age - k, 0)/10
+
+
+def age_breaks(panel):
+    # A fresh set loses pace fast and then levels off. A break the pre-stop tyres never reached would only cap
+    # the forecast, so with none left the term stays a straight line (an infinite break).
+    return [k for k in AGE_BREAKS if k < panel.tyre_age.max()] or [np.inf]
+
+
 def pooled_change(panel, future, response, observed_grip):
     """Shrink unsupported compound slopes to the field and the track slopes toward zero."""
     drivers = panel.driver.drop_duplicates().to_numpy()
     compounds = panel.compound.drop_duplicates().to_numpy()
 
-    def design(laps):
+    def design(laps, k):
         car = laps.driver.to_numpy()[:, None] == drivers
         compound = laps.compound.to_numpy()[:, None] == compounds
         age = laps.tyre_age.to_numpy()/10
         progress = laps.lap_number.to_numpy()
-        return np.column_stack((np.ones(len(laps)), car, compound, age, compound * age[:, None],
-                                progress/10, np.maximum(0, progress - tyres.TRACK_KNOT)/10))
+        return np.column_stack((np.ones(len(laps)), car, compound, *age_pieces(laps.tyre_age, k),
+                                compound * age[:, None], progress/10,
+                                np.maximum(0, progress - tyres.TRACK_KNOT)/10))
 
-    x = design(panel)
-    penalty = np.diag(np.r_[0., np.full(len(drivers), 2.), np.full(len(compounds), 6.), 2.,
+    penalty = np.diag(np.r_[0., np.full(len(drivers), 2.), np.full(len(compounds), 6.), 2., 2.,
                             np.full(len(compounds), 12.), 24., 24.])
-    coef = np.linalg.solve(x.T @ x + penalty, x.T @ observed_grip)
-    grip = design(future) @ coef
+    y = np.asarray(observed_grip, float)
+    fits = {}
+    for k in age_breaks(panel):
+        x = design(panel, k)
+        coef = np.linalg.solve(x.T @ x + penalty, x.T @ y)
+        fits[k] = np.sum((y - x @ coef)**2), coef
+    k = min(fits, key=lambda b: fits[b][0])
+    grip = design(future, k) @ fits[k][1]
     fuel = response.mass * response.burn * (future.lap_number - future.lap_number.iloc[0])
     return response.mu * np.expm1(grip - grip[0]) - fuel.to_numpy()
+
+
+def two_phase_design(rows, cats, k):
+    x, penalty = pit_exit.design(rows, cats)
+    return np.column_stack((x[:, 0], *age_pieces(rows.tyre_age, k), x[:, 2:])), np.r_[penalty[:2], penalty[1:]]
+
+
+def fit_two_phase_pace(history, k):
+    """pit_exit.fit_pace with its tyre-age column split at k; also returns the weighted residual."""
+    cats = {key: history[key].unique() for key in ("team", "driver_number", "compound")}
+    x, penalties = two_phase_design(history, cats, k)
+    prior = np.zeros(x.shape[1])
+    prior[3] = -.3
+    y = history.lap_time.to_numpy()
+    w = np.ones(len(y))
+    for _ in range(4):
+        coef = np.linalg.solve((x.T*w) @ x + np.diag(penalties), (x.T*w) @ y + penalties*prior)
+        err = abs(y-x @ coef)
+        scale = max(.15, 1.5*np.median(err))
+        w = np.minimum(1., scale/np.maximum(err, .001))
+    return (cats, coef), np.sum(w*err**2)
 
 
 def pace_prediction(panel, future, shares):
@@ -84,7 +124,10 @@ def pace_prediction(panel, future, shares):
         raise ValueError("too few complete pre-stop laps for the pooled forecast")
     new = future.assign(exposure=driver.exposure.mean(), team=driver.team.iloc[0],
                         driver_number=driver.driver_number.iloc[0])
-    return pit_exit.predict(pit_exit.fit_pace(history), new)
+    fits = {k: fit_two_phase_pace(history, k) for k in age_breaks(history)}
+    k = min(fits, key=lambda b: fits[b][1])
+    cats, coef = fits[k][0]
+    return two_phase_design(new, cats, k)[0] @ coef
 
 
 def legacy_prediction(panel, future, response, dirty, circuit, car):
