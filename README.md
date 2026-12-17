@@ -120,6 +120,8 @@ The race-conditions replay adds corner gaps, lap-start air temperature, pressure
 
 ## Roadmap
 
+Outside work to read before each item: [references](docs/references.md).
+
 The next stage (S8–S10) replaces the point-mass lap with a hybrid. A quasi-steady solve plans the whole lap (line, speed and
 battery use), and a model predictive contouring controller (MPCC) re-drives each corner with a dynamic car to price
 what the quasi-steady solve can't see.
