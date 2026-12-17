@@ -1,0 +1,269 @@
+# Car systems
+
+Design, 17 December 2026. Branch `car-systems`.
+
+## What it is and why
+
+A new workspace on the Barcelona race debrief, **Car systems**, that shows one car the way a team's car-systems
+screens do: its loads, brakes, tyres and power unit together, for one lap, under a picture of the car that plays
+through the lap. It answers "what was this car doing here, and how close to its limits was it?" in one place,
+where today the pieces sit across Lap analysis, Tyres & brakes and Fuel & acceleration. It is also the project's
+vehicle-dynamics showcase.
+
+The public feed measures none of what such screens show: there are no suspension, ride-height, wheel-load,
+brake-pressure, temperature or battery channels. So every quantity here is measured (speed, throttle, brake on/off,
+gear, RPM, position), derived from measured channels with the project's fitted models, or a model estimate, and the
+page says which. The units are ones the feed can bound: kN, MJ, g and a share of the fitted grip, not °C or mm.
+
+## Goals
+
+- One workspace that shows, for a chosen driver and lap, the car view and four panels: Loads, Brakes, Tyres and
+  Power unit.
+- Every model number shown as a band, with its assumptions named and an amber known-error note where it is known to
+  be wrong.
+- Checks before the page: the steps that turn measured channels into loads, grip used and disc heat recover the
+  sim's own laps.
+
+## Non-goals
+
+- Tyre temperature. It waits on S8 and a bench, then joins the car view.
+- Ride height, heave, pitch or roll in mm. Spring and damper rates aren't public.
+- Rear-disc heat. The rear discs share the braking with the MGU-K's recovery, which the feed can't see.
+- Any lap in the car view. The first version offers the fastest and the typical lap, as Lap analysis does.
+- Other sessions. The workspace is built for the Barcelona race (11307), like Tyres & brakes, under the
+  Barcelona-only focus.
+
+## Anti-goals
+
+It has failed, however well it works, if:
+
+- a model number reads as a measurement: a temperature, a ride height, or a band drawn as a single line;
+- grip used above 100% is clipped or hidden (those readings are the page's best evidence of where the model is
+  wrong);
+- it changes a number or a note on another workspace;
+- it makes the race page heavier. The page is already 8.6 MB of HTML beside a 10.9 MB `debrief.json`.
+
+## Constraints
+
+- The page rules in [limits.md](limits.md): fit only what the data constrains, bench before page, effective not
+  physical. A panel shown before it meets its test carries a known-error note saying where it is wrong
+  (`known_error` in `site/barcelona.py`).
+- Data: OpenF1 car data at about 3.7 Hz (speed in whole km/h, brake 0 or 100), position x/y/z, laps and weather.
+- Stack, as the rest of the site: Python builds `debrief.json`; the page is static HTML, CSS and JS in the site's
+  look (jet black, Saira Light, Martian Mono), charts in uPlot, the car and the map in SVG.
+- The workspace appears only when the S5 audits pass, since its accelerations come from S5. Fuel & acceleration uses
+  the same gate.
+
+## Approaches considered
+
+**What the numbers are.**
+
+1. *Units the feed can bound* (chosen by the owner, 17 December). Wheel load in kN, brake heat in MJ, acceleration
+   in g, grip used as a share of the team's fitted grip, each as a band with its assumptions listed. It keeps to
+   the page rules, and it reads less like a team screen.
+2. *Team-screen units.* Disc and tyre temperatures in °C and ride heights in mm, as wide model ranges. It looks like
+   ATLAS, but every number rests on guessed disc masses, heat capacities and spring rates that nothing can check,
+   which breaks rules 4 and 5.
+
+**How it looks.** Charts alone, or a car view above the charts. The owner asked for visuals and approved the car
+view mockup (17 December).
+
+**How the data reaches the page.**
+
+1. *Inline in the page.* Rejected: the page is already 8.6 MB.
+2. *Loads computed in the browser.* Rejected: a published page must trace to `debrief.json` alone (`build.py`).
+3. *One file per driver, loaded when the driver is picked* (chosen), as the driver timeline's `laps/{code}.json`
+   files already are.
+
+**Which grip envelope.**
+
+1. *The point-mass envelope the team grip was fitted and benched in* (chosen): μ times (weight plus downforce), a
+   circle, as the lap sim uses it.
+2. *The S2 two-track envelope* (`sim/ggv.py`), with tyre load sensitivity. Not now: every team would need its own
+   refit, and the comparison bench checks it only at corner minima.
+
+**What the tyre colours show.**
+
+1. *Grip used per axle* (in the first mockup). Rejected after the builder check: the feed can't see how grip use
+   splits between the axles, so the colours would show the assumed balances (rule 1).
+2. *Grip used for the whole car,* all four tyres one colour.
+3. *Wheel load* (chosen by the owner, 17 December). Each tyre differs as the car brakes and turns, driven by the
+   measured accelerations. Grip used is shown for the whole car, on the g-g plot and as a read-out.
+
+## What you see
+
+### Choosing a lap
+
+A driver, and the fastest lap or the typical lap. Here the typical lap is the green lap nearest the driver's median
+lap time, as the race replays pick it, so the channels, the S7 braking windows and the battery replay all come from
+one real lap. Lap analysis's typical lap is a point-by-point median trace; the workspace says which it shows.
+
+### The car view
+
+A top-down car that plays through the lap or follows a scrubber. At the cursor:
+
+- each tyre coloured by its own wheel load, with the load's band beside it in kN: under braking the fronts load
+  up, in a corner the outside pair;
+- each front disc coloured by stored heat, the rear discs grey (not modelled);
+- read-outs: speed, gear and RPM (measured), grip used for the whole car (derived), fuel (estimate), battery charge
+  (model, dashed);
+- a g-g plot with the lap's trace, the current point and the team's fitted envelope at the current speed; how close
+  the point is to the envelope is the grip used;
+- the track map with the car's position, coloured by a channel of your choice: speed, gear, braking, grip used or
+  disc heat.
+
+Every read-out is tagged measured, derived or model. Moving the scrubber moves the same marker on every chart below.
+A colour shows one value, the middle of its band; hovering shows the band.
+
+The layout, as the owner approved it in a mockup (its numbers were placeholders):
+
+```
++---------------------------------------------+------------------------+
+| [load]  FL ======= FR  [load]    Speed      | g-g plot: lap trace,   |
+|         (disc)   (disc)          Gear, RPM  | current point, team    |
+|            car, top-down         Grip used  | envelope at this speed |
+| [load]  RL ======= RR  [load]    Fuel       +------------------------+
+|         rear discs grey          Battery .. | track map: car         |
+|                                             | position, coloured     |
+|                                             | by a channel           |
++---------------------------------------------+------------------------+
+| > play  -------------|---------------------------   Turn 10 braking  |
++----------------------------------------------------------------------+
+  key: tyre colour = wheel load, disc colour = stored heat; measured / derived / model tags; dashed = model
+```
+
+### Loads
+
+The lap's g-g plot, and the four wheel loads against distance as bands.
+
+### Brakes
+
+- Every braking zone on the lap, with S7's work at the wheels and its conditional friction work as bands. Tyres &
+  brakes shows Turns 7 and 10 across stints; this shows every zone on one lap.
+- Front-disc stored heat along the lap, from the measured braking.
+- Peak front-disc heat lap by lap through the stint, from the measured braking, beside the simulated trend that
+  Tyres & brakes shows. Both use the same two assumed constants, so the gap between them is the difference between
+  how the driver braked and how the sim brakes.
+
+### Tyres
+
+Grip used per corner for the whole car, lap by lap through the stint. The reference is the team's grip fitted for the
+whole race, so tyre wear shows as a fall through the stint. At the apex it sits near 100% by construction (the grip
+was fitted to the median corner minima), so the information is in how it changes lap to lap and through each
+corner, and a corner's offset from 100% is the fit's residual there.
+
+### Power unit
+
+Gear and RPM (measured); fuel mass through the race with the lap marked (estimate); and the battery's charge,
+deployment and recovery from the race replay of the same lap (model: the sim's strategy, not the team's).
+
+## How each number is made
+
+- **Longitudinal acceleration.** The S5 estimator's acceleration (`models.state.smooth`), the one Fuel &
+  acceleration shows, benched at feed-like sampling.
+- **Lateral acceleration.** v²κ, where κ is the curvature of the debrief's line (the one every other panel uses) at
+  the same lap fraction.
+- **Tyre forces.** Mass times acceleration, plus drag, rolling resistance and grade, with S7's road loads:
+  corner-mode drag area 0.9–1.3 m², speed ±0.5 km/h, and elevation from the track.
+- **Mass.** The rules' 768 kg plus fuel from the race estimate the brake panels already use (`sim.barcelona.fuel`,
+  0.976 kg a lap). Its error is small next to the other ranges (10 kg is 0.1 kN over four wheels), so it enters as
+  one value, named in the note.
+- **Downforce.** ½ρ·ClA·v², with ρ from the weather and ClA the team's fitted corner-mode value: the field car's
+  fit times the team's relative downforce. In a straight-mode zone the nominal straight-mode ClA is used; where the
+  wing state is unknown, the band covers both.
+- **Wheel loads.** Weight and downforce split between the axles by the weight and aero balances, plus pitch transfer
+  (longitudinal tyre force × CoG height / wheelbase) and roll transfer (lateral force × CoG height / track width,
+  split between the axles by the roll balance). The centres are the S2 two-track car's values: CoG height 0.28 m,
+  track width 1.60 m, wheelbase 3.4 m (the rules' maximum), front weight 46%, front aero 45%, front roll 48%. The
+  CoG height and the three balances enter as ranges.
+- **Grip used.** The whole car's tyre force, as a share of the team's point-mass envelope: μ times weight plus
+  downforce. The page doesn't split it between the axles. The feed can't see that split (rule 1), and the assumed
+  balances alone would set it: with the 0.55 front brake share, limit braking would read the rear at about 116% and
+  the front at about 90%, from that one constant.
+- **Front-disc heat.** The replay's model (`RaceLoads` and `disc_heat` in `sim/lapsim.py`) run on the measured
+  braking. 55% of the wheel braking power heats the front discs, since the MGU-K recovers through the rear axle
+  only, and stored heat halves every 500 m of travel. Heat carries from lap to lap within a stint, as
+  `front_heat_summary` in `debrief/barcelona.py` carries the simulated heat. It is an energy index in MJ, not a
+  temperature. The two constants are the replay's, so the comparison with the simulated heat cancels them; the
+  absolute level scales with the front share (0.60 would read 9% higher), and the note says so.
+- **Bands.** Each band runs from the lowest to the highest value the stated ranges allow. Point by point that means
+  S7's speed rounding and drag range, the wing state where it is unknown, and the S5 acceleration's error. Wheel
+  loads add the CoG height, the three balances and the downforce: ClA over the interval the page quotes for the fit
+  (2.40 m² ± 37% on this draw, which contains the eight line draws' 1.6–2.4 m²), times the team's relative
+  downforce over its interval (3–10% by team). That makes the load bands wide, about ±0.6 kN a wheel from downforce
+  alone at 250 km/h, and they are shown that wide. Where a number moves one way with each range, the corners of the
+  ranges bound it; the builder checks that, or samples inside the ranges as well.
+- **The grip envelope's own uncertainty** (the fit's μ and ClA, and the team's grip) moves every grip-used reading at
+  a given speed together. It cancels when one corner is compared lap to lap, which is what the Tyres panel shows
+  (rule 3), so it is shown once, as a band on the g-g plot's envelope and in the Tyres panel's note, not inside each
+  point's band. Between corners taken at different speeds it doesn't cancel, and the note says so.
+
+## Checks before the page
+
+1. **Identities** (unit tests). The four loads sum to weight plus downforce. Braking loads the front axle. A
+   right-hand corner loads the left wheels. With no acceleration, the loads are the static and aero split. A
+   point on the team's envelope reads 100% grip used.
+2. **The pipeline recovers the sim's own laps.** Each team's sim lap on the debrief line, sampled like the feed
+   (about 3.7 Hz, speed rounded to whole km/h), goes through the same steps. Whole-car grip used must match the
+   sim's own use of its envelope: 100% at its cornering limit, its brake-utilisation share under braking. Wheel
+   braking power and front-disc heat must match the sim's own. Each check has a tolerance the plan states before the
+   run.
+3. **Disc heat agrees with the replay.** The measured-braking version, run on a replay lap's own trace, matches that
+   replay's front heat.
+
+A failed check doesn't hold a panel back. The panel carries a known-error note saying what failed and by how much,
+and the result is written at the panel's text.
+
+## Known-error notes the page carries
+
+- Wheel loads rest on an assumed CoG height and balances that nothing in the feed checks: their pattern follows the
+  measured accelerations, their size the assumptions.
+- How grip use splits between the axles is not resolved, so the page shows the whole car's.
+- Lateral acceleration uses the debrief's line, which misses at named corners: Turns 2, 8 and 9 in the g-g-V
+  comparison, and it takes Turn 9 about 20 m later than the drivers.
+- Grip used sits near 100% at the apexes by construction.
+- Disc heat rests on two assumed constants, and it is an energy index, not a temperature.
+- The battery is the sim's strategy, not the team's.
+
+## Data and files
+
+- `build.py` adds `d["systems"]` to `debrief.json`. Per driver, it holds the two laps' channels on the 10 m grid
+  (measured, derived and bands) and the per-lap, per-corner summaries for every green lap.
+- `write()` in `site/render.py` splits it into `systems/{code}.json` beside the page, as it already does for
+  `laps/{code}.json`. The page loads a driver's file when that driver is picked. The budget is about 150 KB a
+  driver; the laps files are about 122 KB. The page's inline data doesn't grow beyond the workspace's HTML.
+- New code:
+  - the models as pure functions in `src/parc_ferme/models/` (loads, grip used, measured disc heat);
+  - the assembly in `src/parc_ferme/debrief/systems.py`;
+  - the workspace in `src/parc_ferme/site/systems.py` and `static/systems.js`;
+  - tests beside the existing ones.
+
+## Design calls to check
+
+Made while writing this down, not asked of the owner:
+
+- The typical lap is the real green lap nearest the median lap time, as the race replays pick it.
+- Grip used is measured against the team's grip fitted for the whole race, so wear shows as a fall through a stint.
+- The grip envelope's own uncertainty is shown once, not inside each point's band (rule 3). Wheel loads carry the
+  downforce uncertainty, since nothing cancels there.
+- Disc heat keeps the replay's two constants, so measured and simulated heat compare like with like.
+- Fuel mass enters as one value.
+- The track map can take a channel's colour.
+- Each driver's data is its own file, loaded when the driver is picked.
+
+## Left to the builder
+
+- The smoothing, and the corner windows for the per-corner summaries.
+- The ranges' exact values, each with a source: rules text where there is one, otherwise marked as an assumption,
+  with the S2 value inside it.
+- Colour scales, and how channels are stored as integers.
+- The tolerances, stated in the plan before the run.
+- The layout within the site's look, including narrow screens.
+- The tab's position, and whether the checks get a Model health tile.
+
+## Later
+
+- Tyre temperature, after S8 and a bench.
+- Any lap in the car view.
+- Relative heave, pitch and roll. With no spring rates there are no mm.
+- Other sessions, when the focus widens.
