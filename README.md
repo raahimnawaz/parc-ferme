@@ -171,6 +171,8 @@ On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the
 
 ### Drag and battery validation across circuits
 
+In the [S9 Sunday replay](docs/barcelona-s9-t1.md), transferring the optimal battery pattern cut timing-line-to-T1 mean absolute error from 0.471 to 0.172 s on unseen drivers. The speed error at the brake gate grew from 12.92 to 20.92 km/h and final-stint lap error rose from 0.714 to 0.928 s. Keep the speed rule as the control while testing hidden deployment strategies.
+
 On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
 exit-speed error by 0.118 km/h on the 24 m grid (to 5.04 km/h) and 0.023 km/h on the 12 m grid (to 3.92 km/h).
 Local speed history achieved 2.01 km/h mean absolute error by capturing repeatable patterns whose causes are
