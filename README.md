@@ -171,6 +171,8 @@ On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the
 
 ### Drag and battery validation across circuits
 
+The [100-section T1 driver test](docs/barcelona-t1-actions.md) compared lift, recovery and mechanical braking on the same race laps as S9. With all three, unseen-driver entry speed error fell from 20.92 to 16.85 km/h. The car then ran too slowly, and T1 time error grew by 4.21 ms. Keep the original reference for the next braking test.
+
 The [S9 drag and deployment comparison](docs/barcelona-s9-factors.md) recovered the speed-gated strategy on 60 of 60 synthetic trials. With hidden engine power and air load, median drag error on those cars fell from 0.225 to 0.050 m². Early cut-off was harder to identify when little power remained. In the race replay, cutting deployment 350 m after the timing line reduced brake-gate speed error by 2.52 km/h on unseen drivers with less than 1 ms change in lap error. The default is unchanged.
 
 In the [S9 Sunday replay](docs/barcelona-s9-t1.md), transferring the optimal battery pattern cut timing-line-to-T1 mean absolute error from 0.471 to 0.172 s on unseen drivers. The speed error at the brake gate grew from 12.92 to 20.92 km/h and final-stint lap error rose from 0.714 to 0.928 s. Keep the speed rule as the control while testing hidden deployment strategies.
