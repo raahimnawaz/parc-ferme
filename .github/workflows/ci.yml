@@ -1,5 +1,5 @@
 # Lint, tests and a check that the built package carries its data files.
-# Everything here is offline: the tests run on synthetic races, so no session has to be ingested.
+# Synthetic races and the frozen Barcelona benchmarks run offline without session ingestion.
 name: CI
 
 on:
@@ -33,12 +33,15 @@ jobs:
           cache-dependency-path: pyproject.toml
 
       - name: Install
+        id: install
         run: pip install -e ".[dev]"
 
       - name: Lint
         run: ruff check .
 
       - name: Test
+        # Report simulator regressions even when a separate lint check fails.
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: python -m pytest --durations=10
 
   package:
