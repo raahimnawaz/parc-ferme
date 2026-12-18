@@ -167,6 +167,8 @@ Models and roadmap steps share one numbering, S1 to S15, in build order.
 
 On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the public line used everywhere else. T9 and full-lap time both moved closer to telemetry on 84 of the same 103 laps. Shortening the joins to 40 m reversed the average gain. [Full-lap comparison](docs/barcelona-paired-draws.md#full-lap-with-the-searched-line-through-t9)
 
+**T9 regression benchmark.** Keep [55 fixed Barcelona FP2 forecasts](docs/barcelona-t9-benchmark.md) as a check on driver-model changes. Score all 100 bins, bin 77, corner time and lap time separately for traffic, clear air, braking and lifting. The test suite also runs two fixed Sunday QSS scenarios.
+
 ### Drag and battery validation across circuits
 
 On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
