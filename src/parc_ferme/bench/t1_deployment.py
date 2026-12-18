@@ -57,7 +57,23 @@ def policy_grid(cal, line, zones):
     return RegularGridInterpolator((FUEL, AGE), grid), pd.DataFrame(records)
 
 
-def balanced_lap(line, car, zones, brakes, steps, loads, duty):
+def balance_recovery(lap, car):
+    """Replace a small excess of rear recovery with equal wheel work from rear friction brakes."""
+    surplus = lap.harvest_mj-lap.deploy_mj
+    if not 0. < surplus <= .002 or lap.deploy_mj <= 0:
+        raise ValueError("unexpected recovery adjustment")
+    tr = lap.trace.copy()
+    tr["unused_recovery_kw"] = tr.regen_kw*(surplus/lap.harvest_mj)
+    tr["regen_kw"] -= tr.unused_recovery_kw
+    tr["rear_friction_kw"] += tr.unused_recovery_kw/car.regen_eff
+    soc = np.r_[0., ((tr.regen_kw-tr.deploy_kw)*tr.t_step/1000.).cumsum()]
+    if np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
+        raise ValueError("battery excursion exceeds store")
+    tr["soc_mj"] = soc[:-1]-soc.min()
+    return replace(lap, trace=tr, harvest_mj=float(tr.regen_kw@tr.t_step/1000.), soc_swing_mj=float(np.ptp(soc)))
+
+
+def balanced_lap(line, car, zones, brakes, steps, loads, duty, *, allow_spill=False):
     """Apply one common multiplier to the policy, balancing the replay's own rear recovery."""
     if np.shape(duty) != line.s.shape or not np.isfinite(duty).all() or np.any((duty < 0.) | (duty > 1.)):
         raise ValueError("invalid deployment fractions")
@@ -74,6 +90,15 @@ def balanced_lap(line, car, zones, brakes, steps, loads, duty):
     scale = brentq(difference, 0., 1., xtol=1.e-8)
     lap = simulate(line, car, zones, v_star=VMAX, braking_model=brakes, step_m=steps,
                    loads=replace(loads, deploy_map=scale*duty))
+    if allow_spill and abs(lap.deploy_mj-lap.harvest_mj) > 1.e-5:
+        # The binary aero switch can jump across zero. Verify the bracket before using the lower side.
+        lo, hi = scale-1.e-7, scale+1.e-7
+        if not (loads.rear_recovery and 0. < lo < hi < 1. and difference(lo) < 0. < difference(hi)):
+            raise ValueError("energy imbalance without a bracketed switch")
+        scale = lo
+        lap = simulate(line, car, zones, v_star=VMAX, braking_model=brakes, step_m=steps,
+                       loads=replace(loads, deploy_map=scale*duty))
+        lap = balance_recovery(lap, car)
     if abs(lap.deploy_mj-lap.harvest_mj) > 1.e-5 or lap.deploy_mj > cap+1.e-5:
         raise ValueError("mapped lap failed energy audit")
     return lap, scale

@@ -137,7 +137,8 @@ class EnergyLap:
         self.previous = None
         self.max_harvest = car.rules["power_unit"]["harvest_per_lap_mj"]
 
-    def solve(self, drag, harvest_mj=None, *, threshold=False):
+    def solve(self, drag, harvest_mj=None, *, threshold=False, deploy_allowed=None):
+        """Optionally prohibit deployment on selected mesh intervals while allowing recovery."""
         opt = self.opt
         opt.set_value(self.drag, drag)
         harvest_mj = self.max_harvest if harvest_mj is None else harvest_mj
@@ -146,6 +147,11 @@ class EnergyLap:
         opt.set_value(self.harvest_limit, harvest_mj)
         opt.set_value(self.regen_limit, self.limit*np.ones(len(self.mid)))
         allowed = (self.warm < self.threshold) if threshold else np.ones(len(self.mid), bool)
+        if deploy_allowed is not None:
+            mask = np.asarray(deploy_allowed)
+            if mask.shape != allowed.shape or mask.dtype != bool:
+                raise ValueError("expected one boolean deployment permission per interval")
+            allowed = allowed & mask
         opt.set_value(self.policy, allowed)
         if self.previous is not None:
             opt.set_initial(opt.x, self.previous)
