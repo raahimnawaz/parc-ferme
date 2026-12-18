@@ -44,6 +44,8 @@ The mapped mean first pulls persistently ahead just after halfway. By 523 m the 
 
 **Next S9 test.** Give the inverse solver synthetic cars with hidden deployment policies, including early taper, the speed rule and the optimal policy. Test whether it can recover known drag and distinguish those strategies, first with known engine power and air load and then with both hidden. On Sunday laps, score the final 300 m as well as the line, brake gate, all eleven sections and both lap holdouts. Keep these 493 laps for regression and reserve new data for independent validation. S10 still needs synchronised independent lateral position and brake pressure or torque.
 
+The [follow-up experiment](barcelona-s9-factors.md) tested synthetic drag recovery and all combinations of early cut-off, reduced engine power and higher drag on the same race laps.
+
 ## What changed in the replay
 
 For each line, the S9 solver built nine field-car maps on a 24 m grid at 6, 38 and 70 kg of fuel and tyre ages of 1, 15 and 30 laps, holding straight drag area at the race replay's 0.80 m². Only positive electrical duty transfers. Apply the speed and zone limits, interpolate by fuel and age, then scale each map to the QSS lap's own rear-axle recovery. Braking rules, path, team calibration, tyre wear, fuel burn, weather and traffic stay the same within a pair. The solver's optimal speed, engine commands and brake commands stay out of the replay.
