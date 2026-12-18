@@ -1,0 +1,3 @@
+mode,correct,laps,brier,true_brakes,detected,false_alarms,duration_all_mae_s,force_all_mae_kn,conditional_onset_m_mae,conditional_onset_m_bias,detected_onset_m_mae,conditional_duration_s_mae,conditional_duration_s_bias,detected_duration_s_mae,conditional_force_kn_mae,conditional_force_kn_bias,detected_force_kn_mae
+both,42,55,0.13034611,38,31,6,0.20977474,1.28538455,10.00338822,6.57246296,10.10869099,0.17421948,-0.12285053,0.17845235,1.47543247,-0.64269915,1.44478703
+traffic,43,55,0.14042556,38,30,4,0.19470047,1.29917498,10.00463777,6.52901079,9.92947806,0.17479048,-0.12394772,0.18164608,1.51711042,-0.69214527,1.46412133
