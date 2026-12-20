@@ -175,6 +175,8 @@ The [100-section T1 driver test](docs/barcelona-t1-actions.md) compared lift, re
 
 The [T1 energy and timing replay](docs/barcelona-t1-inverse.md) traced most excess braking work to bins 11–20. MPCC with observed switches improved speed in bins 11–40 but lost over 100 ms near the apex and exit. A smoother release recovered much of that time. Keep the existing simulator default.
 
+The [T1 exit investigation](docs/barcelona-t1-exit.md) found excess braking even in clear air. Relaxing the requested force near the apex cut predicted MPCC corner error by 76 ms on unseen drivers and 74 ms on final stints. QSS still gave the better full-lap scores.
+
 The [circuit-wide S9 comparison](docs/barcelona-s9-circuit.md) tests all 11 timing sections. A local battery cut helped T13–T14 by 50 ms on unseen drivers and 35 ms on final stints. The largest speed deficit remains in T7–T8.
 
 The [S9 drag and deployment comparison](docs/barcelona-s9-factors.md) recovered the speed-gated strategy on 60 of 60 synthetic trials. With hidden engine power and air load, median drag error on those cars fell from 0.225 to 0.050 m². Early cut-off was harder to identify when little power remained. In the race replay, cutting deployment 350 m after the timing line reduced brake-gate speed error by 2.52 km/h on unseen drivers with less than 1 ms change in lap error. The default is unchanged.

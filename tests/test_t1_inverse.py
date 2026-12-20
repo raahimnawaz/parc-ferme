@@ -1,12 +1,14 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from parc_ferme.bench.s9_circuit import GROUPS, limits
 from parc_ferme.bench.s9_profiles import supported
 from parc_ferme.bench.t1_actions import sample_actions
 from parc_ferme.bench.t1_dynamic import planner, replace_window
+from parc_ferme.bench.t1_exit import closing
 from parc_ferme.bench.t1_inverse import diagnosis, pedal_cases, work
 from parc_ferme.bench.t1_response import inputs, neutral
 from parc_ferme.sim.barcelona import load_setup
@@ -64,12 +66,26 @@ def test_dynamic_window_changes_interior_and_rejoins():
     shape = np.linspace(1.6, .4, 10)
     trace, audit = neutral(setup, apex, action, shape, 0, None)
     mesh = planner((np.searchsorted(s, apex+90.)-np.searchsorted(s, apex-340.))//5)
-    for mode in ("mpcc", "joint"):
+    for mode in ("mpcc", "joint", "flexible"):
+        diagnostics = {}
+        if mode == "flexible":
+            mesh = planner((np.searchsorted(s, apex+90.)-np.searchsorted(s, apex-340.))//5, flexible=True)
         road, state, dt, delta, swing, imbalance = replace_window(
-            mesh, path, car, setup, trace, audit[0], apex, action, shape, mode)
+            mesh, path, car, setup, trace, audit[0], apex, action, shape, mode, diagnostics=diagnostics)
+        assert diagnostics["spent_kj"] <= diagnostics["budget_kj"]+.01
         qss = np.interp(road, s, trace[0])
         np.testing.assert_allclose(state[0, [0, -1]], qss[[0, -1]], atol=1.e-6)
         assert abs(state[0]-qss).max() > .1 and abs(state[3]).max() <= .14001
         assert (dt > 0.).all() and np.isfinite(delta) and swing < 4. and imbalance < 1.e-5
     phi, rate, moment = Roll().step(0., 0., 1000., .02)
     assert float(phi) > 0. and float(rate) > 0. and 0. < float(moment) < 1000.
+
+
+def test_closing_speed_requires_same_leader():
+    data = pd.DataFrame(dict(driver_number=11, lap_number=[1, 1, 2, 2, 3, 3], corner=[0, 1]*3,
+                             ts=[0., 2., 80., 82., 160., 162.], leader=[4, 4, 4, 6, 6, 6],
+                             corner_gap=[1., .8, 1., .8, .8, 1.]))
+    speeds = closing(data, 150.)
+    assert speeds.loc[(11, 1)] == pytest.approx(540*(1/2-1/2.2))
+    assert np.isnan(speeds.loc[(11, 2)])
+    assert speeds.loc[(11, 3)] < 0.

@@ -11,7 +11,7 @@ from ..telemetry import moving_fixes
 from .state import max_travel_m
 
 
-def corner_gaps(location, laps, reference, corners):
+def corner_gaps(location, laps, reference, corners, *, include_leader=False):
     """Interpolate forward crossings bracketed by two nearby fixes. Use the whole field for traffic,
     then assign gaps to the requested timed laps. A car being lapped can be ahead of the leader.
     """
@@ -39,9 +39,9 @@ def corner_gaps(location, laps, reference, corners):
         hits.sort()
         for (last, other), (ts, driver) in pairwise(hits):
             if driver != other:
-                records.append((driver, ts, n, ts-last))
+                records.append((driver, ts, n, ts-last, other))
     result = []
-    crossings = pd.DataFrame(records, columns=["driver_number", "ts", "corner", "corner_gap"])
+    crossings = pd.DataFrame(records, columns=["driver_number", "ts", "corner", "corner_gap", "leader"])
     for driver, group in laps.groupby("driver_number"):
         times = crossings[crossings.driver_number == driver].copy()
         group = group.sort_values("date_start")
@@ -52,5 +52,8 @@ def corner_gaps(location, laps, reference, corners):
         times = times[valid].copy()
         times["lap_number"] = group.lap_number.to_numpy()[idx[valid]]
         result.append(times)
-    return pd.concat(result, ignore_index=True).groupby(["driver_number", "lap_number", "corner"],
-                                                       as_index=False).corner_gap.min()
+    frame = pd.concat(result, ignore_index=True)
+    keys = ["driver_number", "lap_number", "corner"]
+    if include_leader:
+        return frame.sort_values("corner_gap").drop_duplicates(keys)[[*keys, "corner_gap", "leader", "ts"]]
+    return frame.groupby(keys, as_index=False).corner_gap.min()

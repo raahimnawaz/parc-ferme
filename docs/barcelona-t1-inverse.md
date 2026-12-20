@@ -2,6 +2,8 @@
 
 **Keep the simulator default.** MPCC with observed switches reduced the speed error in bins 11–40 by 23% for unseen drivers and 28% on final stints. It then lost more than 100 ms near the apex and exit. Brake release shape was the most useful change to the dynamic controller. The [circuit-wide S9 comparison](barcelona-s9-circuit.md) uses different, longer timing sections.
 
+The [T1 exit investigation](barcelona-t1-exit.md) tests traffic, closing speed, horizon length, deployment and the transition from braking to acceleration.
+
 ## How much changed
 
 These are paired mean absolute errors on the first Barcelona Sunday line. Each cell shows unseen drivers / held-out final stints. The baseline for the four-way comparison is the [QSS replay with forecast driver controls](barcelona-t1-actions.md). The original map without its added pedal controller is shown for context. The 215 unseen-driver and 159 final-stint laps include all 20 drivers and require both observed switches, a supported throttle release, a T1 gate clock and all 100 speed bins. Every dynamic arm solved on all 374 laps.
