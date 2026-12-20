@@ -1,0 +1,99 @@
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from parc_ferme.bench import systems as bench
+from parc_ferme.core.car import Car
+from parc_ferme.debrief import barcelona, channels, systems
+from parc_ferme.sim.lapsim import RaceLoads, simulate
+
+PHASES = {"acceleration": {"radius_g": .08}, "deceleration": {"radius_g": .31}}
+ROW = dict(team="A", mech_pct=0., mech_se=4., mech_field_se=3.,
+           downforce_pct=0., downforce_se=5., downforce_field_se=4.)
+
+
+@pytest.fixture
+def inputs(bench_session):
+    s = bench_session
+    model = SimpleNamespace(**vars(s.model), stats={"speed_integrated_lap_m": s.track.length})
+    field = SimpleNamespace(car=Car(fuel_kg=20., mu=1.5, cla_corner=3.6, rho=1.15),
+                            se=(.11, .37), corners=pd.DataFrame({"corner": list(model.corner_fraction)}))
+    zones = [[s.track.length-250, 250]]
+    course = systems.course(s.track, zones, s.track.length)
+    return model, field, zones, course
+
+
+def test_course_intervals_dropouts_and_apexes(inputs):
+    model, field, _, course = inputs
+    assert course.in_zone[0] and course.in_zone[-1] and not course.in_zone[len(course.x)//2]
+    assert np.allclose(course.grade, 0.)
+    car = systems.team_car(field, ROW, 1.15, PHASES)
+    assert car.mu[2] == pytest.approx(1.5*np.exp(.11+np.sqrt(7)/100))
+    assert car.aero.cla_corner[0] == pytest.approx(3.6*np.exp(-.4))
+    v = 150-1e4*abs(course.kappa)
+    assert set(systems.apexes(v, model.corner_fraction, course)) == set(model.corner_fraction)
+    a = systems.accel_on_grid(np.arange(5.), {"ms": [1000, 2000, 3000], "cg": [10, None, -100]})
+    np.testing.assert_allclose(a, [np.nan, .1, np.nan, -1., np.nan])
+
+
+def test_green_carry_and_views(inputs, bench_session):
+    model, field, zones, track = inputs
+    grids = channels.lap_grid(bench_session.car_data, bench_session.laps, track.length_m)
+    traces, rows = [], []
+    for n in range(1, 4):
+        traces.append({"lap": n, "trace": {"ms": [0, 1000000], "cg": [-190, -190]}})
+        rows.append(dict(lap=n, stint=1 if n < 3 else 2, green=True))
+    d = dict(cars={"AAA": {"team": "A"}}, timeline={"drivers": {"AAA": rows}}, telemetry={"zones": zones},
+             grip={"teams": [ROW]}, state_fit={"audit": {"phases": PHASES}, "drivers": {"AAA": traces}},
+             barcelona={"replays": {"AAA": {"fastest": {"lap": 2}, "typical": {"lap": 3}}}})
+    args = grids, d, model, field, 1.15, pd.DataFrame()
+    driver = systems.study(*args)["drivers"]["AAA"]
+    assert [r["carry"] for r in driver["stint"]] == [False, True, False]
+    view = driver["laps"]["fastest"]
+    assert view["lap"] == 2 and len(view["load"]["lo"]) == 4 and len(view["ax"]) == len(track.x)
+    assert max(view["heat"][0]) <= driver["stint"][1]["heat"][0]
+    traces[0]["trace"]["cg"][0] = None
+    traces[1]["trace"]["cg"][0] = None
+    driver = systems.study(*args)["drivers"]["AAA"]
+    assert driver["stint"][0]["heat"] is None and not driver["stint"][1]["carry"]
+    assert all(x is None for x in driver["laps"]["fastest"]["heat"][1])
+    assert driver["laps"]["fastest"]["load"]["lo"][0][0] is None
+    del grids["AAA", 3]
+    assert systems.study(*args) is None
+
+
+def test_bench_and_replay(inputs):
+    model, field, _, track = inputs
+    report = bench.sim_check(model, field, [ROW], track, 1.15, PHASES)
+    for result in report["strata"].values():
+        assert result["n"] and np.isfinite(result["median"]) and result["tolerance"]
+    assert report["strata"]["cornering"]["passed"]
+    car = field.car
+    lap = simulate(model.line, car, model.zones, loads=RaceLoads(np.full(len(model.line.s), car.mass)))
+    replay = {"ch": barcelona.replay_trace(lap, track.length_m, track.dx), "time": lap.lap_time, "fuel_kg": 20.}
+    cars = {"AAA": systems.team_car(field, ROW, 1.15, PHASES)}
+    report = bench.replay_check({"AAA": dict.fromkeys(systems.MODES, replay)}, track, cars, 1.15)
+    # Even this simple circuit loses work at the on/off edges. Keep the failed tolerance visible.
+    heat = report["strata"]["mean_heat"]
+    assert heat["n"] == 2 and heat["tolerance"] == {"max": 5}
+    assert np.isfinite(heat["max"]) and heat["passed"] == (heat["max"] <= 5)
+    if not heat["passed"]:
+        assert not report["passed"]
+
+
+def test_missing_observations_cannot_pass_recovery():
+    report = bench._report({"cornering": [np.nan], "mean_heat": [12.15, np.nan]}, ("cornering", "mean_heat"))
+    assert not report["passed"] and not report["strata"]["cornering"]["passed"]
+    assert report["strata"]["cornering"]["median"] is None
+    heat = report["strata"]["mean_heat"]
+    assert not heat["passed"] and heat["missing"] == 1 and heat["n"] == 1
+    assert heat["max"] == 12.15
+
+
+def test_zone_clock_and_unresolved_friction():
+    rows = [dict(corner=np.nan, brake_start_s=.5, brake_end_s=1.8, brake_work_low_mj=.25,
+                 brake_work_high_mj=1.2, conditional_friction_low_mj=None, conditional_friction_high_mj=np.nan)]
+    zones = systems._zones(rows, {"t": [0, 1, 2]}, SimpleNamespace(x=[0, 30, 55]))
+    assert zones == [dict(corner=None, x0=15, x1=50, work=[.25, 1.2], friction=[None, None])]

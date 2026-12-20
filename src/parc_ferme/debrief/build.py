@@ -24,7 +24,7 @@ from ..core.track import FEED_UNITS_PER_M, Track
 from ..models import grip, pace
 from ..paths import REPORTS
 from ..session import Session
-from . import barcelona, channels, energy, profiles, state, summary, timeline
+from . import barcelona, channels, energy, profiles, state, summary, systems, timeline
 
 CIRCUIT_NAMES = {15: "Circuit de Barcelona-Catalunya"}
 MAP_STEP_M = 10.0
@@ -242,5 +242,9 @@ def build(s: Session) -> dict:
         field_corners = ggv.score(g, g.minima.assign(split="full field"))
         corners = pd.concat([field_corners, pd.read_csv(out / "s2_heldout_corners.csv")], ignore_index=True)
         d["ggv"] = {"corners": _records(corners), "summary": ggv.summary(corners)}
+        fit = d.get("state_fit", {})
+        if all(fit.get(key, {}).get("passed") for key in ("audit", "effect_audit")):
+            if panel := systems.build(s, d, g, t):
+                d["systems"] = panel
     d["summary"] = summary.findings(d)
     return d
