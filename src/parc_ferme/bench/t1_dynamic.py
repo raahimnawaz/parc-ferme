@@ -23,7 +23,7 @@ def transfer(opt, moment, dt, suspension, enable):
     return moment+enable*(delivered-moment)
 
 
-def request(x, action, shape, v, mass, resist, available, efficiency, taper):
+def request(x, action, shape, v, mass, resist, available, efficiency, taper, *, hold=False):
     """Form a wheel-force request from pedal timing and the training-only brake pulse."""
     release, onset, duration, intensity = action
     gain = shape.copy()
@@ -38,13 +38,15 @@ def request(x, action, shape, v, mass, resist, available, efficiency, taper):
     speed = np.maximum(10., init-intensity*np.r_[0., np.cumsum(.5*(profile[:-1]+profile[1:])*np.diff(t))])
     distance = onset+np.r_[0., np.cumsum(.5*(speed[:-1]+speed[1:])*np.diff(t))]
     phase = np.interp(x, distance, t)
-    braking = np.clip(.5+(x-onset)/(v*.12), 0., 1.)*np.clip(.5+(distance[-1]-x)/(v*.12), 0., 1.)
+    braking = np.clip(.5+(x-onset)/(v*.12), 0., 1.)
+    if not hold:
+        braking *= np.clip(.5+(distance[-1]-x)/(v*.12), 0., 1.)
     throttle = np.clip(.5+(release-x)/(v*.24), 0., 1.)
     demand = np.maximum(0., mass*intensity*np.interp(phase, t, profile)-resist)
     return throttle*(1.-braking)*efficiency*available/v-braking*demand, distance[-1]
 
 
-def planner(n, beta_limit=.14, flexible=False):
+def planner(n, beta_limit=.14, flexible=False, feedback=False, timing_only=False):
     """Compile once per mesh. Use the Turn 2 spatial bicycle and both axle contact constraints."""
     opt = ca.Opti()
     geo = TwoTrack()
@@ -124,33 +126,42 @@ def planner(n, beta_limit=.14, flexible=False):
     opt.subject_to(power[1,:] <= (bias-1)*brake*v*regen/100.)
     opt.subject_to(power[1,:] <= motor/100.)
     opt.subject_to(ca.sum2((power[1,:]-power[0,:])*dt)/10 >= balance)
-    cost = 1+.12*offset**2+.01*rate**2+.005*(bias-.55)**2+weight*((net-target)/6)**2
+    control_cost = weight*((net-target)/6)**2
+    if feedback:
+        from .pedal_state import transitions
+        full = eff*(ice+(1. if flexible else duty)*taper)/v
+        control_cost, bind, probabilities = transitions(
+            opt, ca, v, k, mass, lift, mu, full, net, target, weight, timing_only)
+    cost = 1+.12*offset**2+.01*rate**2+.005*(bias-.55)**2+control_cost
     opt.minimize(ca.sum2(dt*cost))
     opt.solver("ipopt", {"expand": True, "print_time": False},
                {"sb": "yes", "print_level": 0, "tol": 2.e-6, "max_iter": 160,
                 "acceptable_tol": 1.e-3, "acceptable_iter": 3, "acceptable_constr_viol_tol": 1.e-6,
                 "mu_strategy": "adaptive"})
 
-    def solve(seed, controls, data, bounds, config):
+    def solve(seed, controls, data, bounds, config, policy=None):
         for parameter, value in ((start, seed[:, 0]), (finish, seed[0, -1]), (road, data),
                                  (limits, bounds), (cfg, config)):
             opt.set_value(parameter, value)
         opt.set_initial(x, seed)
         opt.set_initial(u, controls)
+        if feedback:
+            bind(policy)
         sol = opt.solve()
-        return tuple(sol.value(item) for item in (x, u, dt, electric, recovered))
+        outputs = (x, u, dt, electric, recovered, probabilities) if feedback else (x, u, dt, electric, recovered)
+        return tuple(sol.value(item) for item in outputs)
 
     return solve
 
 
 def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, arm, stride=5, *,
-                   horizon=90., free_after=None, diagnostics=None):
+                   horizon=90., free_after=None, diagnostics=None, approach=340., feedback=None):
     """Replace the QSS trajectory locally. Rejoin at equal speed and net stored energy."""
     from types import SimpleNamespace
 
     s, _, slope, lengths, _, args, _, duty = setup[:8]
     v, dt, drive, regen = trace[:4]
-    start = np.searchsorted(s, apex-340.)
+    start = np.searchsorted(s, apex-approach)
     nodes = np.arange(start, np.searchsorted(s, apex+horizon)+1, stride)
     a, b = nodes[0], nodes[-1]
     order = np.argsort(path.lap_distance(path.s))
@@ -171,6 +182,8 @@ def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, a
     net_mj = (regen[a:b]-drive[a:b])@dt[a:b]/1.e6
     fraction = total(lengths*duty)*scale/ds
     straight = (mid < action[0]) & (mid < -150.)
+    if approach != 340.:
+        straight = (mid < action[0]) & (total(setup[4]*lengths) > .5*ds)
     drag, lift = [x*car.rho/2000 for x in car.aero(straight)]
     loss = drag*speed**2+mass*G*(car.crr+grade)
     available = (car.ice_w+fraction*car.mguk_w*deploy_fraction_array(speed))/1000
@@ -188,7 +201,17 @@ def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, a
                        arm == "pitch" or joint, arm == "roll" or joint, arm == "grip" or joint, net_mj])
     controls = np.stack([np.zeros_like(k), np.full_like(k, .55), mass*np.diff(v[nodes]**2)/(2*ds)+loss,
                          mass*speed**2*k])
-    state, u, time, electric, recovered = solve(seed, controls, data, bounds, config)
+    if feedback is None:
+        state, u, time, electric, recovered = solve(seed, controls, data, bounds, config)
+    else:
+        from .pedal_state import event_position
+        model, active = feedback
+        tail, _ = request(mid, action, shape, speed, mass, loss, available, car.driveline_eff, False, hold=True)
+        ahead = np.interp(mid+apex+25., s, abs(kappa))
+        state, u, time, electric, recovered, probs = solve(
+            seed, controls, data, bounds, config, (model, np.stack([mid, ahead, tail]), active))
+        if diagnostics is not None:
+            diagnostics.update(pred_off=event_position(mid, probs[0]), pred_gas=event_position(mid, probs[1]))
     spent = electric@time/1000
     if diagnostics is not None:
         late = (mid >= -18.) & (mid < 40.)
