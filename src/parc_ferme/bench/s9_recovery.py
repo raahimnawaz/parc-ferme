@@ -32,7 +32,10 @@ def solve_bank(job):
     setup_path, family, cap, drags, cutoff = job
     cal, line, zones = load_setup(setup_path)
     solver = EnergyLap(cal, line, zones, REFERENCE_FUEL, cal.reference_age)
-    allowed = permission(solver.mid, cal.path.corner_m[0], cutoff) if family == "cut" else None
+    end = cal.path.corner_m[0]
+    if isinstance(cutoff, tuple):
+        cutoff, end = cutoff
+    allowed = permission(solver.mid, end, cutoff) if family == "cut" else None
     rows = []
     for drag in drags:
         stats, trace = solver.solve(drag, cap, threshold=family == "speed rule", deploy_allowed=allowed)
@@ -111,7 +114,7 @@ def infer(pred, slope, labels, laps, observed):
     return results
 
 
-def audit(windows, setup, bank):
+def audit(windows, setup, bank, *, region=(CUTOFF, 650.)):
     """Same noise sequence, lap blocks and off-grid truth as S9, followed by early cutoff cars."""
     labels, pred, slope = build_predictions(windows, setup, bank)
     rng = np.random.default_rng(70411)
@@ -125,7 +128,7 @@ def audit(windows, setup, bank):
             rng = np.random.default_rng(101703)
         subset = truth[(truth.family == family) & (truth.drag.isin(ACTIVE_DRAGS) == extra)]
         for (cutoff, drag, cap), trace in subset.groupby(["cutoff", "drag", "cap"]):
-            late = trace.line_m.between(CUTOFF, 650.)
+            late = trace.line_m.between(*region)
             late_mj = trace.electric_kw[late].clip(lower=0.)@trace.dt_s[late]/1000.
             for trial in range(20):
                 hidden = trial >= 10

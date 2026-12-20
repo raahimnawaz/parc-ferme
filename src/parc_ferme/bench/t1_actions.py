@@ -61,9 +61,10 @@ def sample_actions(points, apex, grid):
     start, stop = .5*(t[i-1]+t[i]), .5*(t[j-1]+t[j])
     speed = np.interp(np.linspace(start, stop, 11), t, v)
     duration = stop-start
+    result.update(duration_s=duration, duration_lo=t[j-1]-t[i], duration_hi=t[j]-t[i-1])
     loss = speed[0]-speed[-1]
     if loss > 0. and np.isfinite(speed).all():
-        result.update(duration_s=duration, decel_ms2=loss/duration)
+        result.update(decel_ms2=loss/duration)
         result.update(zip(PROFILE, -10.*np.diff(speed)/loss, strict=True))
     return result
 
@@ -85,11 +86,12 @@ def panel(cal, line, folder):
     for key, block in samples[samples.t.between(1., 16.)].groupby(LAP_KEY):
         points = block[["d", "t", "v", "throttle", "brake"]].to_numpy(float)
         rows.append(dict(zip(LAP_KEY, key, strict=True)) | sample_actions(points, apex, grid))
-    fields = [*LAP_KEY, *ACTIONS, "bracket_m", *BINS, *PROFILE]
+    fields = [*LAP_KEY, *ACTIONS, "bracket_m", "duration_lo", "duration_hi", *BINS, *PROFILE]
     labels = pd.DataFrame(rows).reindex(columns=fields)
     gates = pd.DataFrame(dict(section=["approach", "t1", "rest"], end=[apex-150., end, line.length]))
     obs = section_observations(session, SimpleNamespace(line=line), laps.query("split != 'train'"), gates)
     clocks = obs.pivot(index=LAP_KEY, columns="section", values="observed_s")
+    clocks["t1_driven_m"] = obs.loc[obs.section == "t1"].set_index(LAP_KEY).driven_m
     return laps.merge(labels, on=LAP_KEY, how="left", validate="one_to_one").join(clocks, on=LAP_KEY)
 
 
