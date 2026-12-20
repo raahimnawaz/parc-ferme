@@ -64,3 +64,23 @@ def test_disc_carry_matches_replay(bench_session):
         _, peak, end = discs.carry(tr.front_heat_mj.to_numpy(), tr.driven_distance_m.to_numpy(),
                                    tr.path_step_m.sum(), start)
         np.testing.assert_allclose((peak, end), front_heat_summary(tr, start))
+
+
+def test_brake_intervals_conserve_energy_and_ignore_unflagged_coast():
+    v = np.array([70., 68., 66., 58., 50., 49., 40.])
+    brake = np.array([0., 0., 20., 100., 20., 0., 0.])
+    dt = np.array([.11, .13, .14, .17, .2, .21, .25])
+    speed, slope, active = discs.braking_inputs(v, np.zeros_like(v), brake, dt)
+    np.testing.assert_array_equal(active, [False, True, True, True, True, False, False])
+    power = discs.wheel_brake_kw(800*G*slope, speed, active)
+    assert np.isclose(power @ dt * 1000, .5*800*(68**2-49**2))
+    assert power[0] == power[-2] == power[-1] == 0
+    assert not discs.wheel_brake_kw(np.full_like(speed, 500.), speed, active).any()
+
+
+def test_energy_never_bridges_a_missing_brake_or_wraps_the_finish():
+    v = np.array([65., 60., 45., 40.])
+    dt = np.full(4, .2)
+    for ax, brake in [([0, np.nan, 0, 0], [0, 100, 0, 0]), ([0]*4, [0, 0, 0, 100])]:
+        speed, slope, active = discs.braking_inputs(v, np.array(ax), np.array(brake), dt)
+        assert np.isnan(discs.front_heat(slope*800*G, speed, active, dt, 10.)).all()

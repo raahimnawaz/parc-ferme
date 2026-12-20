@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from parc_ferme.bench import heat_recovery
 from parc_ferme.bench import systems as bench
 from parc_ferme.core.car import Car
 from parc_ferme.debrief import barcelona, channels, systems
@@ -75,12 +76,35 @@ def test_bench_and_replay(inputs):
     replay = {"ch": barcelona.replay_trace(lap, track.length_m, track.dx), "time": lap.lap_time, "fuel_kg": 20.}
     cars = {"AAA": systems.team_car(field, ROW, 1.15, PHASES)}
     report = bench.replay_check({"AAA": dict.fromkeys(systems.MODES, replay)}, track, cars, 1.15)
-    # Even this simple circuit loses work at the on/off edges. Keep the failed tolerance visible.
     heat = report["strata"]["mean_heat"]
     assert heat["n"] == 2 and heat["tolerance"] == {"max": 5}
     assert np.isfinite(heat["max"]) and heat["passed"] == (heat["max"] <= 5)
     if not heat["passed"]:
         assert not report["passed"]
+
+
+def test_heat_audit_pairs_identical_samples_and_keeps_the_gap_gate(inputs):
+    model, field, _, track = inputs
+    car = systems.team_car(field, ROW, 1.15, PHASES)
+    report = heat_recovery.fresh_samples(model, field, track, {"A": car}, seeds=[11309, 11310])
+    fresh = report["fresh"]
+    for name in ("deposit_pct", "peak_pct", "wheel_pct"):
+        assert fresh["original_"+name]["n"] == fresh["both_"+name]["n"]
+    assert fresh["exact_ax_braking_pp"]["n"] == fresh["estimated_braking_pp"]["n"] > 0
+    assert report["mask"]["total"] == 2
+
+
+def test_coverage_requires_every_braking_gap_to_be_eligible():
+    trace = dict(ms=[0, 250, 1350, 1600, 1900, 3300, 3700], cg=[-1, None, None, -1, None, None, -1],
+                 bridges=[[0, 3, -1.]])
+    d = {"state_fit": {"drivers": {"A": [dict(lap=1, trace=trace)]}},
+         "systems": {"drivers": {"A": {"laps": {"fastest": {"lap": 1}}}}, "dx": 10}}
+    grid = dict(t=np.array([.3, 1., 1.6, 3.]), brk=np.array([100., 100., 0., 100.]))
+    report = heat_recovery.gaps(d, {("A", 1): grid})
+    assert report["totals"]["missing_points"] == 3 and report["totals"]["gaps"] == 2
+    assert report["totals"]["eligible_laps"] == 0
+    grid["brk"][-1] = 0.
+    assert heat_recovery.gaps(d, {("A", 1): grid})["totals"]["eligible_laps"] == 1
 
 
 def test_missing_observations_cannot_pass_recovery():

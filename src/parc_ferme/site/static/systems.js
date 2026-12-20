@@ -294,7 +294,10 @@ function createSystemsWorkspace(D, esc, lift, route) {
     const alt = mode==='fastest' ? 'typical':'fastest';
     const available = driver.laps[alt].heat[0].some(Number.isFinite);
     el('Support').hidden = !!row?.heat;
-    text('Support','Front-disc heat unavailable. The acceleration estimate has a gap during braking.'+
+    const missing = lap.ax.filter((v,i)=>v==null && lap.ch.brk[i]>=50).length;
+    const gaps = missing ? 'Acceleration is missing at '+missing+' braking '+(missing===1?'point.':'points.') :
+      'There is a gap during braking.';
+    text('Support','Front-disc heat unavailable. '+gaps+' Missing work also affects later heat.'+
       (available ? ' Select the '+alt+' lap for a complete heat trace.' : ''));
     el('MapChannel').querySelector('[value="heat"]').disabled = !row?.heat;
     if (!row?.heat && el('MapChannel').value==='heat') el('MapChannel').value='speed';

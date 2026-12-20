@@ -120,8 +120,9 @@ def workspace(d):
         {known_error("Stored heat is an energy index. We assume 55% of braking heats the front discs and "
                      "stored energy halves every 500 m. A 60% share raises the estimate by 9%. "
                      "The band varies drag only. Rear heat and disc temperatures are unavailable.")}
-        <p>The heat check uses the brake switch on the distance grid. The work table uses the original
-        telemetry windows and separate friction bounds.</p>
+        <p>Heat uses the change in kinetic energy between speed samples, less drag, rolling resistance and
+        grade. It includes the intervals around a brake switch transition. Gaps in acceleration during braking
+        rule out the whole heat trace. The work table uses separate bounds on the original telemetry windows.</p>
         {_checks(data, False)}
       </section>
       <section class="card" id="sysTyres">

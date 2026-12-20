@@ -65,6 +65,18 @@ def accel_on_grid(t_s, trace):
     return np.interp(t_s*1000, trace["ms"], np.asarray(trace["cg"], float)/100, left=np.nan, right=np.nan)
 
 
+def braking(lap, accel_g, mass, course, car, *, interval=True, edges=True):
+    """Recover work and stored heat. The switches reproduce the original and one-change checks."""
+    dt, ds = np.diff(np.r_[lap["t"], lap["lap_time"]]), np.diff(np.r_[course.x, course.length_m])
+    speed, slope, active = discs.braking_inputs(lap["v"]/3.6, accel_g, lap["brk"], dt,
+                                               interval=interval, edges=edges)
+    forces = [loads.tyre_forces(speed, slope, course.kappa, course.grade, mass, car.rho, cd, car.crr)[0]
+              for cd in car.aero.cda_corner]
+    return {"brake_kw": discs.wheel_brake_kw(forces[1], speed, active),
+            "heat_lo": discs.front_heat(forces[2], speed, active, dt, ds),
+            "heat_hi": discs.front_heat(forces[0], speed, active, dt, ds)}
+
+
 def derive(lap, accel_g, mass, course, car):
     v = lap["v"]/3.6
     radius = np.where(accel_g < 0, car.radius_g[1], car.radius_g[0])
@@ -72,15 +84,9 @@ def derive(lap, accel_g, mass, course, car):
     lo, hi = loads.load_band(*args, car.aero, car.crr)
     lower, upper = loads.grip_band(*args, car.mu[1], car.aero, car.crr)
     x, inner, outer = loads.ring(lap["v"], course.in_zone, mass, car.rho, car.mu, car.aero, car.crr, course.grade)
-    braking = lap["brk"] >= 50
-    dt, ds = np.diff(np.r_[lap["t"], lap["lap_time"]]), np.diff(np.r_[course.x, course.length_m])
-    forces = [loads.tyre_forces(v, accel_g, course.kappa, course.grade, mass, car.rho, cd, car.crr)[0]
-              for cd in car.aero.cda_corner]
     return {"ax": accel_g, "ay": v**2*course.kappa/G, "load_lo": lo, "load_hi": hi,
             "grip_lo": lower, "grip_hi": upper, "ring_x": x, "ring_lo": inner, "ring_hi": outer,
-            "brake_kw": discs.wheel_brake_kw(forces[1], v, braking),
-            "heat_lo": discs.front_heat(forces[2], v, braking, dt, ds),
-            "heat_hi": discs.front_heat(forces[0], v, braking, dt, ds)}
+            **braking(lap, accel_g, mass, course, car)}
 
 
 def apexes(v_kph, corners, course):
