@@ -266,3 +266,35 @@ def test_race_timeline_lands_on_driver_and_writes_maps_outside_page(debrief, tmp
     assert json.loads((path.parent / "laps" / f"{code}.json").read_text()) == {"7": trace}
     assert 'http-equiv="refresh"' in (tmp_path / "index.html").read_text()
     assert render.slug(d) in (tmp_path / "sessions.html").read_text()
+
+
+def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
+    code = next(iter(debrief["cars"]))
+    driver = dict(team="A", mu=[1., 1.5, 2.], cla=[1., 2., 3.], laps={}, stint=[])
+    fit = dict(drivers={code: []}, timed_laps=7, estimated_laps=6, mass_s_per_kg=.028,
+               mass_checks={"5": .027, "35": .028, "60": .029}, audit={"passed": True, "phases": {}},
+               effect_audit={"passed": True})
+    fit.update(held_speed_mae_kph=None, effect_audit=dict(passed=True, covered=8, audit=9, mae_ms=2.))
+    phases = dict.fromkeys(("acceleration", "deceleration"), dict(coverage=.95, mae_g=.02))
+    fit["audit"].update(phases=phases, calibration_laps=10, audit_laps=9, fuel_covered=8, fuel_scored=9,
+                        fuel_mae_kg=.05, median_peak_braking_attenuation_g=.2)
+    failed = dict(n=9, median=7.1, p95=12., tolerance=dict(median=5, p95=10), passed=False)
+    checks = {"sim": {"strata": {"braking": failed}, "passed": False}}
+    systems = dict(corners=[1, 2], ranges={}, checks=checks, drivers={code: driver})
+    d = debrief | {"state_fit": fit, "systems": systems}
+    html = render.page(d)
+    assert all(v in html for v in ('data-ws="systems"', 'id="sysCar"', 'systems.js', "Known error", "7.1"))
+    parsed = _Checker()
+    parsed.feed(html)
+    assert not parsed.errors and not parsed.stack
+    assert _embedded(html)["systems"]["drivers"] == [code]
+    assert "systems" not in _embedded(render.page(debrief | {"state_fit": fit}))
+    assert len(to_json(_embedded(html)["systems"])) < 5000
+    path, = render.write(tmp_path, [d])
+    assert json.loads((path.parent / "systems" / f"{code}.json").read_text()) == driver
+    for key in ("audit", "effect_audit"):
+        fit[key]["passed"] = False
+        assert "ws-systems" not in render.page(d) and "systems" not in _embedded(render.page(d))
+        path, = render.write(tmp_path, [d])
+        assert not (path.parent / "systems").exists()
+        fit[key]["passed"] = True

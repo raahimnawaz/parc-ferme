@@ -12,11 +12,11 @@ from html import escape
 from pathlib import Path
 
 from ..debrief.build import to_json
-from . import barcelona, profiles
+from . import barcelona, profiles, systems
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
-ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js")
+ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
@@ -24,6 +24,7 @@ UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
 UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
 WORKSPACES = (("lap", "Lap analysis"), ("timeline", "Driver timeline"), ("stint", "Tyres &amp; brakes"),
+              ("systems", "Car systems"),
               ("state", "Fuel &amp; acceleration"), ("pace", "Race pace"), ("profiles", "Profiles"),
               ("car", "Car model"), ("health", "Model health"))
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
@@ -213,6 +214,8 @@ def page_data(d: dict) -> str:
     fit = d.get("state_fit")
     if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
         data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
+    if systems.shows(d):
+        data["systems"] = d["systems"] | {"drivers": list(d["systems"]["drivers"])}
     if study := d.get("barcelona"):
         data["barcelona"] = {k: study[k] for k in ("sets", "replays", "trends") if k in study}
         if exits := study.get("pit_exit"):
@@ -682,9 +685,11 @@ def page(d: dict) -> str:
     podium = " · ".join(f'P{p["position"]} {e(cars[p["driver"]]["last"])}' for p in d["podium"])
     state_panel = state_workspace(d)
     stint_panel = barcelona.workspace(d)
+    systems_panel = systems.workspace(d)
     timeline = timeline_workspace(d)
     profile_panel = profiles.workspace(d)
-    optional = {"profiles": profile_panel, "timeline": timeline, "stint": stint_panel, "state": state_panel}
+    optional = {"profiles": profile_panel, "timeline": timeline, "stint": stint_panel,
+                "systems": systems_panel, "state": state_panel}
     workspaces = [(key, name) for key, name in WORKSPACES if optional.get(key, True)]
     default_tab = "timeline" if timeline else "lap"
     tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == default_tab else "false"}">{name}'
@@ -693,6 +698,12 @@ def page(d: dict) -> str:
                  f"Telemetry and engineering debrief of the {s['year']} {s['name']} ({s['session_name'].lower()}): "
                  "every car's laps against distance, race pace by sector, the car model and its checks.",
                  prefix, plots=True)
+    if systems_panel:
+        css = f'<link rel="stylesheet" href="{_asset("systems.css", prefix)}">'
+        icon = ('<link rel="icon" href="data:image/svg+xml,'
+                '%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 8 8\'%3E'
+                '%3Cpath fill=\'%23ff1f1f\' d=\'M1 1h6v6H1z\'/%3E%3C/svg%3E">')
+        head = head.replace("</head>", css + icon + "</head>")
     return f"""{head}<body>
 <header class="top">
   <a class="logo" href="{prefix}sessions.html" aria-label="Parc fermé · session index"><i></i>Parc fermé</a>
@@ -704,6 +715,7 @@ def page(d: dict) -> str:
 {lap_workspace(d)}
 {timeline}
 {stint_panel}
+{systems_panel}
 {state_panel}
 {pace_workspace(d)}
 {profile_panel}
@@ -715,6 +727,7 @@ def page(d: dict) -> str:
 <script id="data" type="application/json">{page_data(d)}</script>
 {f'<script src="{_asset("fuel.js", prefix)}"></script>' if state_panel else ""}
 {f'<script src="{_asset("stints.js", prefix)}"></script>' if stint_panel else ""}
+{f'<script src="{_asset("systems.js", prefix)}"></script>' if systems_panel else ""}
 {f'<script src="{_asset("timeline.js", prefix)}"></script>' if timeline else ""}
 <script src="{_asset('dash.js', prefix)}"></script>
 </body></html>
@@ -781,6 +794,11 @@ def write(out: Path, debriefs: list[dict]) -> list[Path]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(page(d))
         (path.parent / "debrief.json").write_text(to_json(d))
+        if systems.shows(d):
+            folder = path.parent / "systems"
+            folder.mkdir()
+            for code, driver in d["systems"]["drivers"].items():
+                (folder / f"{code}.json").write_text(to_json(driver))
         if timeline := d.get("timeline"):
             maps = path.parent / "laps"
             maps.mkdir()
