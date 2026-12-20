@@ -165,13 +165,9 @@ Models and roadmap steps share one numbering, S1 to S15, in build order.
 
 On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the public line used everywhere else. T9 and full-lap time both moved closer to telemetry on 84 of the same 103 laps. Shortening the joins to 40 m reversed the average gain. [Full-lap comparison](docs/barcelona-paired-draws.md#full-lap-with-the-searched-line-through-t9)
 
-**Car systems pages (Barcelona).** A new debrief workspace, designed and not yet built: a top-down car that plays
-through a real lap above Loads, Brakes, Tyres and Power unit panels. The feed has no suspension, wheel-load, brake or
-tyre-temperature channels, so it shows units the feed can bound: wheel loads in kN, front-disc heat in MJ, g, and
-grip used as a share of the team's fitted grip, each as a band with its assumptions named. Grip used is shown for the
-whole car, since the feed can't see how it splits between the axles. Before the page, the steps that turn measured
-channels into loads, grip used and disc heat must recover the sim's own laps within tolerances set before the run.
-Tyre temperature waits on S8 and a bench. [Design](docs/car-systems.md)
+**Car systems (Barcelona).** Play the fastest or typical green lap for any of 22 drivers. Cornering grip
+met the synthetic recovery target. Braking grip, wheel work and front heat missed theirs. Heat is available
+on 21 of the 44 selectable laps. [Checks and limitations](docs/car-systems.md#results)
 
 ### Drag and battery validation across circuits
 
@@ -241,6 +237,7 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 | Lap analysis | Any two cars' fastest or typical laps against distance: speed, time gap, throttle, brake, gear and engine speed, under a strip of sectors, corners and straight-mode zones. A track map coloured by who was faster in each of 25 mini-sectors, the lap summary in timing-screen colours, and a reference cursor that measures any stretch. The sim overlay shows speed, controls and energy. Barcelona uses the revised replay for car A’s lap, with measured lap-start weather, observed corner gaps, declining fuel mass, rear regeneration and front brake-disc heat. |
 | Profiles (Barcelona) | Measured corner and straight time differences for 11 teams and 22 drivers. Open a team for all eleven sections, matched and unrestricted teammate comparisons, relative grip and downforce estimates. |
 | Tyres & brakes (Barcelona) | Held-out lap accuracy, Hamilton lap 44 by section, and field patterns. Select a driver and stint to compare corner phases with a traffic filter. Inspect each lap’s wheel and friction work under declining or fixed fuel. |
+| Car systems (Barcelona) | Play or scrub one real lap across the car, acceleration plot, track and four panels. Both S5 audits must pass. Bands show estimated wheel loads, whole-car grip and front-disc energy, with missed checks beside each panel. Dashed battery traces show the replay strategy. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
 | Fuel & acceleration | Select a driver's full race, tyre stint or custom lap range to see cumulative fuel and lap-average burn rate. Open a lap for one-second rates, the mass-only time gain and signed acceleration. Dark dashed G curves join short gaps, constrained by the measured speed change. |

@@ -1,6 +1,11 @@
 # Car systems
 
-Design, 17 December 2026. Branch `car-systems`.
+Implemented for the Barcelona race, session 11307, on `car-systems`. Design and tolerances dated 17 December 2026.
+
+Open **Car systems** in the race debrief. The starting view shows Hamilton’s typical green lap, lap 57,
+at the first supported braking zone. Play uses the lap clock. Drag the slider, point at a distance trace,
+click the map or select a braking row to move the cursor. Driver and lap switches preserve distance.
+The shareable route is `#ws=systems&driver=HAM&lap=typical`.
 
 ## What it is and why
 
@@ -141,14 +146,14 @@ The lap's g-g plot, and the four wheel loads against distance as bands.
 - Every braking zone on the lap, with S7's work at the wheels and its conditional friction work as bands. Tyres &
   brakes shows Turns 7 and 10 across stints; this shows every zone on one lap.
 - Front-disc stored heat along the lap, from the measured braking.
-- Peak front-disc heat lap by lap through the stint, from the measured braking, beside the simulated trend that
-  Tyres & brakes shows. Both use the same two assumed constants, so the gap between them is the difference between
-  how the driver braked and how the sim brakes.
+- Peak front-disc heat lap by lap through the stint, from measured braking, beside the simulated trend from
+  Tyres & brakes. They share the two cooling and front-share constants. The comparison still includes errors
+  from sampling, brake timing and acceleration estimation. The gap alone cannot identify driver behaviour.
 
 ### Tyres
 
 Grip used per corner for the whole car, lap by lap through the stint. The reference is the team's grip fitted for the
-whole race, so tyre wear shows as a fall through the stint. At the apex it sits near 100% by construction (the grip
+whole race. A fall can reflect wear, traffic or a change of line. At the apex it sits near 100% by construction (the grip
 was fitted to the median corner minima), so the information is in how it changes lap to lap and through each
 corner, and a corner's offset from 100% is the fit's residual there.
 
@@ -183,16 +188,15 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
 - **Front-disc heat.** The replay's model (`RaceLoads` and `disc_heat` in `sim/lapsim.py`) run on the measured
   braking. 55% of the wheel braking power heats the front discs, since the MGU-K recovers through the rear axle
   only, and stored heat halves every 500 m of travel. Heat carries from lap to lap within a stint, as
-  `front_heat_summary` in `debrief/barcelona.py` carries the simulated heat. It is an energy index in MJ, not a
-  temperature. The two constants are the replay's, so the comparison with the simulated heat cancels them; the
-  absolute level scales with the front share (0.60 would read 9% higher), and the note says so.
-- **Bands.** Each band runs from the lowest to the highest value the stated ranges allow. Point by point that means
-  S7's speed rounding and drag range, the wing state where it is unknown, and the S5 acceleration's error. Wheel
+  `front_heat_summary` in `debrief/barcelona.py` carries the simulated heat. This energy index in MJ has no
+  temperature calibration. Its absolute level scales with the front share (0.60 would read 9% higher).
+- **Bands.** Wheel loads and grip use S7's speed rounding and drag range, the wing state where it is unknown,
+  and the S5 acceleration's error. The heat band varies drag at the central acceleration estimate while braking. Wheel
   loads add the CoG height, the three balances and the downforce: ClA over the interval the page quotes for the fit
-  (2.40 m² ± 37% on this draw, which contains the eight line draws' 1.6–2.4 m²), times the team's relative
+  (2.404 m² with a log standard error of 0.366, giving 1.667–3.468 m² on this draw), times the team's relative
   downforce over its interval (3–10% by team). That makes the load bands wide, about ±0.6 kN a wheel from downforce
-  alone at 250 km/h, and they are shown that wide. Where a number moves one way with each range, the corners of the
-  ranges bound it; the builder checks that, or samples inside the ranges as well.
+  alone at 250 km/h. The lowest line draw of about 1.6 m² falls below the field interval. The tests sample
+  interior chassis and aerodynamic parameters as well as checking load conservation.
 - **The grip envelope's own uncertainty** (the fit's μ and ClA, and the team's grip) moves every grip-used reading at
   a given speed together. It cancels when one corner is compared lap to lap, which is what the Tyres panel shows
   (rule 3), so it is shown once, as a band on the g-g plot's envelope and in the Tyres panel's note, not inside each
@@ -203,16 +207,53 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
 1. **Identities** (unit tests). The four loads sum to weight plus downforce. Braking loads the front axle. A
    right-hand corner loads the left wheels. With no acceleration, the loads are the static and aero split. A
    point on the team's envelope reads 100% grip used.
-2. **The pipeline recovers the sim's own laps.** Each team's sim lap on the debrief line, sampled like the feed
+2. **Recovery from sampled simulation.** Each team's sim lap on the debrief line, sampled like the feed
    (about 3.7 Hz, speed rounded to whole km/h), goes through the same steps. Whole-car grip used must match the
    sim's own use of its envelope: 100% at its cornering limit, its brake-utilisation share under braking. Wheel
    braking power and front-disc heat must match the sim's own. Each check has a tolerance the plan states before the
-   run.
-3. **Disc heat agrees with the replay.** The measured-braking version, run on a replay lap's own trace, matches that
-   replay's front heat.
+   run. Only cornering grip met its target.
+3. **Disc heat against replay.** Running the heat estimate on the replay’s own speed and brake switch missed
+   both targets. The maximum lap-mean error was 8.18% and the worst zone peak missed by 14.99%.
 
 A failed check doesn't hold a panel back. The panel carries a known-error note saying what failed and by how much,
 and the result is written at the panel's text.
+
+## Results
+
+The Barcelona build covers 1,035 green laps and 22 drivers. The two selected laps per driver contain 304 supported
+closed-throttle brake windows. These come from S7 on the original telemetry. The energy check below tests a separate
+estimate from acceleration and the brake switch on the 10 m grid.
+
+The synthetic check simulated one lap per team, rounded speed to whole km/h, sampled at about 3.7 Hz and dropped
+3.5% of samples, using seed 11307. The replay check used the 44 replay traces already on the grid. Grip errors
+are absolute differences in percentage points. Energy errors are absolute relative errors in percent. Targets
+were fixed before the run. Counts exclude unsupported points, zones or laps, recorded in the missing column.
+
+| Source | Quantity | Scored | Missing | Observed | Target | Result |
+|---|---|---:|---:|---|---|---|
+| Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 102 | 0 | median 0.43 pp, p95 1.67 pp | ≤3 and ≤6 pp | Pass |
+| Sampled sim | Braking grip at ≤−2 g | 489 | 5 | median 5.09 pp, p95 42.18 pp | ≤5 and ≤10 pp | Miss |
+| Sampled sim | Wheel energy per brake application | 157 | 1 | median 21.21%, max 100% | ≤5% and ≤10% | Miss |
+| Sampled sim | Peak front heat per application | 144 | 14 | median 15.26%, max 40.73% | max ≤10% | Miss |
+| Sampled sim | Heat deposited per lap | 10 | 1 | median 13.30%, max 21.80% | max ≤5% | Miss |
+| Replay | Peak front heat per application | 698 | 0 | median 5.37%, max 14.99% | max ≤10% | Miss |
+| Replay | Mean front heat per lap | 44 | 0 | median 6.85%, max 8.18% | max ≤5% | Miss |
+
+The grip bands contained 84.3% of supported cornering points and 60.3% of supported hard-braking points.
+These are sensitivity ranges. They do not guarantee a particular coverage level. Both checks use simulated
+truth. Neither measures actual wheel loads, tyre temperatures or battery state.
+
+Heat requires a supported acceleration estimate at every braking point. The page leaves heat blank on 23 of 44
+selectable laps, including Hamilton’s fastest lap 44. Across all green laps, 511 have usable heat and 238 carry
+from the previous lap. Gaps and stint changes restart the periodic estimate. A missing value never becomes zero.
+
+At Turn 1 on Hamilton’s fastest lap the minimum in the corner window was at 820 m. Curvature was −0.01545 m⁻¹.
+The summed load midpoints were 8.51 kN on the left versus 1.85 kN on the right, confirming the
+right-turn sign convention.
+
+The selected driver file is fetched on demand. The largest is 97,827 bytes and the embedded systems index is
+1,457 bytes. To reproduce the build, keep the Barcelona side reports and the Spielberg S6 comparison summary
+in `reports/11307/` and `reports/11315/` respectively. Run `parc-ferme debrief 11307` and serve `_site/` over HTTP.
 
 ## Known-error notes the page carries
 
@@ -223,7 +264,7 @@ and the result is written at the panel's text.
   comparison, and it takes Turn 9 about 20 m later than the drivers.
 - Grip used sits near 100% at the apexes by construction.
 - Disc heat rests on two assumed constants, and it is an energy index, not a temperature.
-- The battery is the sim's strategy, not the team's.
+- The battery follows the simulated strategy. The team’s strategy is unknown.
 
 ## Data and files
 
@@ -251,15 +292,14 @@ Made while writing this down, not asked of the owner:
 - The track map can take a channel's colour.
 - Each driver's data is its own file, loaded when the driver is picked.
 
-## Left to the builder
+## Display conventions
 
-- The smoothing, and the corner windows for the per-corner summaries.
-- The ranges' exact values, each with a source: rules text where there is one, otherwise marked as an assumption,
-  with the S2 value inside it.
-- Colour scales, and how channels are stored as integers.
-- The tolerances, stated in the plan before the run.
-- The layout within the site's look, including narrow screens.
-- The tab's position, and whether the checks get a Model health tile.
+The tab follows Tyres & brakes and requires both S5 audits. It uses S5 acceleration, the grip fit’s corner windows
+and the lowest measured speed in each window. The steering and suspension motion are unobserved. Each load uses
+quasi-static transfer with an assumed centre height of 0.25–0.31 m and front shares of 44–48% for weight, 42–48%
+for aero and 43–53% for roll. The colour scales span 0–8 kN and 0–2.5 MJ. Numeric bands retain their full limits,
+including possible wheel lift and grip above 100%. Values are packed as hundredths of kN and g, thousandths of MJ
+and grip share, and milliseconds.
 
 ## Later
 
