@@ -115,12 +115,13 @@ def neutral(setup, apex, action, shape, switches, reference_scale):
         _, dt, drive, regen, _ = response(factor, setup, apex, action, shape, switches)
         return (drive-regen)@dt/1.e6
 
-    scale = brentq(residual, 0., 1., xtol=1.e-9) if switches else reference_scale
+    solve = switches or reference_scale is None
+    scale = brentq(residual, 0., 1., xtol=1.e-9) if solve else reference_scale
     trace = response(scale, setup, apex, action, shape, switches)
     _, dt, drive, regen, friction = trace
     spill = 0.
     if abs((drive-regen)@dt) > 10.:
-        if not switches or not residual(scale-1.e-7) < 0. < residual(scale+1.e-7):
+        if not solve or not residual(scale-1.e-7) < 0. < residual(scale+1.e-7):
             raise ValueError("unbracketed discharge")
         scale -= 1.e-7
         trace = response(scale, setup, apex, action, shape, switches)
