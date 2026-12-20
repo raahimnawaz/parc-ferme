@@ -24,7 +24,7 @@ def centres(apex, end):
     return np.linspace(apex-150., end, 101)[:-1]+(end-apex+150.)/200.
 
 
-def sample_actions(points, apex, grid):
+def sample_actions(points, apex, grid, *, min_lead=60.):
     """Keep switch brackets and gaps. Infer mean deceleration over the first sustained brake pulse."""
     d, t, v, throttle, brake = points.T
     dt, ds = np.diff(t), np.diff(d)
@@ -39,7 +39,7 @@ def sample_actions(points, apex, grid):
         result.update(zip(np.asarray(BINS)[supported], 3.6*(v[ix]+(grid[supported]-d[ix])*
                                                            (v[ix+1]-v[ix])/ds[ix]), strict=True))
     hits = np.flatnonzero((brake[:-2] == 0) & (brake[1:-1] == 100) & (brake[2:] == 100)
-                          & valid[:-1] & valid[1:] & (d[1:-1] > apex-285.) & (d[1:-1] < apex-60.))+1
+                          & valid[:-1] & valid[1:] & (d[1:-1] > apex-285.) & (d[1:-1] < apex-min_lead))+1
     if not len(hits):
         return result
     i = hits[0]
