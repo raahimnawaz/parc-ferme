@@ -107,6 +107,19 @@ def test_coverage_requires_every_braking_gap_to_be_eligible():
     assert heat_recovery.gaps(d, {("A", 1): grid})["totals"]["eligible_laps"] == 1
 
 
+def test_shared_gap_requires_full_overlap_in_wall_time():
+    start = pd.Timestamp("2026-06-14T13:00:00Z")
+    session = SimpleNamespace(
+        laps=pd.DataFrame([dict(driver_number=1, lap_number=1, date_start=start)]),
+        car_data=pd.DataFrame(dict(driver_number=[1, 1, 2, 2, 3, 3],
+                                   date=start+pd.to_timedelta([1, 2, .9, 2.1, 1.1, 2.1], unit="s"))))
+    d = {"cars": {"A": {"number": 1}}, "systems": {"dx": 10, "drivers": {
+        "A": {"laps": {"fastest": {"ch": {"t": [1500]}}}}}}}
+    row = dict(driver="A", mode="fastest", lap=1, gaps=[dict(first_m=0, last_m=0, raw_ms=1000)])
+    events = heat_recovery.shared_gaps(session, d, {"missing": [row]})
+    assert events[0]["cars"] == 2
+
+
 def test_missing_observations_cannot_pass_recovery():
     report = bench._report({"cornering": [np.nan], "mean_heat": [12.15, np.nan]}, ("cornering", "mean_heat"))
     assert not report["passed"] and not report["strata"]["cornering"]["passed"]

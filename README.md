@@ -167,9 +167,11 @@ Models and roadmap steps share one numbering, S1 to S15, in build order.
 
 On a continuous QSS lap, 50 m joins inside T9 connected the searched line to the public line used everywhere else. T9 and full-lap time both moved closer to telemetry on 84 of the same 103 laps. Shortening the joins to 40 m reversed the average gain. [Full-lap comparison](docs/barcelona-paired-draws.md#full-lap-with-the-searched-line-through-t9)
 
-**Car systems (Barcelona).** Play the fastest or typical green lap for any of 22 drivers. Cornering grip
-met the synthetic recovery target. Braking grip, wheel work and front heat missed theirs. Heat is available
-on 21 of the 44 selectable laps. [Checks and limitations](docs/car-systems.md#results)
+**Car systems (Barcelona).** Play the fastest or typical green lap for any of 22 drivers. Front-disc heat is
+available on 21 of 44 laps. The other 23 contain gaps during braking shared across the field. Estimating energy
+from speed changes and including brake transitions cut median lap-mean heat error from 6.85% to 2.36% on
+44 simulated replays. Both replay checks pass. At public-feed sampling, braking grip, wheel work and heat
+still miss their targets. [Results](docs/car-systems.md#results) · [Gaps and recovery tests](docs/car-systems.md#braking-and-heat-recovery)
 
 ### Drag and battery validation across circuits
 

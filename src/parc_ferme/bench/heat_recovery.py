@@ -58,6 +58,34 @@ def gaps(d, grids):
     return dict(totals=totals, missing=laps)
 
 
+def shared_gaps(session, d, coverage):
+    """Count drivers without a raw sample over each exact gap, without aligning different lap clocks."""
+    cd = session.car_data.sort_values(["driver_number", "date"])
+    previous = cd.groupby("driver_number").date.shift()
+    windows = cd.loc[(cd.date-previous).dt.total_seconds() > state.MAX_GAP_S, ["driver_number", "date"]].copy()
+    windows["start"] = previous.loc[windows.index]
+    starts = session.laps.set_index(["driver_number", "lap_number"]).date_start
+    events = []
+    for row in coverage["missing"]:
+        code, lap = row["driver"], row["lap"]
+        number = d["cars"][code]["number"]
+        selected = windows[windows.driver_number == number]
+        times = d["systems"]["drivers"][code]["laps"][row["mode"]]["ch"]["t"]
+        for span in row["gaps"]:
+            i = round((span["first_m"]+span["last_m"])/(2*d["systems"]["dx"]))
+            time = starts.loc[number, lap] + pd.Timedelta(milliseconds=times[i])
+            near = selected[(selected.start <= time+pd.Timedelta(seconds=state.MAX_GAP_S))
+                            & (selected.date >= time-pd.Timedelta(seconds=state.MAX_GAP_S))]
+            near = near[(near.date-near.start).dt.total_seconds().mul(1000).round() == span["raw_ms"]]
+            if len(near) != 1:
+                raise ValueError(f"Cannot identify a unique raw gap for {code} lap {lap} at {span['first_m']} m")
+            gap = near.iloc[0]
+            overlap = windows[(windows.start <= gap.start) & (windows.date >= gap.date)]
+            events.append(dict(driver=code, lap=lap, start=gap.start.isoformat(), end=gap.date.isoformat(),
+                               cars=overlap.driver_number.nunique()))
+    return events
+
+
 def _scores(results):
     """All comparisons use absolute errors with the same reference samples and missingness reported."""
     out = {}
@@ -183,4 +211,6 @@ if __name__ == "__main__":
     laps["gap_ahead"] = pace.gap_ahead(laps, session.intervals)
     g = grip.analyse(session, laps)
     grids = channels.lap_grid(session.car_data, laps[laps.green], d["telemetry"]["L"])
-    (folder / "heat_recovery.json").write_text(to_json(audit(d, g.model, g.field, grids)))
+    results = audit(d, g.model, g.field, grids)
+    results["shared"] = shared_gaps(session, d, results["coverage"])
+    (folder / "heat_recovery.json").write_text(to_json(results))

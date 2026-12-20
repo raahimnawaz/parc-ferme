@@ -185,13 +185,14 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
   downforce. The page doesn't split it between the axles. The feed can't see that split (rule 1), and the assumed
   balances alone would set it: with the 0.55 front brake share, limit braking would read the rear at about 116% and
   the front at about 90%, from that one constant.
-- **Front-disc heat.** The replay's model (`RaceLoads` and `disc_heat` in `sim/lapsim.py`) run on the measured
-  braking. 55% of the wheel braking power heats the front discs, since the MGU-K recovers through the rear axle
-  only, and stored heat halves every 500 m of travel. Heat carries from lap to lap within a stint, as
+- **Front-disc heat.** The model subtracts drag, rolling and grade work from the kinetic energy lost over each
+  braking interval. The replay model (`RaceLoads` and `disc_heat` in `sim/lapsim.py`) assumes 55% of total wheel
+  braking power heats the front discs. Recovery acts through the rear axle. Stored heat halves every 500 m
+  of travel. Heat carries from lap to lap within a stint, as
   `front_heat_summary` in `debrief/barcelona.py` carries the simulated heat. This energy index in MJ has no
   temperature calibration. Its absolute level scales with the front share (0.60 would read 9% higher).
 - **Bands.** Wheel loads and grip use S7's speed rounding and drag range, the wing state where it is unknown,
-  and the S5 acceleration's error. The heat band varies drag at the central acceleration estimate while braking. Wheel
+  and the S5 acceleration's error. The heat band varies drag for the same measured speed change. Wheel
   loads add the CoG height, the three balances and the downforce: ClA over the interval the page quotes for the fit
   (2.404 m² with a log standard error of 0.366, giving 1.667–3.468 m² on this draw), times the team's relative
   downforce over its interval (3–10% by team). That makes the load bands wide, about ±0.6 kN a wheel from downforce
@@ -212,8 +213,8 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
    sim's own use of its envelope: 100% at its cornering limit, its brake-utilisation share under braking. Wheel
    braking power and front-disc heat must match the sim's own. Each check has a tolerance the plan states before the
    run. Only cornering grip met its target.
-3. **Disc heat against replay.** Running the heat estimate on the replay’s own speed and brake switch missed
-   both targets. The maximum lap-mean error was 8.18% and the worst zone peak missed by 14.99%.
+3. **Disc heat against replay.** Both checks now pass on the replay’s own speed and brake switch. The maximum
+   lap-mean error fell from 8.18% to 3.03% and the maximum zone-peak error fell from 14.99% to 4.87%.
 
 A failed check doesn't hold a panel back. The panel carries a known-error note saying what failed and by how much,
 and the result is written at the panel's text.
@@ -222,7 +223,7 @@ and the result is written at the panel's text.
 
 The Barcelona build covers 1,035 green laps and 22 drivers. The two selected laps per driver contain 304 supported
 closed-throttle brake windows. These come from S7 on the original telemetry. The energy check below tests a separate
-estimate from acceleration and the brake switch on the 10 m grid.
+estimate from speed changes and the brake switch on the 10 m grid.
 
 The synthetic check simulated one lap per team, rounded speed to whole km/h, sampled at about 3.7 Hz and dropped
 3.5% of samples, using seed 11307. The replay check used the 44 replay traces already on the grid. Grip errors
@@ -233,11 +234,11 @@ were fixed before the run. Counts exclude unsupported points, zones or laps, rec
 |---|---|---:|---:|---|---|---|
 | Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 102 | 0 | median 0.43 pp, p95 1.67 pp | ≤3 and ≤6 pp | Pass |
 | Sampled sim | Braking grip at ≤−2 g | 489 | 5 | median 5.09 pp, p95 42.18 pp | ≤5 and ≤10 pp | Miss |
-| Sampled sim | Wheel energy per brake application | 157 | 1 | median 21.21%, max 100% | ≤5% and ≤10% | Miss |
-| Sampled sim | Peak front heat per application | 144 | 14 | median 15.26%, max 40.73% | max ≤10% | Miss |
-| Sampled sim | Heat deposited per lap | 10 | 1 | median 13.30%, max 21.80% | max ≤5% | Miss |
-| Replay | Peak front heat per application | 698 | 0 | median 5.37%, max 14.99% | max ≤10% | Miss |
-| Replay | Mean front heat per lap | 44 | 0 | median 6.85%, max 8.18% | max ≤5% | Miss |
+| Sampled sim | Wheel energy per brake application | 157 | 1 | median 15.59%, max 100% | ≤5% and ≤10% | Miss |
+| Sampled sim | Peak front heat per application | 144 | 14 | median 7.03%, max 13.78% | max ≤10% | Miss |
+| Sampled sim | Heat deposited per lap | 10 | 1 | median 6.21%, max 7.98% | max ≤5% | Miss |
+| Replay | Peak front heat per application | 698 | 0 | median 1.87%, max 4.87% | max ≤10% | Pass |
+| Replay | Mean front heat per lap | 44 | 0 | median 2.36%, max 3.03% | max ≤5% | Pass |
 
 The grip bands contained 84.3% of supported cornering points and 60.3% of supported hard-braking points.
 These are sensitivity ranges. They do not guarantee a particular coverage level. Both checks use simulated
@@ -252,8 +253,72 @@ The summed load midpoints were 8.51 kN on the left versus 1.85 kN on the right, 
 right-turn sign convention.
 
 The selected driver file is fetched on demand. The largest is 97,827 bytes and the embedded systems index is
-1,457 bytes. To reproduce the build, keep the Barcelona side reports and the Spielberg S6 comparison summary
+1,455 bytes. To reproduce the build, keep the Barcelona side reports and the Spielberg S6 comparison summary
 in `reports/11307/` and `reports/11315/` respectively. Run `parc-ferme debrief 11307` and serve `_site/` over HTTP.
+
+## Braking and heat recovery
+
+### Why only 21 traces are complete
+
+The raw speed samples have 28 distinct interruptions lasting 0.84–1.44 s that overlap braking on the selected
+laps. All 22 cars lack readings over each of those intervals in the archive. The same interruption can affect
+several cars. This produces 31 gaps on 23 laps, with 109 unsupported points out of 3,639 braking grid points.
+Hamilton’s fastest lap 44 loses four points at 750–780 m and three at 1,670–1,690 m.
+
+S5 needs speed on both sides of a sample and rejects intervals above 0.8 s. The hole between valid acceleration
+estimates therefore lasts longer than the raw interruption. Even one missing braking step leaves the heat
+deposited there unknown. This affects later heat, and the periodic start condition depends on the full lap.
+The page withholds the trace and resets carry. Its other supported channels remain visible.
+
+S5’s two-second interpolation window could cover every affected braking point on 20 more laps. That would make
+41 traces displayable, including 20 with inferred sections. Antonelli lap 46, Lawson lap 45 and Lindblad lap 45
+each have a 2.041 s gap between supported estimates during the same interruption.
+
+### What improved
+
+The original calculation used smoothed acceleration at the start of a step and counted braking only when the
+interpolated switch reached 50%. Smoothing spreads a sharp deceleration beyond the switch window. The new
+calculation uses ½m(v₀² − v₁²) over the interval, subtracts road losses, and includes adjacent supported intervals
+where the interpolated switch is positive at either endpoint. Only net negative wheel work generates heat.
+This can still misattribute deceleration near a lift or miss a short brake application. The S7 work table,
+the grip calculation and the rule for suppressing a trace with unsupported braking remain unchanged.
+
+Median absolute relative errors below use the same reference laps for all four methods. The 44 replays have a
+denser speed trace than the feed. A second check drew ten fresh sets of sample times and dropouts per team
+(seeds 11309–11318). These are 110 observations of 11 simulated laps, with 97 complete heat traces and 1,392
+supported zone peaks. The new draws test sensitivity to sampling on the same circuit.
+
+| Method | Replay mean heat | Replay zone peak | Fresh sampled heat deposited | Fresh sampled zone peak |
+|---|---:|---:|---:|---:|
+| Original | 6.85% | 5.37% | 14.42% | 14.62% |
+| Include switch transitions | 5.29% | 3.96% | 8.92% | 9.65% |
+| Interval energy alone | 5.85% | 5.64% | 15.22% | 16.18% |
+| Both, now used | 2.36% | 1.87% | 6.64% | 7.48% |
+
+On the original sampled benchmark, median zone work error fell from 21.21% to 15.59%, peak heat from 15.26%
+to 7.03%, and deposited heat from 13.30% to 6.21%. On the fresh draws the maximum errors for heat deposited
+and peak heat were 10.07% and 21.24%. Small reference work can make zone percentages extremely unstable.
+
+For grip under hard braking, replacing only estimated longitudinal acceleration with simulation truth cut
+the 95th-percentile error from 41.58 to 2.99 percentage points across 4,920 matched points. This diagnoses
+acceleration timing and magnitude as a major source of error. The public feed cannot supply that exact signal.
+
+### Why the extra traces stay off
+
+We removed three consecutive readings around a random brake-on sample in each of 110 otherwise intact
+synthetic feeds. In 99 cases the gap triggered the braking support check and was short enough to bridge.
+We scored the same original braking zone even if the switch disappeared. With the new interval method, the
+95th-percentile error in that zone’s peak rose from 8.95% intact to 14.46% after interpolation. The worst
+bridged peak missed by 16.84%, above the predeclared 10% maximum. The original method with the S5 acceleration
+bridge missed by up to 31.89%. No interpolated lap counts as complete.
+
+More races can test the method over different braking profiles and provide examples of repeated driver
+behaviour. They cannot restore a missing sample or reveal brake pressure, front bias, recovery or cooling
+on this lap. Validate any inferred trace on masked braking windows and held-out circuits, and use independent
+pressure, motion or thermal measurements to check physical accuracy.
+
+Run `python -m parc_ferme.bench.heat_recovery` after building the debrief to write
+`reports/11307/heat_recovery.json` with per-lap gaps, cross-car timestamps and the comparisons above.
 
 ## Known-error notes the page carries
 
