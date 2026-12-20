@@ -44,7 +44,7 @@ def request(x, action, shape, v, mass, resist, available, efficiency, taper):
     return throttle*(1.-braking)*efficiency*available/v-braking*demand, distance[-1]
 
 
-def planner(n, beta_limit=.14):
+def planner(n, beta_limit=.14, flexible=False):
     """Compile once per mesh. Use the Turn 2 spatial bicycle and both axle contact constraints."""
     opt = ca.Opti()
     geo = TwoTrack()
@@ -111,13 +111,16 @@ def planner(n, beta_limit=.14):
     # Electric work must fit the original segment allocations and return the same net charge.
     taper = ca.fmax(0., ca.fmin(motor, ca.fmin(1800-18*v, 6900-72*v)))
     shaft = net*v/eff
-    opt.subject_to(shaft <= ice+duty*taper)
-    opt.subject_to((shaft-ice)*dt <= budget)
+    opt.subject_to(shaft <= ice+(1. if flexible else duty)*taper)
+    if not flexible:
+        opt.subject_to((shaft-ice)*dt <= budget)
     electric = ca.fmax(0., shaft-ice)
     recovered = ca.fmin(motor, ca.fmax(0., -rear*v*regen))
     power = opt.variable(2, n)
     opt.subject_to(power[0,:] >= (shaft-ice)/100.)
     opt.subject_to(power[0,:] >= 0.)
+    if flexible:
+        opt.subject_to(ca.sum2(power[0,:]*dt) <= ca.sum2(budget)/100.)
     opt.subject_to(power[1,:] <= (bias-1)*brake*v*regen/100.)
     opt.subject_to(power[1,:] <= motor/100.)
     opt.subject_to(ca.sum2((power[1,:]-power[0,:])*dt)/10 >= balance)
@@ -140,14 +143,15 @@ def planner(n, beta_limit=.14):
     return solve
 
 
-def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, arm, stride=5):
+def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, arm, stride=5, *,
+                   horizon=90., free_after=None, diagnostics=None):
     """Replace the QSS trajectory locally. Rejoin at equal speed and net stored energy."""
     from types import SimpleNamespace
 
     s, _, slope, lengths, _, args, _, duty = setup[:8]
     v, dt, drive, regen = trace[:4]
     start = np.searchsorted(s, apex-340.)
-    nodes = np.arange(start, np.searchsorted(s, apex+90.)+1, stride)
+    nodes = np.arange(start, np.searchsorted(s, apex+horizon)+1, stride)
     a, b = nodes[0], nodes[-1]
     order = np.argsort(path.lap_distance(path.s))
     road = s[nodes]
@@ -174,6 +178,8 @@ def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, a
     command, stop = request(mid, action, shape, speed, mass, loss, available, car.driveline_eff,
                             arm == "release" or joint)
     weight = np.clip(.5+(stop-mid)/12., 0., 1.)
+    if free_after is not None:
+        weight *= np.clip(.5+(free_after-mid)/12., 0., 1.)
     data = np.stack([ds, k, grade, mass, lift, drag, fraction, command, weight, power])
     width = 2. if arm == "line" or joint else .20
     bounds = np.clip(np.stack([w[order[nodes]] for w in (path.width_right, path.width_left)])
@@ -184,6 +190,12 @@ def replace_window(solve, path, car, setup, trace, scale, apex, action, shape, a
                          mass*speed**2*k])
     state, u, time, electric, recovered = solve(seed, controls, data, bounds, config)
     spent = electric@time/1000
+    if diagnostics is not None:
+        late = (mid >= -18.) & (mid < 40.)
+        diagnostics.update(request_end=stop, spent_kj=spent*1000., budget_kj=power.sum(),
+                           late_kj=electric[late]@time[late], late_budget=power[late].sum(),
+                           positive_kj=np.maximum(u[2, late], 0.)@(ds[late]),
+                           brake_kj=np.maximum(-u[2, late], 0.)@(ds[late]))
     fraction_used = (net_mj+spent)/(recovered@time/1000)
     if not 0 <= fraction_used <= 1.00001 or spent > power.sum()/1000+1.e-5:
         raise ValueError("local battery allocation")
