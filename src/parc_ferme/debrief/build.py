@@ -203,7 +203,8 @@ def build(s: Session) -> dict:
                  "clean_air": None if clean is None else {
                      "gap_s": g.clean_air.attrs["gap_s"], "laps": g.clean_air.attrs["laps"],
                      "teams": [{"team": r["team"], "slow": float(clean.slow_corner_pct[r["team"]]),
-                                "fast": float(clean.fast_corner_pct[r["team"]])} for r in _records(rel)]},
+                                "fast": float(clean.fast_corner_pct[r["team"]])}
+                               for r in _records(rel) if r["team"] in clean.index]},
                  "sections": _records(g.sections)},
         "track": track_map(s, g.model.reference, bounds, g.corner_kph, g.w, g.flat_out),
         "telemetry": channels.telemetry(s.car_data, t, g.model, sectors, _records(rel), sim_car, lap_length),

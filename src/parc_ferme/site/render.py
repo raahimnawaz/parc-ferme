@@ -448,7 +448,7 @@ def health_tiles(d: dict) -> list[str]:
                        "Median lap-time error on unseen laps; a car's own median lap gives "
                        f'{h["baseline_err_s"]:.2f} s'))
     ca = g.get("clean_air")
-    if ca:
+    if ca and ca["teams"]:
         fitted = {r["team"]: r for r in g["teams"]}
         moves = []
         for r in ca["teams"]:
@@ -461,7 +461,8 @@ def health_tiles(d: dict) -> list[str]:
         z, delta, key, who = max(moves)
         tiles.append(_tile("ok" if z <= 2 else "warn", "Grip in dirty air", f"{z:.1f} SE",
                            f"Largest change when refitted on laps with no car within {ca['gap_s']:g} s ahead: "
-                           f"{who}, {key} corners, {delta:.1f} points"))
+                           f"{who}, {key} corners, {delta:.1f} points. "
+                           f'{len(ca["teams"])} of {len(fitted)} teams have both fits.'))
     tiles.append(_tile("warn", "Lap sim corner fit", f'{g["field"]["rms_kph"]:.0f} km/h',
                        "RMS miss on corner minimum speeds; the racing line is the main error"))
     short = sum(x["line_short_m"] for x in g["sections"] if x["line_short_m"] is not None)

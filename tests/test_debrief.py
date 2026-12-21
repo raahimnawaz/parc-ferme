@@ -183,6 +183,15 @@ def test_page_embeds_what_its_script_draws(debrief):
     assert data["adjusted"][debrief["pace"]["reference"]][0] == 0
 
 
+def test_clean_air_comparison_allows_missing_teams(debrief):
+    clean = debrief["grip"]["clean_air"]
+    clean["teams"].pop()
+    tiles = "".join(render.health_tiles(debrief))
+    assert f'{len(clean["teams"])} of {len(debrief["grip"]["teams"])} teams' in tiles
+    clean["teams"].clear()
+    assert "Grip in dirty air" not in "".join(render.health_tiles(debrief))
+
+
 def test_names_from_the_feed_cannot_break_out_of_the_page(debrief):
     hostile = json.loads(json.dumps(debrief))
     code = next(iter(hostile["telemetry"]["laps"]))
