@@ -20,7 +20,7 @@ lap in that segment. Unclassified entries keep their reported status. Missing ty
 |---|---|---|---|
 | Race | What happened and when? | Overview, Driver timeline, Race pace, Profiles | Pit stops, traffic, pace swings and incidents |
 | Telemetry | What did the car do here? | Lap analysis, Car systems, Tyres & brakes, Fuel & acceleration | Individual line estimates, confidence bands and sensor coverage |
-| Simulation | What could happen under different assumptions? | Car model | Optimal laps, next-lap prediction, race strategy and pre-race forecasts |
+| Simulation | What could happen under different assumptions? | Car model, CFD | Optimal laps, next-lap prediction, race strategy and pre-race forecasts |
 | Validation | Where can I trust the model? | Model health, Braking study | Corner investigations, error by circuit, calibration and forecast scores |
 
 The section row stays the same size as new circuits arrive. A second row shows the available tools in

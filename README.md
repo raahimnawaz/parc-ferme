@@ -265,11 +265,14 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 | Car systems (Barcelona) | Play or scrub one real lap across the car, acceleration plot, track and four panels. Both S5 audits must pass. Bands show estimated wheel loads, whole-car grip and front-disc energy, with missed checks beside each panel. Dashed battery traces show the replay strategy. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
+| CFD | The car from Massimiliano Toffoli's 2026 OpenFOAM study as a 3D model, beside the study's own flow render. Drag to turn it, scroll to zoom or pick one of six views. For display only: the lap model doesn't use it. |
 | Fuel & acceleration | Select a driver's full race, tyre stint or custom lap range to see cumulative fuel and lap-average burn rate. Open a lap for one-second rates, the mass-only time gain and signed acceleration. Dark dashed G curves join short gaps, constrained by the measured speed change. |
 | Model health | Data checks, interval coverage for grip and race pace, and whether the session resolves each quantity, drag included. The Energy and drag card compares independent and linked laps, with bench coverage and exit-speed error on held-out blocks. |
 
 The page is static HTML, CSS and JavaScript. Traces are drawn with [uPlot](https://github.com/leeoniya/uPlot)
-(MIT), loaded from a pinned CDN build with an integrity hash. `parc-ferme publish` pushes the site to the `gh-pages`
+(MIT), loaded from a pinned CDN build with an integrity hash. The CFD tab's viewer,
+[model-viewer](https://github.com/google/model-viewer) (Apache-2.0), loads the same way the first time the tab opens.
+`parc-ferme publish` pushes the site to the `gh-pages`
 branch, which GitHub Pages serves. It refuses if the code or any page isn't built from a commit. Rebuilding after
 each session isn't automated yet. Another circuit needs its straight-mode zones, a source of track widths and a name
 in `debrief/build.py`.
@@ -311,6 +314,7 @@ Preview the site with `python -m http.server -d _site`.
 | Circuit info (the F1 timing feed's companion service) | Corner numbers and positions, marshal sectors, pit loss, track outline. |
 | [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) | Track centreline and width. LGPL-3.0; downloaded at ingest, not redistributed. |
 | [Jolpica](https://github.com/jolpica/jolpica-f1) | Official classification, grid after penalties, retirement reasons. |
+| [Toffoli (2026), Zenodo](https://doi.org/10.5281/zenodo.23604411) | The CFD tab's car and flow render, from the study's sample case. CC BY 4.0. `scripts/cfd_car.py` mirrors and simplifies the half-car surfaces; the results are committed under `src/parc_ferme/site/static/`. |
 
 Everything is cached under `data/` (not committed) so a session loads offline after one ingest.
 
