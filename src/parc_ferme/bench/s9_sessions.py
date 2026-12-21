@@ -193,12 +193,14 @@ def field_fit(race, quali, n_policies):
     return v, fits
 
 
-def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces, setup):
+def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces, setup, noise_kph=NOISE_KPH):
     """One synthetic field: each team's drag, cap, engine and air, and the exit speeds its race and qualifying
-    windows would show, then with a bias per lap, noise per window and rounding to whole km/h.
+    windows would show, then with a bias per lap and noise per window (both of size noise_kph) and rounding to whole
+    km/h.
 
     windows holds (rows, team -> window indices, lap labels) for the race, then qualifying. quali_policy is one
-    policy for every team or a dict of them by team; the random draws don't depend on it."""
+    policy for every team or a dict of them by team. The random stream is the same whatever it and noise_kph are, so
+    a larger noise_kph scales the same draws."""
     truth, actual = {}, [np.empty(len(rows)) for rows, _, _ in windows]
     for i, team in enumerate(teams):
         drag, cap = TRUTHS[(i + offset) % len(TRUTHS)]
@@ -213,8 +215,8 @@ def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces
     observed = []
     for (_, _, laps), values in zip(windows, actual, strict=True):
         names, group = np.unique(laps, return_inverse=True)
-        bias = rng.normal(0., NOISE_KPH, len(names))[group]
-        observed.append(np.rint(values + bias + rng.normal(0., NOISE_KPH, len(values))))
+        bias = rng.normal(0., noise_kph, len(names))[group]
+        observed.append(np.rint(values + bias + rng.normal(0., noise_kph, len(values))))
     return truth, actual, observed
 
 

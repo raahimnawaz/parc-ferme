@@ -25,6 +25,7 @@ from .s9_sessions import (
     ENGINE_KW,
     FINE,
     LENGTHS,
+    NOISE_KPH,
     POLICIES,
     POWERS,
     QUALI_CAP,
@@ -129,13 +130,15 @@ def field_fits(race, quali, unseen):
 
     race and quali map team -> lap costs (laps, variants, drags, caps, engines); unseen maps team -> (base, slope,
     observed) of its unseen drivers' race windows, columns in RACE_KEYS order. For each race variant every team's
-    qualifying laps run the optimum or the field's clip (team_choice), with one drag and engine across sessions."""
+    qualifying laps run the optimum or the field's clip (team_choice), with one drag and engine across sessions;
+    team_cost is each team's share of each variant's cost."""
     shape, n_race, n_quali = (len(FINE), len(ENGINE_KW)), len(VARIANTS), next(iter(quali.values())).shape[1]
     teams = sorted(set(race) | set(quali))
     totals_r = {t: race[t].min(axis=3).sum(axis=0) if t in race else np.zeros((n_race, *shape)) for t in teams}
     totals_q = {t: quali[t].min(axis=3).sum(axis=0) if t in quali else np.zeros((n_quali, *shape)) for t in teams}
     joint = {t: (totals_r[t][:, None] + totals_q[t][None]).reshape(n_race, n_quali, -1) for t in teams}
-    paired, choice, cost = team_choice({t: j.min(axis=2) for t, j in joint.items()})
+    best = {t: j.min(axis=2) for t, j in joint.items()}
+    paired, choice, cost = team_choice(best)
     fitted = {t: np.array([np.unravel_index(j[v, choice[t][v]].argmin(), shape) for v in range(n_race)])
               for t, j in joint.items()}
     q, q_choice, _ = team_choice({t: totals_q[t].reshape(n_quali, -1).min(axis=1) for t in quali})
@@ -149,6 +152,7 @@ def field_fits(race, quali, unseen):
         count += len(observed)
     return dict(
         cost=cost, paired=paired, quali_choice=choice, fitted=fitted,
+        team_cost={t: np.take_along_axis(b, choice[t][:, None], axis=1)[:, 0] for t, b in best.items()},
         race_cost=sum(totals_r[t].reshape(n_race, -1).min(axis=1) for t in race),
         race_drag={t: FINE[totals_r[t].reshape(n_race, -1).argmin(axis=1)//len(ENGINE_KW)] for t in race},
         quali_variant=int(q),
@@ -195,33 +199,56 @@ def verdicts(fits, band):
                  pooled_rival_m2=pooled[rival], gap=gap, heldout_beats=beats))
 
 
-def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per_arm):
-    """Fits of every simulated field, per lap design and qualifying candidate set."""
-    base_r, slope_r, base_q, slope_q = predictions
+def layout(race_rows, quali_rows):
+    """Which windows each fit uses: every team's race and qualifying windows, lap labels, each lap design's race
+    windows, seen drivers' qualifying windows and unseen drivers' race windows."""
     teams = sorted(set(race_rows.team) | set(quali_rows.team))
     own_r = {t: np.flatnonzero(race_rows.team.to_numpy() == t) for t in teams}
     own_q = {t: np.flatnonzero(quali_rows.team.to_numpy() == t) for t in teams}
-    lap_r = (race_rows.driver + ":" + race_rows.lap.astype(str)).to_numpy()
-    lap_q = (quali_rows.driver + ":" + quali_rows.lap.astype(str)).to_numpy()
     split, seen = race_rows.split.to_numpy(), ~quali_rows.unseen.to_numpy()
-    windows = (race_rows, own_r, lap_r), (quali_rows, own_q, lap_q)
-    use_q = {t: own_q[t][seen[own_q[t]]] for t in teams}
-    held = {t: own_r[t][split[own_r[t]] == "driver"] for t in teams}
+    return dict(
+        teams=teams, own_r=own_r, own_q=own_q,
+        lap_r=(race_rows.driver + ":" + race_rows.lap.astype(str)).to_numpy(),
+        lap_q=(quali_rows.driver + ":" + quali_rows.lap.astype(str)).to_numpy(),
+        use_r={design: {t: own_r[t][np.isin(split[own_r[t]], splits)] for t in teams}
+               for design, splits in DESIGNS.items()},
+        use_q={t: own_q[t][seen[own_q[t]]] for t in teams},
+        held={t: own_r[t][split[own_r[t]] == "driver"] for t in teams})
+
+
+def field_costs(y_r, y_q, where, predictions):
+    """Lap costs of one field's observed race and qualifying exit speeds: race laps by lap design and team, seen
+    drivers' qualifying laps by team, and unseen drivers' race windows as (base, slope, observed)."""
+    base_r, slope_r, base_q, slope_q = predictions
+    quali = {t: lap_costs(base_q[i], slope_q[i], where["lap_q"][i], y_q[i], len(QUALI_VARIANTS))
+             for t, i in where["use_q"].items() if len(i)}
+    unseen = {t: (base_r[i], slope_r[i], y_r[i]) for t, i in where["held"].items() if len(i)}
+    race = {design: {t: lap_costs(base_r[i], slope_r[i], where["lap_r"][i], y_r[i], len(VARIANTS))
+                     for t, i in use.items() if len(i)} for design, use in where["use_r"].items()}
+    return race, quali, unseen
+
+
+def observed_fits(costs):
+    """field_fits of one field's lap costs, per lap design and qualifying candidate set."""
+    race, quali, unseen = costs
+    return {(design, name): field_fits(race[design], {t: c[:, :n] for t, c in quali.items()}, unseen)
+            for design in race for name, n in CANDIDATES.items()}
+
+
+def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per_arm, noise_kph=NOISE_KPH):
+    """Fits of every simulated field, per lap design and qualifying candidate set."""
+    where = layout(race_rows, quali_rows)
+    teams = where["teams"]
+    windows = (race_rows, where["own_r"], where["lap_r"]), (quali_rows, where["own_q"], where["lap_q"])
     rng = np.random.default_rng(seed)
     records = []
     for field, (policy, quali_policy) in enumerate(arm for arm in ARMS for _ in range(fields_per_arm)):
         quali_truth = quali_truths(quali_policy, teams)
-        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_truth, True, teams, windows, traces, setup)
-        quali = {t: lap_costs(base_q[i], slope_q[i], lap_q[i], y_q[i], len(QUALI_VARIANTS))
-                 for t, i in use_q.items() if len(i)}
-        unseen = {t: (base_r[i], slope_r[i], y_r[i]) for t, i in held.items() if len(i)}
-        for design, splits in DESIGNS.items():
-            race = {t: lap_costs(base_r[i], slope_r[i], lap_r[i], y_r[i], len(VARIANTS))
-                    for t in teams if len(i := own_r[t][np.isin(split[own_r[t]], splits)])}
-            for name, n in CANDIDATES.items():
-                records.append(dict(field=field, policy=policy, quali_policy=quali_policy, quali_truth=quali_truth,
-                                    design=design, candidates=name, truth=truth,
-                                    fits=field_fits(race, {t: c[:, :n] for t, c in quali.items()}, unseen)))
+        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_truth, True, teams, windows, traces, setup,
+                                          noise_kph)
+        for (design, name), fits in observed_fits(field_costs(y_r, y_q, where, predictions)).items():
+            records.append(dict(field=field, policy=policy, quali_policy=quali_policy, quali_truth=quali_truth,
+                                design=design, candidates=name, truth=truth, fits=fits))
         if (field + 1) % 400 == 0:
             print(f"seed {seed}: field {field + 1}/{len(ARMS)*fields_per_arm}", flush=True)
     return records
@@ -341,6 +368,28 @@ def policy_costs(bank):
     return pd.DataFrame(rows).pivot(index="policy", columns="point", values="lost_s")
 
 
+def load_predictions(setup_path, out, reuse, workers):
+    """Step 1's windows and every candidate's predicted exit speeds, from the race bank, the qualifying clips (solved
+    unless reused) and the qualifying truth laps (solved if missing)."""
+    setup = load_setup(setup_path)
+    race_rows, quali_rows = session_windows(setup, out, True)
+    if reuse:
+        clip, clip_unsolved = pd.read_parquet(out/"bank_quali_clip.parquet"), pd.read_csv(out/"unsolved_quali_clip.csv")
+    else:
+        clip, clip_unsolved = build_quali_bank(setup_path, out, workers)
+    truth_path = out/"bank_quali_truths.parquet"
+    quali_truth_laps = (pd.read_parquet(truth_path) if reuse and truth_path.exists()
+                        else build_quali_truths(setup_path, out, workers))
+    bank = pd.concat([pd.read_parquet(out/"bank.parquet"), clip, quali_truth_laps], ignore_index=True)
+    unsolved = pd.concat([pd.read_csv(out/"unsolved.csv"), clip_unsolved], ignore_index=True)
+    traces = {k: g for k, g in bank.groupby(COLUMNS)}
+    missing = set(unsolved[COLUMNS].itertuples(index=False, name=None))
+    predictions = (*predict(race_rows, setup, traces, RACE_KEYS, missing),
+                   *predict(quali_rows, setup, traces, QUALI_ALL, missing))
+    return dict(setup=setup, race_rows=race_rows, quali_rows=quali_rows, bank=bank, clip_unsolved=clip_unsolved,
+                traces=traces, predictions=predictions)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("setup", type=Path)
@@ -351,24 +400,11 @@ def main():
     parser.add_argument("--fields", type=int, default=FIELDS_PER_ARM, help="simulated fields per truth arm")
     parser.add_argument("--evaluation-seed", type=int, default=SEEDS["evaluation"])
     args = parser.parse_args()
-    setup = load_setup(args.setup)
-    race_rows, quali_rows = session_windows(setup, args.out, True)
-    if args.reuse:
-        clip, clip_unsolved = (pd.read_parquet(args.out/"bank_quali_clip.parquet"),
-                               pd.read_csv(args.out/"unsolved_quali_clip.csv"))
-    else:
-        clip, clip_unsolved = build_quali_bank(args.setup, args.out, args.workers)
-    truth_path = args.out/"bank_quali_truths.parquet"
-    quali_truth_laps = (pd.read_parquet(truth_path) if args.reuse and truth_path.exists()
-                        else build_quali_truths(args.setup, args.out, args.workers))
-    bank = pd.concat([pd.read_parquet(args.out/"bank.parquet"), clip, quali_truth_laps], ignore_index=True)
-    unsolved = pd.concat([pd.read_csv(args.out/"unsolved.csv"), clip_unsolved], ignore_index=True)
-    traces = {k: g for k, g in bank.groupby(COLUMNS)}
-    missing = set(unsolved[COLUMNS].itertuples(index=False, name=None))
-    predictions = (*predict(race_rows, setup, traces, RACE_KEYS, missing),
-                   *predict(quali_rows, setup, traces, QUALI_ALL, missing))
+    data = load_predictions(args.setup, args.out, args.reuse, args.workers)
+    bank, clip_unsolved = data["bank"], data["clip_unsolved"]
     seeds = dict(SEEDS, evaluation=args.evaluation_seed)
-    simulated = {name: simulate(seed, race_rows, quali_rows, setup, traces, predictions, args.fields)
+    simulated = {name: simulate(seed, data["race_rows"], data["quali_rows"], data["setup"], data["traces"],
+                                data["predictions"], args.fields)
                  for name, seed in seeds.items()}
     bands = calibrate(simulated["bands"])
     table = judge(simulated["evaluation"], bands)
