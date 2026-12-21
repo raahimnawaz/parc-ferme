@@ -32,6 +32,7 @@ where = ["src"]
 [tool.ruff]
 line-length = 120
 src = ["src", "tests"]
+extend-exclude = ["out"]  # one-off investigation scripts, kept as a record
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
