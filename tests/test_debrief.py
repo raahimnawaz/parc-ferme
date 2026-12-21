@@ -1,5 +1,6 @@
 import json
 import re
+import struct
 from html.parser import HTMLParser
 from types import SimpleNamespace
 
@@ -253,6 +254,20 @@ def test_site_build_leaves_a_directory_that_is_not_a_site_alone(tmp_path, debrie
     with pytest.raises(RuntimeError, match="doesn't look like a site build"):
         render.write(tmp_path, [debrief])
     assert (tmp_path / "notes.txt").read_text() == "keep"
+
+
+def test_cfd_car_is_small_credited_and_mirrored():
+    glb = (render.STATIC / "cfd-car.glb").read_bytes()
+    magic, version, length = struct.unpack_from("<4sII", glb)
+    assert magic == b"glTF" and version == 2 and length == len(glb) < 1_500_000
+    size, kind = struct.unpack_from("<I4s", glb, 12)
+    doc = json.loads(glb[20:20 + size])
+    assert kind == b"JSON"
+    assert "10.5281/zenodo.23604411" in doc["asset"]["copyright"] and "CC BY 4.0" in doc["asset"]["copyright"]
+    assert doc["extensionsRequired"] == ["KHR_mesh_quantization"]  # model-viewer reads it without a decoder
+    uses = sorted((n["mesh"], n["scale"][0] < 0) for n in doc["nodes"])
+    assert uses == [(mesh, mirrored) for mesh in range(5) for mirrored in (False, True)]
+    assert len(doc["materials"]) == 3
 
 
 def test_energy_card_displays_paired_full_widths_and_checked_speeds():
