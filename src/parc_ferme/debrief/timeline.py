@@ -9,6 +9,20 @@ from ..models.state import MAX_GAP_S
 from ..telemetry import moving_fixes
 
 
+def classification(session):
+    """Preserve unclassified entries and lap deficits from the session result."""
+    table = session.session_result.sort_values("position", kind="stable", na_position="last")
+    codes = session.acronyms
+    rows = []
+    for r in table.itertuples():
+        status = next((key.upper() for key in ("dsq", "dns", "dnf") if getattr(r, key, False) is True), "")
+        rows.append(dict(driver=codes[r.driver_number], status=status,
+                         position=None if pd.isna(r.position) else int(r.position),
+                         laps=None if pd.isna(r.number_of_laps) else int(r.number_of_laps),
+                         gap_s=r.gap_to_leader, gap_laps=getattr(r, "gap_to_leader_laps", None)))
+    return rows
+
+
 def race_timeline(session, laps):
     result, traces = {}, {}
     locations = moving_fixes(session.location.dropna(subset=["date", "x", "y"]))

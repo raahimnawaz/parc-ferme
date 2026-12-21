@@ -1,6 +1,7 @@
 import json
 import re
 from html.parser import HTMLParser
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -9,14 +10,29 @@ import pytest
 from parc_ferme.bench import grip as grip_bench
 from parc_ferme.bench import pace as pace_bench
 from parc_ferme.core.car import Car
-from parc_ferme.debrief import channels, summary
-from parc_ferme.debrief.build import SCHEMA, to_json
+from parc_ferme.debrief import channels, summary, timeline
+from parc_ferme.debrief.build import SCHEMA, brake_comparison, to_json
 from parc_ferme.models import grip, pace
 from parc_ferme.site import render
 
 
 def _records(df):
     return json.loads(df.to_json(orient="records"))
+
+
+def test_race_classification_and_optional_brake_reports(tmp_path):
+    results = pd.DataFrame(dict(driver_number=[1, 2, 3], position=[None, 1, 2], number_of_laps=[6, 64, 63],
+                                gap_to_leader=[None, 0., None], gap_to_leader_laps=[0, 0, 1], dnf=[True, False, False]))
+    session = SimpleNamespace(session_result=results, acronyms={1: "A", 2: "B", 3: "C"})
+    rows = timeline.classification(session)
+    assert rows[0]["driver"] == "B" and rows[1]["gap_laps"] == 1
+    assert rows[2]["status"] == "DNF" and rows[2]["position"] is None
+    (tmp_path / "replay_acceleration.json").write_text('{"fit":{"weight":0.4}}')
+    assert brake_comparison(tmp_path) is None
+    (tmp_path / "brake_blend.json").write_text('{"weight":0.5}')
+    assert brake_comparison(tmp_path) is None
+    (tmp_path / "brake_blend.json").write_text('{"weight":0.4}')
+    assert brake_comparison(tmp_path)["synthetic"]["weight"] == .4
 
 
 @pytest.fixture(scope="module")

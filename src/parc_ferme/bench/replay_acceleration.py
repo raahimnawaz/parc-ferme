@@ -19,6 +19,35 @@ from ..sim.barcelona_backtest import split_laps
 from ..sim.race_conditions import load_inputs
 
 
+def constrained_motion(clock, speed, query, duration, replay, *, offset=0.):
+    """Return linear motion and the zero-integral replay correction at each query time.
+
+    The prior is piecewise constant in 16 subintervals. Subtracting its mean from
+    every step preserves the measured change in speed exactly, at any blend weight.
+    The offset is a fraction of a lap, only used for the alignment stress test.
+    """
+    if len(clock) < 2 or np.any(np.diff(clock) <= 0):
+        raise ValueError("Expected increasing sample timestamps")
+    dist, tt = distance_clock(clock, speed, duration)
+    i = np.clip(np.searchsorted(clock, query, side="right")-1, 0, len(clock)-2)
+    step = clock[i+1]-clock[i]
+    u = (query-clock[i])/step
+    valid = (u >= 0) & (u <= 1) & (step <= state.MAX_GAP_S)
+    n = 16
+    mid = clock[i, None]+step[:, None]*(np.arange(n)+.5)/n
+    prior = longitudinal_g(replay, np.interp(mid, tt, dist)/dist[-1]+offset)
+    shape = prior-prior.mean(axis=1, keepdims=True)
+    parts = np.clip(u[:, None]*n-np.arange(n), 0., 1.)
+    dv = (parts*shape).sum(axis=1)*G*3.6*step/n
+    cell = np.minimum((np.clip(u, 0, 1)*n).astype(int), n-1)
+    da = shape[np.arange(len(i)), cell]
+    linear_g = (speed[i+1]-speed[i])/(step*3.6*G)
+    # Extrapolation and dropouts have no supported acceleration. Keep the usual
+    # endpoint speeds there so adjacent supported intervals still have a boundary.
+    return (np.interp(query, clock, speed), np.where(valid, linear_g, np.nan),
+            np.where(valid, dv, 0.), np.where(valid, da, np.nan))
+
+
 def sample_errors(t, speed, brake, duration, replay, phase=0):
     """Hide every seventh sample before fitting either the clock or the acceleration."""
     hidden = np.arange(3+phase, len(t)-2, 7)
@@ -35,12 +64,27 @@ def sample_errors(t, speed, brake, duration, replay, phase=0):
     fraction = np.interp(times, tt, dist)/dist[-1]
     telemetry = np.interp(times, clock, accel).mean(axis=1)
     sim = longitudinal_g(replay, fraction).mean(axis=1)
-    ok &= np.isfinite(telemetry) & np.isfinite(sim)
+    linear, slope, correction, _ = constrained_motion(clock, v, t[hidden], duration, replay)
+    ok &= np.isfinite(telemetry) & np.isfinite(sim) & np.isfinite(slope)
     delta = speed[hidden]-speed[prev]
     return pd.DataFrame({"sample": hidden, "braking": brake[prev] >= 50,
-                         "linear": np.interp(t[hidden], clock, v)-speed[hidden],
+                         "linear": linear-speed[hidden], "constrained": linear+correction-speed[hidden],
                          "telemetry": telemetry*G*3.6*dt-delta,
                          "sim": sim*G*3.6*dt-delta}).loc[ok]
+
+
+def fit_weight(training):
+    """The weighted median minimizes absolute speed error for a single bounded coefficient."""
+    if not training.split.eq("train").all():
+        raise ValueError("Use training laps only")
+    rows = training[training.braking]
+    delta = rows.constrained-rows.linear
+    keep = delta.abs() > 1e-9
+    if not keep.any():
+        return 0.
+    candidates = (-rows.linear[keep]/delta[keep]).sort_values()
+    weights = delta.abs().loc[candidates.index].cumsum()
+    return float(np.clip(candidates.iloc[weights.searchsorted(weights.iloc[-1]/2)], 0, 1))
 
 
 def summarize(rows):
@@ -48,8 +92,10 @@ def summarize(rows):
     for split, group in rows.groupby("split"):
         result[split] = {}
         for label, selected in (("all", group), ("braking", group[group.braking])):
-            errors = selected[["linear", "telemetry", "sim"]].abs()
+            errors = selected[["linear", "telemetry", "sim", "constrained", "weighted"]].abs()
+            paired = errors[["constrained", "weighted"]].sub(errors.linear, axis=0).groupby(selected.lap_id).mean()
             result[split][label] = {"laps": selected.lap_id.nunique(), "samples": len(selected),
+                                    "laps_improved": (paired < 0).sum().to_dict(),
                                     "mae_kph": errors.mean().to_dict(), "p95_kph": errors.quantile(.95).to_dict()}
     return result
 
@@ -60,7 +106,7 @@ def run(session, folder):
     laps = split_laps(session)
     by_driver = {d: g.sort_values("date") for d, g in session.car_data.groupby("driver_number")}
     results = []
-    for r in laps[laps.split.isin(["driver", "stint"])].itertuples():
+    for r in laps.itertuples():
         car = by_driver[r.driver_number]
         start = r.date_start
         a, b = car.date.searchsorted([start, start+pd.Timedelta(seconds=r.lap_time)])
@@ -74,7 +120,13 @@ def run(session, folder):
                                phase=int(r.lap_number) % 7)
         results.append(errors.assign(split=r.split, lap_id=r.Index))
     rows = pd.concat(results, ignore_index=True)
-    return summarize(pd.concat([rows, rows.assign(split="pooled")]))
+    train = rows[rows.split.eq("train")]
+    weight = fit_weight(train)
+    held = rows[rows.split.isin(["driver", "stint"])].copy()
+    held["weighted"] = held.linear+weight*(held.constrained-held.linear)
+    result = summarize(pd.concat([held, held.assign(split="pooled")], ignore_index=True))
+    result["fit"] = {"weight": weight, "laps": train.lap_id.nunique(), "braking_samples": int(train.braking.sum())}
+    return result
 
 
 if __name__ == "__main__":

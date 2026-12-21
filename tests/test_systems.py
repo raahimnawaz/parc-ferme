@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from parc_ferme.bench import heat_recovery, replay_acceleration
+from parc_ferme.bench import brake_blend, heat_recovery, replay_acceleration
 from parc_ferme.bench import systems as bench
 from parc_ferme.core.car import Car, G
 from parc_ferme.debrief import barcelona, channels, systems
@@ -93,10 +93,43 @@ def test_masked_speed_cannot_affect_clock_or_acceleration(inputs):
     np.testing.assert_allclose(a[["telemetry", "linear"]], 0, atol=1e-8)
     v[a["sample"].to_numpy()] += 25
     b = replay_acceleration.sample_errors(t, v, brake, 15., lap)
-    cols = ["linear", "telemetry", "sim"]
+    cols = ["linear", "telemetry", "sim", "constrained"]
     np.testing.assert_allclose(a[cols]-b[cols], 25)
     t[4:] += 1.
     assert 3 not in replay_acceleration.sample_errors(t, v, brake, 16., lap)["sample"].values
+
+
+def test_constrained_shape_preserves_speed_loss_and_rejects_gaps(inputs):
+    model, field, _, _ = inputs
+    lap = simulate(model.line, field.car, model.zones)
+    clock = np.array([.1, .31, .72, 1.7, 2., 2.3])
+    speed = np.array([206., 178., 163., 160., 171., 180.])
+    motion = replay_acceleration.constrained_motion
+    v, _, dv, _ = motion(clock, speed, clock, 2.5, lap)
+    np.testing.assert_allclose(v+dv, speed)
+    mid = clock[:-1, None]+np.diff(clock)[:, None]*(np.arange(16)+.5)/16
+    _, slope, _, shape = motion(clock, speed, mid.ravel(), 2.5, lap)
+    change = (slope+shape).reshape(-1, 16).mean(axis=1)*np.diff(clock)*3.6*G
+    assert np.isnan(change[2])
+    np.testing.assert_allclose(change[[0, 1, 3, 4]], np.diff(speed)[[0, 1, 3, 4]])
+    with pytest.raises(ValueError):
+        motion(clock[::-1], speed, clock, 2.5, lap)
+
+
+def test_blend_fit_and_equal_support(inputs):
+    training = pd.DataFrame(dict(split=["train"]*3, braking=[True, True, False],
+                                 linear=[-1., -2., 50.], constrained=[3., 1., -500.]))
+    assert replay_acceleration.fit_weight(training) == .25
+    with pytest.raises(ValueError):
+        replay_acceleration.fit_weight(training.assign(split="stint"))
+    model, field, _, track = inputs
+    teams = {"A": systems.team_car(field, ROW, 1.15, PHASES)}
+    report = brake_blend.compare(model, field, track, teams, .25, seeds=[12001, 12002])
+    assert report["feeds"] == 2
+    arms = report["errors"]
+    for metric in arms["linear"]:
+        assert len({(r[metric]["n"], r[metric]["missing"]) for r in arms.values()}) == 1
+    assert arms["current"]["peak_pct"] == arms["linear"]["peak_pct"]
 
 
 def test_bench_and_replay(inputs):

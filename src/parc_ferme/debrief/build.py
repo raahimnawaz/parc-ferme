@@ -231,8 +231,11 @@ def build(s: Session) -> dict:
                 fit["bench"].get("drag_m2"), fit["bench_family"])
         except ValueError as err:
             d["energy_unavailable"] = str(err)
-    if s.key == 11307 and all(c.passed or not c.gating for c in checks):
+    ready = all(c.passed or not c.gating for c in checks)
+    if s.meta["session_name"] in ("Race", "Sprint") and ready:
+        d["classification"] = timeline.classification(s)
         d["timeline"] = timeline.race_timeline(s, t)
+    if s.key == 11307 and ready:
         acceleration = {}
         d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"], acceleration=acceleration)
         out = REPORTS / str(s.key) / "lap_backtest"
@@ -247,5 +250,16 @@ def build(s: Session) -> dict:
         if all(fit.get(key, {}).get("passed") for key in ("audit", "effect_audit")):
             if panel := systems.build(s, d, g, t, acceleration=acceleration):
                 d["systems"] = panel
+                if comparison := brake_comparison(out.parent):
+                    d["brake_comparison"] = comparison
     d["summary"] = summary.findings(d)
     return d
+
+
+def brake_comparison(folder):
+    """Only pair the two optional Barcelona diagnostics if they used the same training weight."""
+    speed, physics = folder / "replay_acceleration.json", folder / "brake_blend.json"
+    if speed.is_file() and physics.is_file():
+        real, synthetic = json.loads(speed.read_text()), json.loads(physics.read_text())
+        if real.get("fit", {}).get("weight") is not None and real["fit"]["weight"] == synthetic["weight"]:
+            return {"speed": real, "synthetic": synthetic}
