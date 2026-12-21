@@ -245,9 +245,11 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
     try:
         sol = opt.solve()
     except RuntimeError:
-        if planned_energy or opt.stats()["return_status"] != "Maximum_Iterations_Exceeded":
+        if planned_energy or opt.stats()["return_status"] not in ("Maximum_Iterations_Exceeded",
+                                                                  "Infeasible_Problem_Detected"):
             raise
-        # Retry a long braking approach from its original seed with an adaptive barrier.
+        # Retry from the original seed with an adaptive barrier: a long braking approach can run out of
+        # iterations, and rounding alone can end a replan in a false infeasibility (seen on CI's Linux 3.12).
         options.update(mu_strategy="adaptive", acceptable_tol=1e-3, acceptable_iter=4,
                        acceptable_constr_viol_tol=1e-7, max_iter=1200)
         opt.solver("ipopt", {"expand": True, "print_time": False}, options)
