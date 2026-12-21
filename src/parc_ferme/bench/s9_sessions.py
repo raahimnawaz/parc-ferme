@@ -193,6 +193,29 @@ def field_fit(race, quali, n_policies):
     return v, fits
 
 
+def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces, setup):
+    """One synthetic field: each team's drag, cap, engine and air, and the exit speeds its race and qualifying
+    windows would show, then with a bias per lap, noise per window and rounding to whole km/h.
+
+    windows holds (rows, team -> window indices, lap labels) for the race, then qualifying."""
+    truth, actual = {}, [np.empty(len(rows)) for rows, _, _ in windows]
+    for i, team in enumerate(teams):
+        drag, cap = TRUTHS[(i + offset) % len(TRUTHS)]
+        engine, air = (rng.uniform(-35., 35.), rng.uniform(.85, 1.15)) if hidden else (0., 1.)
+        truth[team] = drag, cap, engine, air
+        keys = ("race", *policy, drag, cap), ("qualifying", *quali_policy, drag, QUALI_CAP)
+        for (rows, own, _), values, key in zip(windows, actual, keys, strict=True):
+            if len(own[team]):
+                values[own[team]] = exit_speeds(rows.iloc[own[team]], traces[key], setup, drag, ice_offset_kw=engine,
+                                                aero_factor=air)
+    observed = []
+    for (_, _, laps), values in zip(windows, actual, strict=True):
+        names, group = np.unique(laps, return_inverse=True)
+        bias = rng.normal(0., NOISE_KPH, len(names))[group]
+        observed.append(np.rint(values + bias + rng.normal(0., NOISE_KPH, len(values))))
+    return truth, actual, observed
+
+
 def audit(race_rows, quali_rows, setup, bank, unsolved):
     """Every synthetic field under both lap designs, scored for the joint, race-only and qualifying-only fits."""
     columns = ["session", "family", "length_m", "power_kw", "drag", "cap"]
@@ -211,25 +234,11 @@ def audit(race_rows, quali_rows, setup, bank, unsolved):
     cases = [(p, ("optimum", 0., 0.), hidden, False) for p in POLICIES for hidden in (True, False)
              for _ in range(FIELDS[hidden])]
     cases += [(("optimum", 0., 0.), QUALI_CLIP, True, True)]*SENSITIVITY_FIELDS
+    windows = (race_rows, own_r, lap_r), (quali_rows, own_q, lap_q)
     records = []
     for case, (policy, quali_policy, hidden, sensitivity) in enumerate(cases):
-        truth, actual_r, actual_q = {}, np.empty(len(race_rows)), np.empty(len(quali_rows))
-        for i, team in enumerate(teams):
-            drag, cap = TRUTHS[(i + case) % len(TRUTHS)]
-            engine, air = (rng.uniform(-35., 35.), rng.uniform(.85, 1.15)) if hidden else (0., 1.)
-            truth[team] = drag, cap, engine, air
-            for rows, own, actual, key in ((race_rows, own_r[team], actual_r, ("race", *policy, drag, cap)),
-                                           (quali_rows, own_q[team], actual_q,
-                                            ("qualifying", *quali_policy, drag, QUALI_CAP))):
-                if len(own):
-                    actual[own] = exit_speeds(rows.iloc[own], traces[key], setup, drag, ice_offset_kw=engine,
-                                              aero_factor=air)
-        observed = []
-        for laps, actual in ((lap_r, actual_r), (lap_q, actual_q)):
-            names, group = np.unique(laps, return_inverse=True)
-            bias = rng.normal(0., NOISE_KPH, len(names))[group]
-            observed.append(np.rint(actual + bias + rng.normal(0., NOISE_KPH, len(actual))))
-        y_r, y_q = observed
+        truth, (actual_r, _), (y_r, y_q) = draw_field(rng, case, policy, quali_policy, hidden, teams, windows, traces,
+                                                      setup)
         for design, splits in DESIGNS.items():
             use_r = {t: own_r[t][np.isin(split[own_r[t]], splits)] for t in teams}
             use_q = {t: own_q[t][seen_q[own_q[t]]] for t in teams}
