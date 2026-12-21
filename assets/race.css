@@ -1,0 +1,137 @@
+/* Archive and race overview share the scale, track geometry and team colours of the debrief. */
+.archive .top { align-items:stretch; height:54px; flex-wrap:nowrap; }
+.archive .top a { display:flex; align-items:center; text-decoration:none; }
+.archive .top a:not(.logo) { padding:0 22px; color:#d2d4d8; }
+.archive .top .repo-link { margin-left:auto; }
+.archive .top a:hover, .archive main a:hover { color:white; }
+.archive main, #ws-overview, .study { --gutter:clamp(18px,4vw,68px); max-width:1550px; margin:auto; }
+.archive main { min-height:calc(100vh - 150px); }
+.archive h1, #ws-overview h1, .study h1, .archive h2, #ws-overview h2, .study h2 {
+  color:white; margin:0; font-weight:400; line-height:1.13; letter-spacing:-.025em;
+}
+.eyebrow, .event-labels, .classification th, .study th, .tyre-legend, #resultCount {
+  font:400 11px/1.45 var(--ui); letter-spacing:.14em; text-transform:uppercase; color:#a3a6ae;
+}
+.eyebrow { display:flex; gap:11px; align-items:center; margin:0 0 16px; color:#d2d3d6; }
+.eyebrow::before { content:""; width:17px; height:3px; transform:skew(-28deg); background:var(--key); }
+.feature-main, .event-head {
+  display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center;
+  padding:clamp(32px,4vw,68px) var(--gutter); gap:24px;
+  background:linear-gradient(98deg,#08090a 16%,transparent 80%),
+    linear-gradient(#181b1e 1px,transparent 1px) 0 0/38px 38px,
+    linear-gradient(90deg,#181b1e 1px,transparent 1px) 0 0/38px 38px,#090a0b;
+}
+.archive h1 { font-size:clamp(38px,4.6vw,76px); text-wrap:balance; }
+.feature-copy h1+p, .event-head h1+p { margin:14px 0 0; color:#bdc0c5; font-size:clamp(14px,1.17vw,18px); }
+.feature-actions { display:flex; align-items:center; gap:26px; margin-top:32px; }
+.feature-actions a { color:#dfe1e6; text-decoration:none; font-weight:400; }
+.feature-actions .primary { color:white; display:flex; align-items:center; gap:35px; font-weight:500;
+  padding:0 18px; min-height:44px; background:#cf1b20; }
+.feature-actions .primary:hover { background:#ed2024; }
+.feature-actions .primary span, .arrow { font-size:21px; }
+.circuit { display:block; width:100%; color:#e2e4e7; }
+.feature-map .circuit { height:clamp(186px,17vw,280px); }
+.podium { display:grid; grid-template-columns:repeat(3,1fr); border-block:1px solid var(--line); }
+.podium>div { padding:20px var(--gutter); display:grid; grid-template-columns:auto 1fr; align-items:center; gap:3px 15px; }
+.podium>div+div { border-left:1px solid var(--line); }
+.podium span { font:300 13px var(--data); color:#dedfe1; padding-right:16px; grid-row:span 2; border-right:3px solid var(--team); line-height:36px; }
+.podium strong { font-size:clamp(15px,1.45vw,22px); font-weight:400; color:white; line-height:1.12; }
+.podium small, .class-name small, .event-name small { display:block; font-size:13px; color:#9fa4ab; }
+#sessions { padding:36px var(--gutter) 54px; scroll-margin-top:54px; }
+#sessions h2, .class-intro h2, .study h2 { font-size:24px; }
+#resultCount { margin-left:14px; letter-spacing:.07em; }
+.filters { display:grid; grid-template-columns:minmax(170px,1.3fr) 1fr 1.25fr 1fr auto; gap:8px; margin:20px 0 26px; }
+.filters>* { min-width:0; background:#0a0b0d; color:#ebeced; padding:0 12px; height:42px;
+  border:1px solid #2c2e31; border-radius:0; cursor:pointer; }
+.filters input { cursor:text; }
+.filters input::placeholder { color:#989da4; }
+.filters button { color:#c0c4c9; background:none; }
+.filters button:hover { border-color:#aaa; }
+#sessions ul { list-style:none; margin:0; padding:0; }
+.event-row { display:grid; align-items:center; gap:14px; grid-template-columns:1fr 3fr 1.25fr 1fr 1fr 22px;
+  border-bottom:1px solid var(--line); padding:14px 6px; }
+.event-labels { padding-block:9px; }
+a.event-row { text-decoration:none; color:#c9ced2; }
+a.event-row:hover, .classification tr:hover td { background:#0d0f11; }
+.event-name { display:flex; align-items:center; gap:20px; }
+.event-name b, .class-name { font-size:16px; font-weight:400; color:white; }
+.event-name .circuit { width:66px; height:42px; color:#bfc4ca; flex:none; }
+.event-date, .event-laps, .classification .n, .study td:not(:first-child) { font:300 12px var(--data); font-stretch:87.5%; }
+.event-row:hover .arrow { color:#ff4747; }
+.event-head { grid-template-columns:1fr minmax(170px,26%); padding-block:26px; }
+.event-head .circuit { height:134px; }
+#ws-overview h1, .study h1 { font-size:clamp(30px,3.4vw,54px); }
+.class-intro { display:flex; align-items:end; justify-content:space-between; gap:14px; margin:30px var(--gutter) 14px; flex-wrap:wrap; }
+.class-intro p { margin:7px 0 0; }
+.tyre-legend { display:flex; flex-wrap:wrap; gap:15px; }
+.tyre-legend span::before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; background:var(--rubber); }
+.classification, .study table { border-collapse:collapse; width:100%; }
+.classification { margin:0 var(--gutter) 45px; width:calc(100% - 2 * var(--gutter)); }
+.classification :is(th,td), .study :is(th,td) { padding:9px 12px; border-bottom:1px solid var(--line); text-align:left; }
+.classification tr>:first-child, .study tr>:first-child { padding-left:0; }
+.classification tr>:last-child { width:49%; padding-right:0; }
+.classification th span { float:right; }
+.classification .n { white-space:nowrap; }
+.class-name { border-left:3px solid var(--team); padding-left:14px; }
+.class-name a, .study a { color:white; text-decoration:none; }
+.class-name a:hover, .study a:hover { text-decoration:underline; }
+.stint-line { position:relative; height:28px; background:repeating-linear-gradient(to right,#23262a 0 1px,transparent 1px 10%); }
+.SOFT { --rubber:#ff555c; } .MEDIUM { --rubber:#f7c444; } .HARD { --rubber:#e4e7eb; }
+.INTERMEDIATE { --rubber:#52d891; } .WET { --rubber:#62adff; } .UNKNOWN { --rubber:#74777c; }
+.rubber { position:absolute; height:100%; border-right:2px solid var(--bg); display:grid; align-items:center; }
+.rubber::before { content:""; background:var(--rubber); height:10px; }
+.rubber:hover::before, .rubber:focus-visible::before { height:19px; }
+.study { padding:40px var(--gutter); }
+.study h2 { margin-top:30px; }
+.study p:not(.eyebrow) { font-size:16px; max-width:80ch; line-height:1.65; }
+.study-table { overflow:auto; margin:28px 0; }
+.study td { white-space:nowrap; color:#efefef; }
+.study tr:last-child td { color:#7fdfec; }
+.study a { display:inline-block; margin-top:12px; }
+@media(max-width:1000px) {
+  .podium>div { padding:17px; gap:3px 12px; }
+  .event-row { grid-template-columns:1fr 2.5fr 1.2fr 1fr 22px; }
+  .event-row>:nth-child(4) { display:none; }
+  .classification tr>:last-child { width:36%; }
+}
+@media(max-width:760px) {
+  .archive .top, .archive .logo { height:45px; }
+  .archive .logo { font-size:13px; letter-spacing:.13em; padding:0 12px; }
+  .archive .top a:not(.logo) { padding:0 10px; font-size:12px; }
+  .feature-main { grid-template-columns:1fr; gap:16px; padding-block:24px; }
+  .feature-map .circuit { height:135px; }
+  .feature-actions { margin-top:20px; gap:20px; }
+  .feature-actions .primary { gap:18px; }
+  .podium>div { display:block; padding:13px 10px; }
+  .podium span { display:block; font-size:11px; line-height:1.15; margin-bottom:8px; border:0; border-left:3px solid var(--team); padding-left:7px; }
+  .podium strong { display:block; font-size:14px; overflow-wrap:anywhere; }
+  .podium small { font-size:11px; margin-top:5px; }
+  #sessions { padding-top:24px; }
+  #sessions h2 { font-size:21px; }
+  .filters { grid-template-columns:1fr 1fr; margin-bottom:12px; }
+  .filters>* { padding:0 7px; font-size:13px; }
+  .filters input { grid-column:span 2; }
+  .event-labels { display:none; }
+  .event-row { grid-template-columns:1fr 1fr 22px; gap:7px; }
+  .event-name { grid-column:1/3; grid-row:1; gap:12px; }
+  .event-name .circuit { width:48px; height:34px; }
+  .event-date, .event-kind { font:300 12px var(--ui); }
+  .event-kind { text-align:right; }
+  .event-p1 { display:none; }
+  .arrow { grid-row:1/3; grid-column:3; }
+  .event-head { grid-template-columns:1fr; gap:0; }
+  .event-head h1+p { text-wrap:balance; }
+  .event-head .circuit { display:none; }
+  .class-intro { margin-top:22px; }
+  .classification, .classification tbody { display:block; }
+  .classification thead { display:none; }
+  .classification tr { display:grid; grid-template-columns:32px 1fr auto; align-items:center; padding:12px 0 6px; border-top:1px solid var(--line); }
+  .classification tr td { padding:0; border:0; }
+  .classification tr>:last-child { grid-column:1/-1; width:100%; margin-top:4px; }
+  .classification tr>:nth-child(4) { display:none; }
+  .classification .n { font-size:11px; }
+  .class-name { font-size:14px; padding-left:8px; }
+  .class-name small { font-size:11px; }
+  .tyre-legend { font-size:10px; }
+  .study td { padding:10px 7px; }
+}
