@@ -16,6 +16,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
   const text = (id, v) => { el(id).textContent = v; };
   const time = t => Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0');
   let lap, driver, code, mode, sim, load, grip, heat, x, data, index = null, token = 0, frame = 0;
+  let original, simulating;
   let charts = [], moving = false, race, ggScale, ggX, mapPoints, mapIndex, visible = false;
 
   // One mirrored chassis. The upright, disc and tyre are separate so heat and load never share a colour.
@@ -72,7 +73,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
         </g>`;
     }).join('');
     const readings = [['Speed','Speed','km/h','Measured'],['Gear','Gear','','Measured'],['RPM','Engine','rpm','Measured'],
-      ['GripValue','Grip used','%','Derived'],['DiscValue','Front discs','MJ','Model'],['Mass','Fuel at start','kg','Estimate'],
+      ['GripValue','Grip used','%',simulating?'Replay g':'Derived'],['DiscValue','Front discs','MJ','Model'],['Mass','Fuel at start','kg','Estimate'],
       ['Battery','Battery Δ','MJ','Model']];
     el('Readouts').innerHTML = readings.map(([id,name,unit,source]) =>
       `<div class="sys-reading"><div>${name}<span class="sys-tag">${source}</span></div>
@@ -271,6 +272,10 @@ function createSystemsWorkspace(D, esc, lift, route) {
   function plots() {
     for (const c of charts) { c.u.destroy(); c.box.remove(); }
     charts = [];
+    if (original.simMotion) plot('Wheels','Longitudinal · g',[
+      {name:'Est',values:scaled(original.ax,scale.g),colour:cyan,places:2},
+      {name:'Sim',values:scaled(original.simMotion.ax,scale.g),colour:violet,dash:true,places:2}
+    ],{zones:true,height:150});
     const names = ['Front left','Front right','Rear left','Rear right'];
     wheels.forEach((w,j) => plot('Wheels',names[j]+' · kN',[{values:load[j],colour:cyan}],{height:110}));
     plot('Heat','Front heat · MJ',[{values:heat,colour:amber,places:2}],{zones:true,height:156});
@@ -294,8 +299,8 @@ function createSystemsWorkspace(D, esc, lift, route) {
     const alt = mode==='fastest' ? 'typical':'fastest';
     const available = driver.laps[alt].heat[0].some(Number.isFinite);
     el('Support').hidden = !!row?.heat;
-    const missing = lap.ax.filter((v,i)=>v==null && lap.ch.brk[i]>=50).length;
-    const gaps = missing ? 'Acceleration is missing at '+missing+' braking '+(missing===1?'point.':'points.') :
+    const missing = original.ax.filter((v,i)=>v==null && lap.ch.brk[i]>=50).length;
+    const gaps = missing ? 'Telemetry acceleration is missing at '+missing+' braking '+(missing===1?'point.':'points.') :
       'There is a gap during braking.';
     text('Support','Front-disc heat unavailable. '+gaps+' Missing work also affects later heat.'+
       (available ? ' Select the '+alt+' lap for a complete heat trace.' : ''));
@@ -316,7 +321,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     });
   }
 
-  async function draw(selected, kind) {
+  async function draw(selected, kind, source='telemetry') {
     const request = ++token;
     stop();
     visible = false;
@@ -329,6 +334,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     });
     root.style.setProperty('--team',lift(D.cars[code].colour));
     text('LapInfo','');
+    el('Scenario').hidden = true;
     text('Status','Loading…');
     el('Body').hidden = true;
     el('Status').hidden = false;
@@ -338,7 +344,13 @@ function createSystemsWorkspace(D, esc, lift, route) {
       const result = await cache.get(code);
       if (request!==token) return;
       driver = result;
-      lap = driver.laps[mode];
+      original = driver.laps[mode];
+      simulating = source==='sim' && !!original.simMotion;
+      lap = simulating ? {...original,...original.simMotion} : original;
+      el('AxControl').hidden = el('AxNote').hidden = !original.simMotion;
+      el('Ax').value = simulating ? 'sim' : 'telemetry';
+      el('Scenario').hidden = !simulating;
+      text('GTag',simulating ? 'Replay longitudinal · g' : 'Derived · g');
       sim = D.barcelona.replays[code][mode].ch;
       x = lap.ch.t.map((_,i)=>i*dx);
       grip = band(lap.grip,scale.grip/100);
@@ -374,8 +386,14 @@ function createSystemsWorkspace(D, esc, lift, route) {
     seek(index);
   }
   draw.stop = stop;
-  el('Driver').onchange = e => { route(e.target.value,mode); draw(e.target.value,mode); };
-  el('Lap').querySelectorAll('button').forEach(b=>b.onclick=()=>{ route(code,b.value); draw(code,b.value); });
+  function change(selected, kind) {
+    const source = el('Ax').value;
+    route(selected,kind,source);
+    draw(selected,kind,source);
+  }
+  el('Driver').onchange = e => change(e.target.value,mode);
+  el('Ax').onchange = () => change(code,mode);
+  el('Lap').querySelectorAll('button').forEach(b=>b.onclick=()=>change(code,b.value));
   el('MapChannel').onchange = ()=>{mapView();seek(index);};
   el('Corner').innerHTML = corners.map(n=>`<option value="${n}">Turn ${n}</option>`).join('');
   el('Corner').onchange = drawTrend;

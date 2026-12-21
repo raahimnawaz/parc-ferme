@@ -67,6 +67,7 @@
 .sys-panels .sel { padding-left:0; }
 .sys-panels summary { color:var(--ink); cursor:pointer; }
 #sysSupport { padding:8px 16px; color:#f6c970; background:#17120a; font-size:13px; }
+#sysScenario { padding:9px 16px; color:#ddccff; background:#181320; font-size:13px; line-height:1.55; }
 .sys-panels details:has(.sum-note) summary { color:#f6c970; }
 .sys-panels .tbl { width:100%; }
 #sysZones tr { cursor:pointer; }
