@@ -4,6 +4,8 @@
 
 **Live: [raahimnawaz.github.io/parc-ferme](https://raahimnawaz.github.io/parc-ferme/)**
 
+[Car systems](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/#ws=systems&driver=HAM&lap=typical) · [Try the navigation preview](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/?layout=preview#ws=systems&driver=HAM&lap=typical)
+
 Post-session engineering debriefs for 2026 Formula 1, worked out from public timing data by physics models that
 are checked against what the cars actually did. The end goal is to simulate a race before it runs.
 
@@ -173,6 +175,11 @@ from speed changes and including brake transitions cut median lap-mean heat erro
 44 simulated replays. Both replay checks pass. At public-feed sampling, braking grip, wheel work and heat
 still miss their targets. [Results](docs/car-systems.md#results) · [Gaps and recovery tests](docs/car-systems.md#braking-and-heat-recovery)
 
+**Longitudinal acceleration.** Choose **Simulated replay** in Car systems to compare the simulator’s
+acceleration with the estimate from speed readings. On 493 held-out Barcelona laps, mean absolute error
+at hidden speed readings fell from 5.32 to 5.19 km/h under braking and rose from 2.55 to 4.31 km/h overall.
+Telemetry stays selected by default. [Comparison and limits](docs/car-systems.md#replay-acceleration)
+
 ### Drag and battery validation across circuits
 
 On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
@@ -231,6 +238,9 @@ Both projects learn from the same races, so the sampled gaps aren't independent 
 improves apex-forecast's walk-forward ranked probability score.
 
 ## The debrief site
+
+The [navigation preview](docs/site-layout.md) groups the nine workspaces under Race, Telemetry,
+Simulation and Validation. Try it from the debrief footer. **Exit preview** keeps the current workspace.
 
 `parc-ferme debrief` builds a telemetry workstation for a session in the manner of the tools teams use (ATLAS,
 MoTeC): channels against distance, with the detail a click away. It goes into `_site/` from one JSON document

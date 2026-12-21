@@ -5,7 +5,8 @@ Implemented for the Barcelona race, session 11307, on `car-systems`. Design and 
 Open **Car systems** in the race debrief. The starting view shows Hamilton’s typical green lap, lap 57,
 at the first supported braking zone. Play uses the lap clock. Drag the slider, point at a distance trace,
 click the map or select a braking row to move the cursor. Driver and lap switches preserve distance.
-The shareable route is `#ws=systems&driver=HAM&lap=typical`.
+The shareable route is `#ws=systems&driver=HAM&lap=typical`. Set **Longitudinal g** to **Simulated replay**
+or [open the comparison](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/#ws=systems&driver=HAM&lap=typical&ax=sim).
 
 ## What it is and why
 
@@ -302,6 +303,47 @@ and peak heat were 10.07% and 21.24%. Small reference work can make zone percent
 For grip under hard braking, replacing only estimated longitudinal acceleration with simulation truth cut
 the 95th-percentile error from 41.58 to 2.99 percentage points across 4,920 matched points. This diagnoses
 acceleration timing and magnitude as a major source of error. The public feed cannot supply that exact signal.
+
+### Replay acceleration
+
+Can replay acceleration replace the estimate on a real lap? The synthetic test above gives the estimator
+the exact acceleration of the same virtual car. On a real lap the driver may brake at a different point
+or with different force. A correct simulator calculation can still be wrong for that driver.
+
+For each of 44 selectable laps we take the speed change over each native solver step divided by its
+elapsed time, including the step across the timing line. We align the result by fraction of distance
+driven before rounding for display. The page substitutes that value in longitudinal load transfer,
+whole-car grip and the acceleration plot. It keeps the measured speed, estimated lateral acceleration,
+fuel, grip fit and other inputs fixed. The two acceleration traces appear together under Loads.
+Replay bands omit both the telemetry acceleration allowance and any replay error, so their width
+cannot establish accuracy. The switch preserves the original braking support checks, 21 heat traces,
+brake work, stint history and battery strategy.
+
+We froze the Barcelona setup and used the existing driver and final-stint holdouts. On each lap we
+removed every seventh interior speed reading, varying the offset by lap, before fitting acceleration
+or integrating the distance clock. We kept only bracketed gaps of at most 0.8 s supported by both
+methods. Starting from the previous retained speed, we integrated acceleration up to the missing reading
+at eight evenly spaced midpoints. The previous brake switch defines the braking subset.
+
+| Held-out sample | Readings | Telemetry MAE | Replay MAE | Linear interpolation MAE |
+|---|---:|---:|---:|---:|
+| Unseen drivers, braking | 2,373 | 5.40 | 5.37 | 2.94 |
+| Final stints, braking | 1,740 | 5.21 | 4.95 | 3.00 |
+| Braking, combined | 4,113 | 5.32 | 5.19 | 2.97 |
+| All readings, combined | 20,425 | 2.55 | 4.31 | 1.67 |
+
+All errors are in km/h. The 95th percentile of absolute braking error fell from 17.82 to 13.87 km/h.
+Linear interpolation between the adjacent retained speeds reached 8.75 km/h. This simple baseline
+estimates missing speed well but cannot tell us how brake force varied inside the interval. The test
+uses later samples, measured lap duration and observed race conditions. It checks speed reconstruction,
+leaving real grip, wheel loads and brake force unverified. Of the 44 selectable laps, 12 fall in the
+driver holdout, 18 in the final-stint holdout and 14 in training. The 14 training laps are excluded
+from the speed comparison.
+
+Run `python -m parc_ferme.bench.replay_acceleration` after the Barcelona debrief to regenerate
+`reports/11307/replay_acceleration.json`. Next, constrain the area under a simulated braking profile
+to match the measured speed change between consecutive readings. Compare it with linear interpolation
+and test grip separately on synthetic laps.
 
 ### Why the extra traces stay off
 

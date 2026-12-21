@@ -283,7 +283,8 @@ def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
     systems = dict(corners=[1, 2], ranges={}, checks=checks, drivers={code: driver})
     d = debrief | {"state_fit": fit, "systems": systems}
     html = render.page(d)
-    assert all(v in html for v in ('data-ws="systems"', 'id="sysCar"', 'systems.js', "Known error", "7.1"))
+    assert all(v in html for v in ('data-ws="systems"', 'id="sysCar"', 'id="sysAx"', 'id="sysScenario"',
+                                   'systems.js', "Known error", "7.1"))
     parsed = _Checker()
     parsed.feed(html)
     assert not parsed.errors and not parsed.stack

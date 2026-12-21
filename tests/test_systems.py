@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from parc_ferme.bench import heat_recovery
+from parc_ferme.bench import heat_recovery, replay_acceleration
 from parc_ferme.bench import systems as bench
-from parc_ferme.core.car import Car
+from parc_ferme.core.car import Car, G
 from parc_ferme.debrief import barcelona, channels, systems
 from parc_ferme.sim.lapsim import RaceLoads, simulate
 
@@ -61,8 +61,42 @@ def test_green_carry_and_views(inputs, bench_session):
     assert driver["stint"][0]["heat"] is None and not driver["stint"][1]["carry"]
     assert all(x is None for x in driver["laps"]["fastest"]["heat"][1])
     assert driver["laps"]["fastest"]["load"]["lo"][0][0] is None
+    sim = {("AAA", n): np.full_like(track.x, -2., dtype=float) for n in (2, 3)}
+    compared = systems.study(*args, acceleration=sim)["drivers"]["AAA"]
+    for view in compared["laps"].values():
+        motion = view.pop("simMotion")
+        assert set(motion) == {"ax", "load", "grip"}
+        assert motion["ax"] == [-2*systems.SCALE["g"]]*len(track.x)
+        assert motion["load"]["lo"][0][0] is not None
+        assert motion["grip"] != view["grip"]
+    assert compared == driver
     del grids["AAA", 3]
     assert systems.study(*args) is None
+
+
+def test_replay_acceleration_uses_unrounded_solver_steps_and_wraps():
+    lap = SimpleNamespace(trace=pd.DataFrame(dict(
+        driven_distance_m=[0., 10., 30.], path_step_m=[10., 20., 10.],
+        v_kph=[160.031, 163.123, 147.836], t_step=[.2, .5, .3])))
+    expected = np.array([3.092/.2, -15.287/.5, 12.195/.3, 3.092/.2]) / (3.6*G)
+    np.testing.assert_allclose(barcelona.longitudinal_g(lap, [0, .25, .75, 1]), expected)
+
+
+def test_masked_speed_cannot_affect_clock_or_acceleration(inputs):
+    model, field, _, _ = inputs
+    lap = simulate(model.line, field.car, model.zones)
+    t = np.arange(60)*.25
+    v = 220-4*t
+    brake = np.ones_like(t)*100
+    a = replay_acceleration.sample_errors(t, v, brake, 15., lap)
+    assert len(a) and a.braking.all()
+    np.testing.assert_allclose(a[["telemetry", "linear"]], 0, atol=1e-8)
+    v[a["sample"].to_numpy()] += 25
+    b = replay_acceleration.sample_errors(t, v, brake, 15., lap)
+    cols = ["linear", "telemetry", "sim"]
+    np.testing.assert_allclose(a[cols]-b[cols], 25)
+    t[4:] += 1.
+    assert 3 not in replay_acceleration.sample_errors(t, v, brake, 16., lap)["sample"].values
 
 
 def test_bench_and_replay(inputs):

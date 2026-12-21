@@ -233,7 +233,8 @@ def build(s: Session) -> dict:
             d["energy_unavailable"] = str(err)
     if s.key == 11307 and all(c.passed or not c.gating for c in checks):
         d["timeline"] = timeline.race_timeline(s, t)
-        d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"])
+        acceleration = {}
+        d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"], acceleration=acceleration)
         out = REPORTS / str(s.key) / "lap_backtest"
         d["profiles"] = profiles.study(s, out)
         energy_report = out.parent / "optimal_energy" / "summary.json"
@@ -244,7 +245,7 @@ def build(s: Session) -> dict:
         d["ggv"] = {"corners": _records(corners), "summary": ggv.summary(corners)}
         fit = d.get("state_fit", {})
         if all(fit.get(key, {}).get("passed") for key in ("audit", "effect_audit")):
-            if panel := systems.build(s, d, g, t):
+            if panel := systems.build(s, d, g, t, acceleration=acceleration):
                 d["systems"] = panel
     d["summary"] = summary.findings(d)
     return d

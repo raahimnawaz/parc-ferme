@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from ..core.car import G
 from ..models import stint_patterns as patterns
 from ..paths import REPORTS
 from ..sim import barcelona_backtest, compound_grip, pit_exit
@@ -47,7 +48,16 @@ def race_channels(lap, telemetry):
             "ch": replay_trace(lap, telemetry["L"], telemetry["dx"])}
 
 
-def replays(selected, telemetry, setup, conditions, pace):
+def longitudinal_g(lap, fraction):
+    """Place native solver accelerations on lap fractions before rounding any replay channels."""
+    tr = lap.trace
+    speed = tr.v_kph.to_numpy()/3.6
+    ax = (np.roll(speed, -1)-speed)/tr.t_step.to_numpy()/G
+    f = tr.driven_distance_m.to_numpy()/tr.path_step_m.sum()
+    return np.interp(fraction, f, ax, period=1.)
+
+
+def replays(selected, telemetry, setup, conditions, pace, *, acceleration=None):
     cal, line, zones = setup
     if cal.path is None:
         raise ValueError("Barcelona replay requires the revised path calibration")
@@ -67,6 +77,9 @@ def replays(selected, telemetry, setup, conditions, pace):
             weather = conditions.loc[r.driver_number, r.lap_number]
             previous = cal.lap(line, zones, r.team, r.tyre_age, kg, revision="race", conditions=weather)
             lap = cal.lap(line, zones, r.team, r.tyre_age, kg, revision="calibrated", conditions=weather)
+            if acceleration is not None:
+                fraction = grid(telemetry["L"], telemetry["dx"])/telemetry["L"]
+                acceleration[code, int(r.lap_number)] = longitudinal_g(lap, fraction)
             baseline = cal.lap(line, zones, r.team, r.tyre_age, kg)
             gaps = corner_inputs(weather, len(cal.path.corner_m))
             result[code][mode] = {"lap": int(r.lap_number), "age": int(r.tyre_age), "compound": r.compound,
@@ -138,10 +151,11 @@ def stint_trends(timeline, selected, setup, conditions):
     return result
 
 
-def assemble(session, telemetry, timeline, out, phase, changes, windows, roster):
+def assemble(session, telemetry, timeline, out, phase, changes, windows, roster, *, acceleration=None):
     selected = barcelona_backtest.split_laps(session)
     setup, conditions = load_setup(out / "setup.npz"), load_inputs(out)
-    sims = replays(selected, telemetry, setup, conditions, PaceModel.load(out / "stint_pace.json"))
+    sims = replays(selected, telemetry, setup, conditions, PaceModel.load(out / "stint_pace.json"),
+                   acceleration=acceleration)
     scores = pd.read_csv(out / "scores.csv")
     scores = scores[scores.metric.isin(["lap_s", "work_mj", "lap_change_s"]) &
                     scores.model.isin(["current", "combined", "fixed", "race", "calibrated", "pace",
@@ -202,8 +216,9 @@ def phase_backtest():
     return summaries
 
 
-def study(session, telemetry, timeline):
+def study(session, telemetry, timeline, *, acceleration=None):
     out = REPORTS / str(session.key) / "lap_backtest"
     barcelona_backtest.run(session, out)
     phase, windows, roster = patterns.measure(session, fuel_cases=FUEL_CASES)
-    return assemble(session, telemetry, timeline, out, phase, patterns.tyre_changes(phase), windows, roster)
+    return assemble(session, telemetry, timeline, out, phase, patterns.tyre_changes(phase), windows, roster,
+                    acceleration=acceleration)

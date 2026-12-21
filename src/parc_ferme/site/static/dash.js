@@ -26,6 +26,8 @@
     if (state.ws === 'systems') {
       if (D.systems.drivers.includes(p.get('driver'))) systems.driver = p.get('driver');
       systems.lap = p.get('lap') === 'fastest' ? 'fastest' : 'typical';
+      if (D.systems.hasSimMotion && p.get('ax') === 'sim') systems.ax = 'sim';
+      else delete systems.ax;
       return;
     }
     if (D.timeline && state.ws === 'timeline') {
@@ -461,8 +463,10 @@
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
   const drawStints = D.barcelona ? createStintWorkspace(D, esc, lift) : null;
-  const drawSystems = D.systems ? createSystemsWorkspace(D, esc, lift, (driver, lap) => {
+  const drawSystems = D.systems ? createSystemsWorkspace(D, esc, lift, (driver, lap, ax) => {
     Object.assign(systems, { driver, lap });
+    if (ax === 'sim') systems.ax = ax;
+    else delete systems.ax;
     writeHash();
   }) : null;
   function selectRaceLap(driver, lap) {
@@ -474,9 +478,92 @@
   }
   const drawTimeline = D.timeline ? createRaceTimeline(D, {select:selectRaceLap, escape:esc,
     viewBox:mapEl.getAttribute('viewBox'), outline:fullPath}) : null;
+
+  // Opt-in navigation preview. Reuse the real panels and their existing share links.
+  function groupedNavigation() {
+    if (new URLSearchParams(location.search).get('layout') !== 'preview') {
+      const link = document.createElement('a');
+      link.href = '?layout=preview';
+      link.textContent = 'Try the grouped navigation';
+      link.onclick = () => { link.hash = location.hash; };
+      $('.foot').prepend(link);
+      return null;
+    }
+    const top = $('.top'), tabs = $('.ws-tabs'), primary = document.createElement('nav');
+    const groups = [
+      ['Race', ['timeline','pace','profiles']],
+      ['Telemetry', ['lap','systems','stint','state']],
+      ['Simulation', ['car']],
+      ['Validation', ['health']]
+    ];
+    top.classList.add('grouped');
+    primary.className = 'sections';
+    primary.setAttribute('aria-label','Sections');
+    top.insertBefore(primary,tabs);
+    const session = $('.sess b'), link = document.createElement('a');
+    link.href = $('.logo').href;
+    link.textContent = session.textContent+' ▾';
+    link.setAttribute('aria-label',session.textContent+' · All sessions');
+    session.replaceChildren(link);
+    const menu = document.createElement('select');
+    menu.setAttribute('aria-label','Workspace');
+    const exit = document.createElement('button');
+    exit.className = 'exit-preview';
+    exit.textContent = 'Exit preview';
+    exit.onclick = () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('layout');
+      location.assign(url);
+    };
+    tabs.after(menu,exit);
+    const sections = [];
+    for (const [name, ids] of groups) {
+      const views = ids.map(id=>$('.ws-tabs [data-ws="'+id+'"]')).filter(Boolean);
+      if (!views.length) continue;
+      const button = document.createElement('button');
+      button.textContent = name;
+      const section = {button, views, last:views[0]};
+      sections.push(section);
+      button.onclick = () => section.last.click();
+      primary.append(button);
+      views.forEach(view=>tabs.append(view));
+    }
+    menu.onchange = () => $('.ws-tabs [data-ws="'+menu.value+'"]').click();
+    return ws => {
+      for (const section of sections) {
+        const active = section.views.find(view=>view.dataset.ws===ws);
+        section.button.setAttribute('aria-pressed',String(!!active));
+        section.views.forEach(view=>{view.hidden = !active;});
+        if (!active) continue;
+        section.last = active;
+        menu.replaceChildren(...section.views.map(view=>new Option(view.textContent,view.dataset.ws)));
+        menu.value = ws;
+      }
+    };
+  }
+  const setSection = groupedNavigation();
+
+  function shareSelection() {
+    // A representative lap in Lap analysis can be an aggregate. Share the mode, never a lap number.
+    const driver = state.ws === 'systems' ? systems.driver : state.ws === 'timeline' ? state.driver :
+      state.ws === 'lap' ? state.a : null;
+    if (!driver) return;
+    if (state.ws === 'systems') state.lap = systems.lap;
+    if (state.ws === 'lap') systems.lap = state.lap;
+    if (D.systems?.drivers.includes(driver)) systems.driver = driver;
+    if (D.timeline?.[driver]) state.driver = driver;
+    if (order.includes(driver)) {
+      if (state.b === driver && state.a !== driver) state.b = state.a;
+      state.a = driver;
+      $('#selA').value = state.a;
+      $('#selB').value = state.b;
+      $$('[data-lap]').forEach(x=>x.classList.toggle('on',x.dataset.lap===state.lap));
+    }
+  }
   function showWs(ws) {
     const fromTimeline = state.ws === 'timeline';
     state.ws = ws;
+    setSection?.(ws);
     $$('.ws-tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ws === ws)));
     $$('.ws').forEach(s => { s.hidden = s.id !== 'ws-' + ws; });
     if (ws === 'timeline') drawTimeline(state.driver, state.raceLap);
@@ -486,14 +573,16 @@
       tabs.scrollLeft += tab.getBoundingClientRect().left - tabs.getBoundingClientRect().left
         - (tabs.clientWidth - tab.offsetWidth)/2;
       if (fromTimeline && D.systems.drivers.includes(state.driver)) systems.driver = state.driver;
-      drawSystems(systems.driver, systems.lap);
+      drawSystems(systems.driver, systems.lap, systems.ax);
     } else drawSystems?.stop();
     if (ws === 'state') drawState();
     if (ws === 'lap') render(); else writeHash();
   }
   $$('.ws-tabs button').forEach(b => b.addEventListener('click', () => {
+    if (setSection) shareSelection();
     if (b.dataset.ws === 'timeline') state.raceLap = null;
     showWs(b.dataset.ws);
+    if (setSection) window.scrollTo(0,0);
   }));
 
   // ---------- render ----------

@@ -77,15 +77,19 @@ def braking(lap, accel_g, mass, course, car, *, interval=True, edges=True):
             "heat_hi": discs.front_heat(forces[0], speed, active, dt, ds)}
 
 
-def derive(lap, accel_g, mass, course, car):
-    v = lap["v"]/3.6
-    radius = np.where(accel_g < 0, car.radius_g[1], car.radius_g[0])
+def motion(lap, accel_g, mass, course, car, *, simulated=False):
+    """A substituted acceleration changes transfer and tyre demand only. No S5 radius on solver values."""
+    radius = 0. if simulated else np.where(accel_g < 0, car.radius_g[1], car.radius_g[0])
     args = lap["v"], accel_g, radius, course.kappa, course.grade, course.in_zone, mass, car.rho
     lo, hi = loads.load_band(*args, car.aero, car.crr)
     lower, upper = loads.grip_band(*args, car.mu[1], car.aero, car.crr)
+    return {"ax": accel_g, "load_lo": lo, "load_hi": hi, "grip_lo": lower, "grip_hi": upper}
+
+
+def derive(lap, accel_g, mass, course, car):
     x, inner, outer = loads.ring(lap["v"], course.in_zone, mass, car.rho, car.mu, car.aero, car.crr, course.grade)
-    return {"ax": accel_g, "ay": v**2*course.kappa/G, "load_lo": lo, "load_hi": hi,
-            "grip_lo": lower, "grip_hi": upper, "ring_x": x, "ring_lo": inner, "ring_hi": outer,
+    return {**motion(lap, accel_g, mass, course, car), "ay": (lap["v"]/3.6)**2*course.kappa/G,
+            "ring_x": x, "ring_lo": inner, "ring_hi": outer,
             **braking(lap, accel_g, mass, course, car)}
 
 
@@ -116,17 +120,22 @@ def _zones(rows, lap, track):
     return zones
 
 
+def _pack_motion(values):
+    return {"ax": _pack(values["ax"], SCALE["g"]),
+            "load": {k: _pack(values["load_"+k].T/1000, SCALE["load"]) for k in ("lo", "hi")},
+            "grip": [_pack(values["grip_"+k], SCALE["grip"]) for k in ("lo", "hi")]}
+
+
 def _view(number, lap, mass, values, zones):
     return {"lap": number, "time": lap["lap_time"], "fuel_kg": fuel(number), "mass_kg": mass,
             "ch": channels._pack({k: lap[k] for k in ("t", *channels.CHANNELS)}),
-            **{k: _pack(values[k], SCALE["g"]) for k in ("ax", "ay")},
+            **_pack_motion(values), "ay": _pack(values["ay"], SCALE["g"]),
             "ring": {k: _pack(values["ring_"+k], SCALE["g"]) for k in ("x", "lo", "hi")},
-            "load": {k: _pack(values["load_"+k].T/1000, SCALE["load"]) for k in ("lo", "hi")},
-            **{k: [_pack(values[k+"_"+edge], SCALE[k]) for edge in ("lo", "hi")] for k in ("grip", "heat")},
+            "heat": [_pack(values["heat_"+k], SCALE["heat"]) for k in ("lo", "hi")],
             "zones": zones}
 
 
-def study(grids, d, model, field, rho, brake_rows):
+def study(grids, d, model, field, rho, brake_rows, *, acceleration=None):
     fit = d["state_fit"]
     teams = {r["team"]: team_car(field, r, rho, fit["audit"]["phases"]) for r in d["grip"]["teams"]}
     corners = {int(n): model.corner_fraction[n] for n in field.corners.corner}
@@ -168,6 +177,9 @@ def study(grids, d, model, field, rho, brake_rows):
                 if n == number and traces.get(n):
                     zones = _zones(windows.get((code, n), []), lap, track)
                     laps[mode] = _view(n, lap, mass, values, zones)
+                    if acceleration is not None:
+                        alt = motion(lap, acceleration[code, n], mass, track, car, simulated=True)
+                        laps[mode]["simMotion"] = _pack_motion(alt)
         if len(laps) == len(MODES):
             drivers[code] = {"team": team, "mu": car.mu, "cla": car.aero.cla_corner, "laps": laps, "stint": stint}
     if not drivers:
@@ -194,7 +206,7 @@ def braking_zones(session, view_laps, rho):
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
-def build(session, d, g, laps):
+def build(session, d, g, laps, *, acceleration=None):
     from ..bench import systems as bench
 
     rho = d["conditions"]["air_density"]
@@ -202,8 +214,9 @@ def build(session, d, g, laps):
     views = {(code, r[m]["lap"]) for code, r in replays.items() for m in MODES if r.get(m)}
     length = g.model.stats["speed_integrated_lap_m"]
     grids = channels.lap_grid(session.car_data, laps[laps.green], length)
-    result = study(grids, d, g.model, g.field, rho, braking_zones(session, views, rho))
+    result = study(grids, d, g.model, g.field, rho, braking_zones(session, views, rho), acceleration=acceleration)
     if result:
+        result["hasSimMotion"] = acceleration is not None
         track = course(g.model.line, d["telemetry"]["zones"], length)
         phases, teams = d["state_fit"]["audit"]["phases"], d["grip"]["teams"]
         by_team = {r["team"]: team_car(g.field, r, rho, phases) for r in teams}

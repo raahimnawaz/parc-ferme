@@ -53,7 +53,7 @@ def workspace(d):
     road = ""
     if "radius" in r:
         up, down = r["radius"]
-        road = (f'Acceleration error ±{up:.3f} g under power and ±{down:.3f} g slowing down. '
+        road = (f'Telemetry acceleration error ±{up:.3f} g under power and ±{down:.3f} g slowing down. '
                 f'Rolling coefficient {r["crr"]:g}. ')
     line = ("Lateral acceleration uses the shared line. It misses Turns 2, 8 and 9 in the grip comparison "
             "and takes Turn 9 about 20 m later than the drivers.")
@@ -63,9 +63,15 @@ def workspace(d):
     <label class="sel"><i id="sysSwatch" class="sw"></i><span>Driver</span>
       <select id="sysDriver">{options}</select></label>
     <div class="seg" id="sysLap"><button value="fastest">Fastest</button><button value="typical">Typical</button></div>
+    <label class="sel" id="sysAxControl" hidden><span>Longitudinal g</span>
+      <select id="sysAx"><option value="telemetry">Telemetry estimate</option>
+        <option value="sim">Simulated replay</option></select></label>
     <span id="sysLapInfo"></span>
     <span class="sys-typical">Typical uses the green lap nearest the driver’s median time.</span>
   </div>
+  <div id="sysScenario" role="status" hidden><b>Replay comparison</b> · Simulated longitudinal acceleration
+    drives wheel loads, grip and the acceleration plot. Bands exclude replay error.
+    Speed, lateral acceleration, brake heat and stint history keep their original sources.</div>
   <p id="sysStatus" role="status" class="card">Loading…</p>
   <div id="sysBody" hidden>
     <div class="sys-stage">
@@ -78,7 +84,7 @@ def workspace(d):
         <div class="card" id="sysReadouts"></div>
       </div>
       <div class="sys-side">
-        <div class="card"><div class="card-h">Acceleration <span class="sys-tag">Derived · g</span></div>
+        <div class="card"><div class="card-h">Acceleration <span class="sys-tag" id="sysGTag">Derived · g</span></div>
           <div class="sys-gg-row"><svg id="sysGG" role="img" aria-label="Longitudinal and lateral acceleration"></svg>
             <div><div id="sysGValues"></div><p>Shaded ring<br>Fitted grip range<br>at this speed</p></div></div>
         </div>
@@ -101,6 +107,9 @@ def workspace(d):
       <section class="card" id="sysLoads">
         <h2>Loads <small>Model · kN</small></h2>
         <div id="sysWheels"></div>
+        <p id="sysAxNote" hidden>The solid line uses speed readings. The dashed line uses the simulator’s
+        speed change and elapsed time at each step, aligned by distance. Braking can start at a different
+        point in the replay. Narrower bands in replay mode omit this timing error.</p>
         <p>Each band covers the assumed balances and downforce range. Colours show band midpoints.
         A lower edge at zero means the wheel may lift. The public feed has no suspension sensors.</p>
         {known_error(f'The feed cannot check these assumptions. {limits.capitalize()}. '
