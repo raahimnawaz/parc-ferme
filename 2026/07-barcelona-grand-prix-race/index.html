@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500&amp;family=Martian+Mono:wdth,wght@75..112.5,300..400&amp;display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css" integrity="sha384-IfV0B7MIOYuO95kO9G5ySKPz/85zqFNOAs8iy4tkK5zd9izhJAB8b7lHrwYqqmYE" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js" integrity="sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="../../assets/dash.css?v=05e08d594c">
+<link rel="stylesheet" href="../../assets/dash.css?v=3b2f305221">
 <link rel="stylesheet" href="../../assets/race.css?v=ff1999bce1">
 <link rel="stylesheet" href="../../assets/systems.css?v=7801b8f5ad"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ff1f1f' d='M1 1h6v6H1z'/%3E%3C/svg%3E"></head><body>
 <header class="top grouped">
@@ -15,7 +15,7 @@
   <div class="sess"><b><a href="../../sessions.html#sessions" title="Change session">
     2026 · R7 · Barcelona · Race ▾</a></b>
     <span>14 Jun 2026 · 66 laps · dry · air 31 °C · track 50 °C · P1 Hamilton · P2 Russell · P3 Norris</span></div>
-  <nav class="sections" aria-label="Sections"><button data-group="Race" aria-pressed="true">Race</button><button data-group="Telemetry" aria-pressed="false">Telemetry</button><button data-group="Simulation" aria-pressed="false">Simulation</button><button data-group="Validation" aria-pressed="false">Validation</button></nav><nav class="ws-tabs" role="tablist" aria-label="Workspace"><button role="tab" data-ws="overview" aria-selected="true" aria-controls="ws-overview" data-group="Race">Overview</button><button role="tab" data-ws="timeline" aria-selected="false" aria-controls="ws-timeline" data-group="Race">Driver timeline</button><button role="tab" data-ws="pace" aria-selected="false" aria-controls="ws-pace" data-group="Race">Race pace</button><button role="tab" data-ws="profiles" aria-selected="false" aria-controls="ws-profiles" data-group="Race">Profiles</button><button role="tab" data-ws="lap" aria-selected="false" aria-controls="ws-lap" data-group="Telemetry" hidden>Lap analysis</button><button role="tab" data-ws="systems" aria-selected="false" aria-controls="ws-systems" data-group="Telemetry" hidden>Car systems</button><button role="tab" data-ws="stint" aria-selected="false" aria-controls="ws-stint" data-group="Telemetry" hidden>Tyres &amp; brakes</button><button role="tab" data-ws="state" aria-selected="false" aria-controls="ws-state" data-group="Telemetry" hidden>Fuel &amp; acceleration</button><button role="tab" data-ws="car" aria-selected="false" aria-controls="ws-car" data-group="Simulation" hidden>Car model</button><button role="tab" data-ws="health" aria-selected="false" aria-controls="ws-health" data-group="Validation" hidden>Model health</button><button role="tab" data-ws="braking" aria-selected="false" aria-controls="ws-braking" data-group="Validation" hidden>Braking study</button></nav><select id="workspacePicker" aria-label="Workspace"></select>
+  <nav class="sections" aria-label="Sections"><button data-group="Race" aria-pressed="true">Race</button><button data-group="Telemetry" aria-pressed="false">Telemetry</button><button data-group="Simulation" aria-pressed="false">Simulation</button><button data-group="Validation" aria-pressed="false">Validation</button></nav><nav class="ws-tabs" role="tablist" aria-label="Workspace"><button role="tab" data-ws="overview" aria-selected="true" aria-controls="ws-overview" data-group="Race">Overview</button><button role="tab" data-ws="timeline" aria-selected="false" aria-controls="ws-timeline" data-group="Race">Driver timeline</button><button role="tab" data-ws="pace" aria-selected="false" aria-controls="ws-pace" data-group="Race">Race pace</button><button role="tab" data-ws="profiles" aria-selected="false" aria-controls="ws-profiles" data-group="Race">Profiles</button><button role="tab" data-ws="lap" aria-selected="false" aria-controls="ws-lap" data-group="Telemetry" hidden>Lap analysis</button><button role="tab" data-ws="systems" aria-selected="false" aria-controls="ws-systems" data-group="Telemetry" hidden>Car systems</button><button role="tab" data-ws="stint" aria-selected="false" aria-controls="ws-stint" data-group="Telemetry" hidden>Tyres &amp; brakes</button><button role="tab" data-ws="state" aria-selected="false" aria-controls="ws-state" data-group="Telemetry" hidden>Fuel &amp; acceleration</button><button role="tab" data-ws="car" aria-selected="false" aria-controls="ws-car" data-group="Simulation" hidden>Car model</button><button role="tab" data-ws="cfd" aria-selected="false" aria-controls="ws-cfd" data-group="Simulation" hidden>CFD</button><button role="tab" data-ws="health" aria-selected="false" aria-controls="ws-health" data-group="Validation" hidden>Model health</button><button role="tab" data-ws="braking" aria-selected="false" aria-controls="ws-braking" data-group="Validation" hidden>Braking study</button></nav><select id="workspacePicker" aria-label="Workspace"></select>
 </header>
 <main>
 <section id="ws-overview" class="ws">
@@ -612,6 +612,28 @@
     </div>
   </div>
 </section>
+<section class="ws" id="ws-cfd" hidden>
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Show">
+      <button data-cfd-view="geometry" class="on">Geometry</button><button data-cfd-view="flow">Flow</button>
+    </div>
+    <div class="seg" role="group" aria-label="Camera" id="cfdCams"><button data-cam="overview" class="on">Overview</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="rear">Rear</button><button data-cam="top">Top</button><button data-cam="floor">Floor</button></div>
+    <span class="dim" id="cfdStatus" role="status"></span>
+  </div>
+  <div class="card cfd">
+    <div class="cfd-stage" id="cfdStage" data-src="../../assets/cfd-car.glb?v=af04742602"
+      data-viewer="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js" data-integrity="sha384-T4vc5AP9W2o3EVVQC6Is5mbKqFE2eysxg1XHwaZLquK0SjtY+4cLHoN3j1mK/MmB"></div>
+    <img class="cfd-flow" id="cfdFlow" data-src="../../assets/cfd-flow.webp?v=24a420186b" width="1920" height="1080"
+      alt="Surface pressure on the car and streamlines around it, rendered by the study's author" hidden>
+    <p class="cfd-credit"><span>Car and flow render from Massimiliano Toffoli,
+      <a href="https://doi.org/10.5281/zenodo.23604411">simulation files for “Active Front Wing Deflection and
+      Cooling-Inlet Capture on a 2026 F1 Car: An OpenFOAM Study”</a> (Zenodo, 2026),
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      Half-car surfaces mirrored and simplified for display; render shown as published.</span>
+      <span>Case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
+      about 38 M cells, mesh not shared · not used by the lap model yet.</span></p>
+  </div>
+</section>
 <section class="ws" id="ws-health" hidden>
   <div class="ht-grid"><div class="ht ok"><div class="hh"><i>✓</i>Data checks</div><div class="hv">11/11</div><div class="hd">Gating checks on the session&#x27;s timing data</div></div><div class="ht ok"><div class="hh"><i>✓</i>Speed channel</div><div class="hv">1.0004</div><div class="hd">Speed from positions ÷ speed channel, on straights (target 1.000 ± 1%)</div></div><div class="ht ok"><div class="hh"><i>✓</i>Telemetry rate</div><div class="hv">4.2 Hz</div><div class="hd">Median car-data sample rate</div></div><div class="ht ok"><div class="hh"><i>✓</i>Grip model bench</div><div class="hv">0.45 / 1.00</div><div class="hd">Largest error on tyre grip / downforce, points (limits 0.6 / 2)</div></div><div class="ht ok"><div class="hh"><i>✓</i>Pace model bench</div><div class="hv">0.048 s</div><div class="hd">Largest sector-gap error on a synthetic race (limit 0.06 s)</div></div><div class="ht ok"><div class="hh"><i>✓</i>Pace model, held-out laps</div><div class="hv">0.29 s</div><div class="hd">Median lap-time error on unseen laps; a car&#x27;s own median lap gives 0.70 s</div></div><div class="ht warn"><div class="hh"><i>!</i>Grip in dirty air</div><div class="hv">2.8 SE</div><div class="hd">Largest change when refitted on laps with no car within 1.5 s ahead: Haas, slow corners, 1.2 points. 11 of 11 teams have both fits.</div></div><div class="ht warn"><div class="hh"><i>!</i>Lap sim corner fit</div><div class="hv">8 km/h</div><div class="hd">RMS miss on corner minimum speeds; the racing line is the main error</div></div><div class="ht warn"><div class="hh"><i>!</i>Racing line length</div><div class="hv">−82 m</div><div class="hd">Modelled line against the distance the cars drove, per lap</div></div><div class="ht warn"><div class="hh"><i>!</i>Drag &amp; energy</div><div class="hv">Drag unresolved</div><div class="hd">78 of 84 zone power intervals include both harvest and deployment</div></div></div>
   <div class="card"><div class="card-h"><span>Fuel and acceleration checks</span>
@@ -688,5 +710,5 @@
 <script src="../../assets/stints.js?v=cc1f79549c"></script>
 <script src="../../assets/systems.js?v=034ee3a626"></script>
 <script src="../../assets/timeline.js?v=c724199cad"></script>
-<script src="../../assets/dash.js?v=a9f4350640"></script>
+<script src="../../assets/dash.js?v=b25528ee68"></script>
 </body></html>

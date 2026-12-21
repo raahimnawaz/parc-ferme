@@ -505,3 +505,25 @@ table { border-collapse: collapse; width: 100%; }
   }
   .top.grouped + main .sys-transport { top:120px; }
 }
+
+/* CFD workspace: the study's car on a flat stage, its flow render, and the credit */
+.card.cfd { padding: 0; }
+.cfd-stage { height: clamp(300px, calc(100vh - 230px), 760px); background: var(--bg); }
+.cfd-stage model-viewer { display: block; width: 100%; height: 100%; background: transparent;
+  --poster-color: transparent; --progress-bar-height: 0px; }
+.cfd-flow { display: block; width: 100%; height: auto; max-height: clamp(300px, calc(100vh - 230px), 760px);
+  object-fit: contain; background: var(--bg); }
+.cfd-stage[hidden], .cfd-flow[hidden], #cfdStatus:empty { display: none; }
+#cfdStatus { display: flex; align-items: center; padding: 0 16px; color: var(--muted); font-size: 12px; border-right: 0; }
+#ws-cfd .seg button:disabled { color: #3a3a3a; cursor: not-allowed; box-shadow: none; }
+.cfd-credit { margin: 0; padding: 11px 16px 13px; border-top: 1px solid var(--line); display: flex; flex-direction: column;
+  gap: 4px; font-size: 12px; color: var(--muted); }
+.cfd-credit a { color: var(--ink2); text-underline-offset: 3px; }
+.cfd-credit span + span { font: var(--thin) 11px var(--data); }
+@media (max-width: 760px) {
+  #ws-cfd .toolbar > .seg { width: 100%; border-right: 0; }
+  #ws-cfd .seg button { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 2px; font-size: 10px; letter-spacing: .04em; }
+  #cfdCams { border-top: 1px solid var(--line); }
+  #cfdStatus { width: 100%; min-height: 32px; border-top: 1px solid var(--line); }
+  .cfd-stage { height: clamp(300px, 110vw, 62vh); }
+}
