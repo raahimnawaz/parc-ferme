@@ -313,6 +313,12 @@ def rates(table):
     return table.groupby(["design", "candidates", "rule"]).apply(summary, include_groups=False).reset_index()
 
 
+def arm_shares(table):
+    """Share of each verdict per lap design, candidate set, rule and truth arm."""
+    return (table.groupby(["design", "candidates", "rule", "race", "qualifying"]).verdict.value_counts(normalize=True)
+            .unstack(fill_value=0.))
+
+
 def choose(table):
     """With the owner's qualifying model: at most 5% false verdicts each way, and at most 5% 'not optimal' where the
     race runs the optimum itself (the first run's class rate hid 12-15% there behind easy super-clipping fields); then
@@ -410,8 +416,7 @@ def main():
     table = judge(simulated["evaluation"], bands)
     summary = rates(table)
     choice = choose(summary)
-    arms = (table.groupby(["design", "candidates", "rule", "race", "qualifying"]).verdict.value_counts(normalize=True)
-            .unstack(fill_value=0.))
+    arms = arm_shares(table)
     table.to_csv(args.out/"rule_verdicts.csv", index=False)
     summary.to_csv(args.out/"rule_rates.csv", index=False)
     arms.to_csv(args.out/"rule_arms.csv")

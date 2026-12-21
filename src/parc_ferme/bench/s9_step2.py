@@ -25,6 +25,7 @@ from .s9_rule import (
     QUALI_MODEL,
     QUALI_VARIANTS,
     SEEDS,
+    arm_shares,
     calibrate,
     field_costs,
     judge,
@@ -88,7 +89,8 @@ def match_noise(target, median_at, steps=MATCH_STEPS, max_scale=MAX_SCALE):
 
 
 def recalibrate(data, laps, target, fields_per_arm):
-    """Both noise terms scaled to match the real error per lap, then the bands and verdict rates re-run there."""
+    """Both noise terms scaled to match the real error per lap, then the bands re-run there and the evaluation fields
+    judged with them."""
     tried = {}
 
     def median_at(scale):
@@ -105,7 +107,7 @@ def recalibrate(data, laps, target, fields_per_arm):
     noise = dict(target_kph=target, scale=scale, noise_kph=scale*NOISE_KPH, median_kph=float(np.median(matched)),
                  range_kph=[float(matched.min()), float(matched.max())],
                  tried={f"{k:.4f}": v for k, v in tried.items()})
-    return noise, bands, rates(judge(simulated["evaluation"], bands))
+    return noise, bands, judge(simulated["evaluation"], bands)
 
 
 def stage_inputs(stage, out):
@@ -237,11 +239,13 @@ def main():
         print(json.dumps(result, indent=2))
         return
     if args.stage == "recalibrate":
-        noise, bands, summary = recalibrate(data, laps, check["error_per_lap_kph"], args.fields)
+        noise, bands, table = recalibrate(data, laps, check["error_per_lap_kph"], args.fields)
+        summary = rates(table)
         (args.out/"step2_noise.json").write_text(json.dumps(noise, indent=2) + "\n")
         (args.out/"step2_bands.json").write_text(
             json.dumps({" | ".join(k): v for k, v in bands.items()}, indent=1) + "\n")
         summary.to_csv(args.out/"step2_rates.csv", index=False)
+        arm_shares(table).to_csv(args.out/"step2_arms.csv")
         print(json.dumps({k: v for k, v in noise.items() if k != "tried"}, indent=2))
         print(summary.round(3).to_string(index=False))
         return
