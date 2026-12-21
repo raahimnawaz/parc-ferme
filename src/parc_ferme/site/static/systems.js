@@ -321,7 +321,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     });
   }
 
-  async function draw(selected, kind, source='telemetry') {
+  async function draw(selected, kind, source='telemetry', distance=null, requestedLap=null) {
     const request = ++token;
     stop();
     visible = false;
@@ -334,6 +334,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     });
     root.style.setProperty('--team',lift(D.cars[code].colour));
     text('LapInfo','');
+    el('Coverage').hidden = true;
     el('Scenario').hidden = true;
     text('Status','Loading…');
     el('Body').hidden = true;
@@ -345,6 +346,11 @@ function createSystemsWorkspace(D, esc, lift, route) {
       if (request!==token) return;
       driver = result;
       original = driver.laps[mode];
+      if (requestedLap != null && requestedLap !== original.lap) {
+        text('Coverage','Lap '+requestedLap+' has no Car systems view. Showing '+code+'’s '+mode+
+          ' lap '+original.lap+'.');
+        el('Coverage').hidden = false;
+      }
       simulating = source==='sim' && !!original.simMotion;
       lap = simulating ? {...original,...original.simMotion} : original;
       el('AxControl').hidden = el('AxNote').hidden = !original.simMotion;
@@ -377,6 +383,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     carView(); drawGG(); describe(); mapView(); plots();
     visible = true;
     // Start at the first supported braking application. Keep distance when switching laps or drivers.
+    if (distance != null) index = Math.round(distance/dx);
     if (index == null) {
       const first = lap.zones[0];
       const centre = first ? (first.x0+first.x1)/2 : 0;
@@ -386,6 +393,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     seek(index);
   }
   draw.stop = stop;
+  draw.distance = () => visible && index != null ? index*dx : null;
   function change(selected, kind) {
     const source = el('Ax').value;
     route(selected,kind,source);

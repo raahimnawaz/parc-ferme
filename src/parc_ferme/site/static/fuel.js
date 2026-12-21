@@ -8,7 +8,9 @@ function createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) {
   const interval = (a, digits, unit) => a ? a[1].toFixed(digits) + ' ' + unit + ' (' +
     a[0].toFixed(digits) + '–' + a[2].toFixed(digits) + ')' : '—';
   let first, last, scope, lapNumber, charts = [], drag = null;
-  const laps = () => D.stateFit.drivers[driver.value] || [];
+  const cache = new Map(), status = el('s5-status'), body = el('s5-body');
+  let loaded, request = 0, records = [];
+  const laps = () => records;
   function selectRange(lo, hi, name) {
     first = lo; last = hi; scope = name; lapNumber = null;
     draw();
@@ -293,8 +295,36 @@ function createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) {
       bands:[{series:[1,2],fill:alpha(colour,.17)}], hooks:{draw:[u => marks(u,false)]},
     });
   }
-  driver.onchange = fullRace;
+  async function show(code) {
+    if (D.stateFit.drivers.includes(code)) driver.value = code;
+    const selected = driver.value;
+    const ticket = ++request;
+    if (selected === loaded && !body.hidden) { draw(); return; }
+    body.hidden = true;
+    zoom.disabled = el('s5-race').disabled = true;
+    status.hidden = false;
+    status.textContent = 'Loading '+selected+'…';
+    try {
+      if (!cache.has(selected)) cache.set(selected,
+        fetch('fuel/'+encodeURIComponent(selected)+'.json?v='+encodeURIComponent(D.version))
+          .then(r=>{ if (!r.ok) throw new Error(); return r.json(); }));
+      const rows = await cache.get(selected);
+      if (ticket !== request) return;
+      if (!rows.length) { status.textContent = 'No supported fuel observations for '+selected+'.'; return; }
+      loaded = selected;
+      records = rows;
+    } catch {
+      cache.delete(selected);
+      if (ticket === request) status.textContent = 'Could not load '+selected+'. Select another driver or retry.';
+      return;
+    }
+    body.hidden = false;
+    zoom.disabled = el('s5-race').disabled = false;
+    status.hidden = true;
+    fullRace();
+  }
+  driver.onchange = () => show(driver.value);
   el('s5-race').onclick = fullRace;
   zoom.onchange = () => { lapNumber = zoom.value ? Number(zoom.value) : null; draw(); };
-  return draw;
+  return show;
 }

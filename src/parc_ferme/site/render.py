@@ -12,21 +12,26 @@ from html import escape
 from pathlib import Path
 
 from ..debrief.build import to_json
-from . import barcelona, profiles, systems
+from . import barcelona, profiles, race, systems
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
-ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css")
+ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css",
+          "sessions.js", "race.css")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
              "sha384-IfV0B7MIOYuO95kO9G5ySKPz/85zqFNOAs8iy4tkK5zd9izhJAB8b7lHrwYqqmYE")
 UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
-WORKSPACES = (("lap", "Lap analysis"), ("timeline", "Driver timeline"), ("stint", "Tyres &amp; brakes"),
-              ("systems", "Car systems"),
-              ("state", "Fuel &amp; acceleration"), ("pace", "Race pace"), ("profiles", "Profiles"),
-              ("car", "Car model"), ("health", "Model health"))
+SECTIONS = {
+    "Race": (("overview", "Overview"), ("timeline", "Driver timeline"), ("pace", "Race pace"),
+             ("profiles", "Profiles")),
+    "Telemetry": (("lap", "Lap analysis"), ("systems", "Car systems"), ("stint", "Tyres & brakes"),
+                  ("state", "Fuel & acceleration")),
+    "Simulation": (("car", "Car model"),),
+    "Validation": (("health", "Model health"), ("braking", "Braking study")),
+}
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 FRONT_ROWS = 8
@@ -98,6 +103,7 @@ def _head(title: str, description: str, prefix: str, plots: bool = False) -> str
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{e(FONTS)}">
 {uplot}<link rel="stylesheet" href="{_asset('dash.css', prefix)}">
+<link rel="stylesheet" href="{_asset('race.css', prefix)}">
 </head>"""
 
 
@@ -124,7 +130,7 @@ def timeline_workspace(d: dict) -> str:
         return ""
     order = sorted(d["timeline"]["drivers"], key=lambda c: d["cars"][c]["last"])
     options = "".join(f'<option value="{e(c)}">{e(d["cars"][c]["name"])}</option>' for c in order)
-    return f"""<section class="ws race-timeline" id="ws-timeline">
+    return f"""<section class="ws race-timeline" id="ws-timeline"{" hidden" if d.get("classification") else ""}>
       <div class="toolbar"><label class="sel"><span>Driver</span><select id="timelineDriver">{options}</select></label>
         <label class="sel"><span>Track map</span><select id="timelineLap" aria-label="Pick a race lap"></select>
         </label></div>
@@ -213,7 +219,8 @@ def page_data(d: dict) -> str:
         data["version"] = d["code"]["commit"]
     fit = d.get("state_fit")
     if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
-        data["stateFit"] = {"drivers": fit["drivers"], "phases": fit["audit"]["phases"]}
+        data["stateFit"] = {"drivers": list(fit["drivers"]), "phases": fit["audit"]["phases"]}
+        data["version"] = d["code"]["commit"]
     if systems.shows(d):
         data["systems"] = d["systems"] | {"drivers": list(d["systems"]["drivers"])}
     if study := d.get("barcelona"):
@@ -588,6 +595,8 @@ def state_workspace(d: dict) -> str:
     <div class="toolbar"><label class="sel"><span>Driver</span><select id="s5-driver">{options}</select></label>
     <div class="seg"><button id="s5-race">Full race</button></div>
     <label class="sel"><span>Zoom</span><select id="s5-lap" aria-label="Zoom to lap"></select></label></div>
+    <div id="s5-status" role="status" class="card" hidden></div>
+    <div id="s5-body" hidden>
     <div class="card"><div class="card-h"><span>Tyre stints</span>
     <span class="dim">Select a stint or drag across laps</span></div>
     <div id="s5-stints" role="group" aria-label="Select laps on the race timeline"></div>
@@ -614,7 +623,7 @@ def state_workspace(d: dict) -> str:
     </thead><tbody id="s5-lap-values"></tbody></table></div>
     <p class="dim">Throttle and RPM estimate fuel flow. Each kilogram removed is worth
     {1000*fit["mass_s_per_kg"]:.1f} ms per lap on the fitted car at its reference load. The 95% fuel range applies to a
-    whole lap. Within a supported lap the cumulative estimate assigns its mean flow to missing time.</p></div>
+    whole lap. Within a supported lap the cumulative estimate assigns its mean flow to missing time.</p></div></div>
     </section>"""
 
 
@@ -678,6 +687,24 @@ def health_workspace(d: dict) -> str:
 
 # ---------------- pages ----------------
 
+def navigation(panels, landing):
+    """Group only tools that have data for this session. The mobile picker uses the same buttons."""
+    groups, tabs = [], []
+    for section, tools in SECTIONS.items():
+        active = any(k == landing for k, _ in tools)
+        views = [(k, label) for k, label in tools if panels.get(k, True)]
+        if not views:
+            continue
+        groups.append(f'<button data-group="{section}" aria-pressed="{str(active).lower()}">{section}</button>')
+        for key, label in views:
+            tabs.append(f'<button role="tab" data-ws="{key}" aria-selected="{str(key == landing).lower()}" '
+                        f'aria-controls="ws-{key}" data-group="{section}"{"" if active else " hidden"}>'
+                        f'{e(label)}</button>')
+    return (f'<nav class="sections" aria-label="Sections">{"".join(groups)}</nav>'
+            f'<nav class="ws-tabs" role="tablist" aria-label="Workspace">{"".join(tabs)}</nav>'
+            '<select id="workspacePicker" aria-label="Workspace"></select>')
+
+
 def page(d: dict) -> str:
     s, c, cars = d["session"], d["conditions"], d["cars"]
     prefix = "../" * (slug(d).count("/") + 1)
@@ -688,13 +715,13 @@ def page(d: dict) -> str:
     stint_panel = barcelona.workspace(d)
     systems_panel = systems.workspace(d)
     timeline = timeline_workspace(d)
+    overview = race.overview(d, date_text(s["date"]))
+    braking = race.braking_study(d)
     profile_panel = profiles.workspace(d)
     optional = {"profiles": profile_panel, "timeline": timeline, "stint": stint_panel,
                 "systems": systems_panel, "state": state_panel}
-    workspaces = [(key, name) for key, name in WORKSPACES if optional.get(key, True)]
-    default_tab = "timeline" if timeline else "lap"
-    tabs = "".join(f'<button role="tab" data-ws="{k}" aria-selected="{"true" if k == default_tab else "false"}">{name}'
-                   '</button>' for k, name in workspaces)
+    default_tab = "overview" if overview else "timeline" if timeline else "lap"
+    tabs = navigation(optional | {"overview": overview, "braking": braking}, default_tab)
     head = _head(f"{s['name']} · {s['session_name']} · parc-ferme",
                  f"Telemetry and engineering debrief of the {s['year']} {s['name']} ({s['session_name'].lower()}): "
                  "every car's laps against distance, race pace by sector, the car model and its checks.",
@@ -706,13 +733,15 @@ def page(d: dict) -> str:
                 '%3Cpath fill=\'%23ff1f1f\' d=\'M1 1h6v6H1z\'/%3E%3C/svg%3E">')
         head = head.replace("</head>", css + icon + "</head>")
     return f"""{head}<body>
-<header class="top">
-  <a class="logo" href="{prefix}sessions.html" aria-label="Parc fermé · session index"><i></i>Parc fermé</a>
-  <div class="sess"><b>{rnd}{e(place(s))} · {e(s['session_name'])}</b>
+<header class="top grouped">
+  <a class="logo" href="{prefix}" aria-label="Parc fermé · home"><i></i>Parc fermé</a>
+  <div class="sess"><b><a href="{prefix}sessions.html#sessions" title="Change session">
+    {s['year']} · {rnd}{e(place(s))} · {e(s['session_name'])} ▾</a></b>
     <span>{e(date_text(s['date']))} · {s['laps']} laps · {weather} · {podium}</span></div>
-  <nav class="ws-tabs" role="tablist">{tabs}</nav>
+  {tabs}
 </header>
 <main>
+{overview}
 {lap_workspace(d)}
 {timeline}
 {stint_panel}
@@ -722,6 +751,7 @@ def page(d: dict) -> str:
 {profile_panel}
 {car_workspace(d)}
 {health_workspace(d)}
+{braking}
 </main>
 {_footer(d["code"])}
 <div class="tip" id="tip" hidden></div>
@@ -735,35 +765,72 @@ def page(d: dict) -> str:
 """
 
 
+def featured(d):
+    s = d["session"]
+    podium = []
+    for row in d["podium"]:
+        car = d["cars"][row["driver"]]
+        podium.append(f'<div style="--team:{e(car["colour"])}"><span>P{row["position"]}</span>'
+                      f'<strong>{e(car["name"])}</strong><small>{e(team(car["team"]))}</small></div>')
+    rnd = f' / Round {s["round"]:02d}' if s.get("round") else ""
+    return f"""<section class="featured">
+    <div class="feature-main">
+      <div class="feature-copy"><p class="eyebrow">Latest debrief / {s["year"]}{rnd}</p>
+        <h1>{e(s["name"])}</h1><p>{e(date_text(s["date"]))} · {e(s["circuit"])} · {s["laps"]} laps</p>
+        <div class="feature-actions"><a class="primary" href="{e(slug(d))}/">Open {e(s["session_name"].lower())}
+          <span>→</span></a><a href="{e(slug(d))}/#ws=lap">Lap analysis ↗</a></div>
+      </div>
+      <div class="feature-map">{race.track_svg(d)}</div>
+    </div>
+    <div class="podium">{''.join(podium)}</div></section>"""
+
+
 def index(debriefs: list[dict]) -> str:
+    """The season archive stays independent of the weight of each debrief."""
+    ordered = sorted(debriefs, key=lambda d: (d["session"]["date"], d["session"]["key"]), reverse=True)
     rows = []
-    for d in sorted(debriefs, key=lambda x: (x["session"]["date"], x["session"]["key"]), reverse=True):
+    for d in ordered:
         s = d["session"]
         first = next((p for p in d["podium"] if p["position"] == 1), None)
-        rows.append(f'<tr><td class="n">{s["round"] or "—"}</td><td><a href="{e(slug(d))}/">{e(place(s))}</a></td>'
-                    f'<td>{e(s["session_name"])}</td><td class="n">{e(date_text(s["date"]))}</td>'
-                    f'<td class="opt">{e(s["circuit"])}</td>'
-                    f'<td>{e(d["cars"][first["driver"]]["last"]) if first else "—"}</td>'
-                    f'<td class="n opt">{s["laps"]}</td></tr>')
-    seasons = " · ".join(str(y) for y in sorted({d["session"]["year"] for d in debriefs}, reverse=True))
-    latest = max((d["session"]["date"] for d in debriefs), default=None)
-    count = f'{len(debriefs)} session{"" if len(debriefs) == 1 else "s"}'
-    head = _head(f"parc-ferme · {seasons} sessions".replace("  ", " "),
-                 "Telemetry and engineering debriefs for 2026 Formula 1 sessions, from public timing data.", "")
-    return f"""{head}<body>
-<header class="top">
-  <a class="logo" href="./"><i></i>Parc fermé</a>
-  <div class="sess"><b>{seasons} season</b>
-    <span>{count}{f" · latest {e(date_text(latest))}" if latest else ""}</span></div>
-</header>
+        winner = e(d["cars"][first["driver"]]["last"]) if first else "—"
+        rnd = f'R{s["round"]:02d}' if s.get("round") else "—"
+        rows.append(f'<li data-year="{s["year"]}" data-circuit="{e(s["circuit"])}" data-kind="{e(s["session_name"])}">'
+                    f'<a class="event-row" href="{e(slug(d))}/">'
+                    f'<span class="event-date">{e(date_text(s["date"]))}</span>'
+                    f'<span class="event-name">{race.track_svg(d, small=True)}'
+                    f'<span><b>{e(s["name"])}</b><small>{e(s["circuit"])}</small></span></span>'
+                    f'<span class="event-kind">{rnd} · {e(s["session_name"])}</span>'
+                    f'<span class="event-laps">{s["laps"]} laps</span><span class="event-p1">{winner}</span>'
+                    '<span class="arrow" aria-hidden="true">→</span></a></li>')
+
+    def options(field, reverse=False):
+        values = sorted({d["session"][field] for d in ordered}, reverse=reverse)
+        return "".join(f'<option>{e(value)}</option>' for value in values)
+
+    head = _head("Parc fermé · Session archive", "Race results, telemetry, simulations and checks by circuit.", "")
+    count = f'{len(ordered)} session{"" if len(ordered) == 1 else "s"}'
+    return f"""{head}<body class="archive">
+<header class="top"><a class="logo" href="./"><i></i>Parc fermé</a>
+  <a href="#sessions">Sessions</a><a href="{REPO_URL}" class="repo-link">GitHub ↗</a></header>
 <main>
-<p class="idx-note">After each session: every car's laps against distance, race pace by sector with tyres, fuel
-and traffic taken out, and the 2026 car model behind it, each model checked against what the cars did.</p>
-<table class="tbl sessions"><thead><tr><th class="n">Rd</th><th>Grand Prix</th><th>Session</th><th class="n">Date</th>
-<th class="opt">Circuit</th><th>P1</th><th class="n opt">Laps</th></tr></thead>
-<tbody>{''.join(rows)}</tbody></table>
-</main>
+{featured(ordered[0]) if ordered else ""}
+<section id="sessions">
+  <h2>Session archive <span id="resultCount" aria-live="polite">{count}</span></h2>
+  <form class="filters" role="search">
+    <input type="search" aria-label="Search events" placeholder="Search Grand Prix or circuit" name="q">
+    <select name="year" aria-label="Season"><option value="">All seasons</option>{options("year", True)}</select>
+    <select name="circuit" aria-label="Circuit"><option value="">All circuits</option>{options("circuit")}</select>
+    <select name="kind" aria-label="Session type"><option value="">All sessions</option>
+    {options("session_name")}</select>
+    <button type="reset">Reset</button>
+  </form>
+  <div class="event-row event-labels" aria-hidden="true"><span>Date</span><span>Event</span>
+    <span>Session</span><span>Distance</span><span>P1</span><span></span></div>
+  <ul>{''.join(rows)}</ul>
+  <p id="noResults"{" hidden" if ordered else ""}>{"No matching sessions." if ordered else "No sessions published."}</p>
+</section></main>
 {_footer()}
+<script src="{_asset("sessions.js", "")}"></script>
 </body></html>
 """
 
@@ -785,6 +852,9 @@ def _clear(out: Path) -> None:
 def write(out: Path, debriefs: list[dict]) -> list[Path]:
     """Build the site into `out`, replacing the previous build: the index, one page per session with its debrief
     document beside it, and the shared stylesheet and script. Returns the pages written."""
+    paths = [slug(d) for d in debriefs]
+    if len(set(paths)) != len(paths):
+        raise ValueError("Duplicate session URL. Check for duplicate debriefs before rebuilding.")
     _clear(out)
     (out / "assets").mkdir(parents=True)
     for name in ASSETS:
@@ -795,6 +865,12 @@ def write(out: Path, debriefs: list[dict]) -> list[Path]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(page(d))
         (path.parent / "debrief.json").write_text(to_json(d))
+        fit = d.get("state_fit")
+        if fit and fit["audit"]["passed"] and fit["effect_audit"]["passed"]:
+            folder = path.parent / "fuel"
+            folder.mkdir()
+            for code, laps in fit["drivers"].items():
+                (folder / f"{code}.json").write_text(to_json(laps))
         if systems.shows(d):
             folder = path.parent / "systems"
             folder.mkdir()
@@ -808,14 +884,6 @@ def write(out: Path, debriefs: list[dict]) -> list[Path]:
         written.append(path)
     directory = index(debriefs)
     (out / "sessions.html").write_text(directory)
-    latest = max(debriefs, key=lambda d: (d["session"]["date"], d["session"]["key"]), default=None)
-    if latest and latest.get("timeline"):
-        target = e(slug(latest)) + "/"
-        (out / "index.html").write_text(f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Parc fermé · driver timeline</title>
-<meta http-equiv="refresh" content="0;url={target}"></head>
-<body><a href="{target}">Open the driver timeline</a> · <a href="sessions.html">All sessions</a></body></html>''')
-    else:
-        (out / "index.html").write_text(directory)
+    (out / "index.html").write_text(directory)
     (out / ".nojekyll").write_text("")
     return written

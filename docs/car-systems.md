@@ -345,6 +345,78 @@ Run `python -m parc_ferme.bench.replay_acceleration` after the Barcelona debrief
 to match the measured speed change between consecutive readings. Compare it with linear interpolation
 and test grip separately on synthetic laps.
 
+### Speed-constrained replay
+
+[Barcelona validation](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/#ws=braking) ·
+[Spielberg validation](https://raahimnawaz.github.io/parc-ferme/2026/08-austrian-grand-prix-race/#ws=braking)
+
+For each supported pair of readings we know the average acceleration from the speed change and elapsed time.
+We sample the replay acceleration at 16 equally spaced time midpoints on the retained distance clock.
+Subtracting its interval mean leaves a shape with zero integral. Add a fraction of that shape to the observed
+average and integrate back to speed. Both endpoints agree with the observations for every weight.
+A weight of zero gives linear speed interpolation. A weight of one keeps the full shape.
+
+We fitted a single weight on 4,701 masked braking readings from 542 training laps by minimizing absolute
+speed error. We froze it at 0.392896 before scoring the two held-out splits, with the same masking and
+support rules as the previous study. Neither the clock nor the fit sees the hidden speeds.
+
+| Barcelona speed error in km/h | Linear | Full shape | Fitted blend |
+|---|---:|---:|---:|
+| Braking MAE on 279 unseen-driver laps | 2.939 | 3.082 | 2.851 |
+| Braking MAE on 214 final-stint laps | 3.004 | 3.007 | 2.886 |
+| Braking MAE on all 4,113 hidden brake-on readings | 2.967 | 3.050 | 2.866 |
+| Braking 95th percentile of absolute error | 8.754 | 9.441 | 8.853 |
+| MAE on all 20,425 hidden readings | 1.673 | 1.981 | 1.650 |
+
+The blend improved mean braking error on 318 of 493 laps. The full shape helped only 222. The blend
+slightly worsened the 95th percentile. These are offline reconstruction tests that use both neighbouring
+measurements and observed conditions. There are no measurements of real tyre grip or disc heat here.
+
+#### Synthetic grip and heat
+
+Each circuit has 11 synthetic team cars at 20 kg fuel. A separate field car at 40 kg fuel supplies the replay
+shape. Ten draws per team use irregular sampling, speed rounding and 3.5% random dropout, seeds 12001–12010.
+The cars share a solver and a racing line. This makes the synthetic alignment more favourable than on track.
+The Barcelona weight stays fixed for Spielberg. Both arms use the same 10 m clock, switch edges, support,
+mass, drag bounds and cooling law. The speed curve changes heat by redistributing energy relative to brake
+transitions and cooling. The original telemetry method already uses linearly interpolated speeds for heat.
+
+| Circuit and median absolute error | Linear | Full shape | Fitted blend | Reduction vs linear |
+|---|---:|---:|---:|---:|
+| Barcelona braking grip | 3.70 pp | 1.43 pp | 2.51 pp | 32.0% |
+| Barcelona peak heat per zone | 7.76% | 3.87% | 6.66% | 14.2% |
+| Barcelona heat deposited per lap | 6.42% | 2.31% | 5.39% | 16.0% |
+| Barcelona mean stored heat | 8.17% | 4.12% | 7.17% | 12.2% |
+| Spielberg braking grip | 4.50 pp | 1.95 pp | 3.02 pp | 32.8% |
+| Spielberg peak heat per zone | 7.15% | 3.17% | 6.07% | 15.2% |
+| Spielberg heat deposited per lap | 7.31% | 3.26% | 6.29% | 14.0% |
+| Spielberg mean stored heat | 7.86% | 3.83% | 6.82% | 13.2% |
+
+Grip uses the midpoint of the model band on supported points where true acceleration is at most −2 g.
+We scored 4,924 points at Barcelona and 4,681 at Spielberg. With the current smoothed telemetry method,
+median errors were 4.41 and 6.32 percentage points. We scored peaks in the original synthetic braking
+zones even when the sampled switch missed the event. Barcelona had 103 complete heat traces and 1,649
+scored zones. Spielberg had 102 and 1,221. Each circuit had 110 draws. Unavailable traces stay missing.
+
+**Limits.** The blend’s 95th-percentile grip errors were 30.11 and 39.70 pp against a 10 pp limit.
+The worst peak heat errors were 17.62% and 30.43% against 10%. The worst errors in deposited heat
+were 8.10% and 9.57% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
+95th-percentile grip errors to 35.20 and 49.25 pp, worse than linear interpolation on both tracks.
+The heat model shares the simulator’s front share and cooling assumptions. Keep the method in Validation
+and preserve the 21 of 44 fully supported real Barcelona traces. Test brake switch timing and alignment
+on the retained observations before reconsidering it.
+
+After building the two debriefs, run the following from the project environment. The final two commands
+attach the matching reports to the session documents.
+
+```sh
+python -m parc_ferme.bench.replay_acceleration
+python -m parc_ferme.bench.brake_blend 11307
+python -m parc_ferme.bench.brake_blend 11315
+parc-ferme debrief 11307
+parc-ferme debrief 11315
+```
+
 ### Why the extra traces stay off
 
 We removed three consecutive readings around a random brake-on sample in each of 110 otherwise intact

@@ -251,16 +251,17 @@ def build(s: Session) -> dict:
         if all(fit.get(key, {}).get("passed") for key in ("audit", "effect_audit")):
             if panel := systems.build(s, d, g, t, acceleration=acceleration):
                 d["systems"] = panel
-                if comparison := brake_comparison(out.parent):
-                    d["brake_comparison"] = comparison
+    if "timeline" in d and (comparison := brake_comparison(REPORTS / str(s.key), transfer=s.key != 11307)):
+        d["brake_comparison"] = comparison
     d["summary"] = summary.findings(d)
     return d
 
 
-def brake_comparison(folder):
-    """Only pair the two optional Barcelona diagnostics if they used the same training weight."""
-    speed, physics = folder / "replay_acceleration.json", folder / "brake_blend.json"
+def brake_comparison(folder, *, transfer=False):
+    """Pair a circuit's diagnostic with the frozen Barcelona fit. Never transfer real speed scores."""
+    training = folder.parent / "11307" if transfer else folder
+    speed, physics = training / "replay_acceleration.json", folder / "brake_blend.json"
     if speed.is_file() and physics.is_file():
         real, synthetic = json.loads(speed.read_text()), json.loads(physics.read_text())
         if real.get("fit", {}).get("weight") is not None and real["fit"]["weight"] == synthetic["weight"]:
-            return {"speed": real, "synthetic": synthetic}
+            return {"speed": {"fit": real["fit"]} if transfer else real, "synthetic": synthetic}

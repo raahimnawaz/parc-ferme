@@ -33,6 +33,11 @@ def test_race_classification_and_optional_brake_reports(tmp_path):
     assert brake_comparison(tmp_path) is None
     (tmp_path / "brake_blend.json").write_text('{"weight":0.4}')
     assert brake_comparison(tmp_path)["synthetic"]["weight"] == .4
+    for key in ("11307", "11315"):
+        (tmp_path / key).mkdir()
+    (tmp_path / "11307/replay_acceleration.json").write_text('{"fit":{"weight":0.4},"pooled":{}}')
+    (tmp_path / "11315/brake_blend.json").write_text('{"weight":0.4}')
+    assert "pooled" not in brake_comparison(tmp_path / "11315", transfer=True)["speed"]
 
 
 @pytest.fixture(scope="module")
@@ -138,6 +143,9 @@ def test_summary_states_only_what_the_uncertainty_supports(debrief):
     level = json.loads(json.dumps(debrief))
     level["pace"]["cars"][1]["lap"] = 0.01
     assert "same race pace within the uncertainty" in summary.pace_finding(level)
+    for row in level["grip"]["teams"]:
+        row["fast_corner_se"] = 1000.
+    assert "too uncertain" in summary.grip_finding(level)
 
 
 def test_leading_group_keeps_teams_the_uncertainty_cannot_separate():
@@ -210,9 +218,34 @@ def test_site_build_replaces_the_last_one(tmp_path, debrief):
     assert pages == [tmp_path / "2026" / "03-test-grand-prix-race" / "index.html"]
     assert not stale.exists()
     for ref in re.findall(r'(?:href|src)="(\.\./[^"?]*)', pages[0].read_text()):
-        assert (pages[0].parent / ref).resolve().exists(), ref
+        assert (pages[0].parent / ref.split("#")[0]).resolve().exists(), ref
     assert 'href="2026/03-test-grand-prix-race/"' in (tmp_path / "index.html").read_text()
     assert json.loads((pages[0].parent / "debrief.json").read_text())["session"]["name"] == "Test Grand Prix"
+
+
+def test_session_archive_and_race_overview(tmp_path, debrief):
+    code = debrief["podium"][0]["driver"]
+    rows = [{"lap": n, "stint": 1, "compound": "HARD"} for n in (1, 2, 4)]
+    race = debrief | {"classification": [dict(driver=code, position=1, status="", laps=4, gap_s=0., gap_laps=0)],
+                      "timeline": {"drivers": {code: rows}, "traces": {}}}
+    older = debrief | {"session": debrief["session"] | dict(year=2025, date="2025-03-01", key=888,
+                                                           circuit="Other Circuit", session_name="Sprint")}
+    pages = render.write(tmp_path, [older, race])
+    archive = (tmp_path / "index.html").read_text()
+    assert archive.count('<li data-year=') == 2 and "Other Circuit" in archive and 'name="circuit"' in archive
+    assert archive.index(render.slug(race)) < archive.index(render.slug(older))
+    assert 'id="data"' not in archive and "systems.js" not in archive
+    html = pages[1].read_text()
+    assert 'data-ws="overview" aria-selected="true"' in html
+    assert html.count('class="rubber HARD"') == 2 and "raceLap=4" in html
+    assert 'data-ws="overview"' not in pages[0].read_text() and 'data-ws="systems"' not in html
+    for doc in (html, archive):
+        parsed = _Checker()
+        parsed.feed(doc)
+        assert not parsed.errors and not parsed.stack
+    with pytest.raises(ValueError, match="Duplicate session"):
+        render.write(tmp_path, [race, race])
+    assert (tmp_path / "index.html").read_text() == archive
 
 
 def test_site_build_leaves_a_directory_that_is_not_a_site_alone(tmp_path, debrief):
@@ -241,7 +274,7 @@ def test_state_workspace_requires_both_audits_and_embeds_lap_data(debrief):
     d = debrief | {"state_fit": fixture}
     assert 'id="ws-state"' in render.state_workspace(d)
     fixture["audit"]["phases"] = {}
-    assert json.loads(render.page_data(d))["stateFit"]["drivers"] == {"AAA": []}
+    assert json.loads(render.page_data(d))["stateFit"]["drivers"] == ["AAA"]
     fixture["effect_audit"]["passed"] = False
     assert render.state_workspace(d) == "" and "stateFit" not in json.loads(render.page_data(d))
 
@@ -274,8 +307,8 @@ def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     html = render.page(debrief | {"barcelona": dataset, "timeline": {"drivers": {code: []}}})
     assert all(marker in html for marker in ("wearPlot", "heatPlot", "Estimated", "Simulated"))
     assert _embedded(html)["barcelona"]["trends"][code]["44"]["peak_mj"] == 1.65
-    assert html.index('data-ws="lap"') < html.index('data-ws="timeline"') < html.index('data-ws="stint"')
-    assert html.index('data-ws="stint"') < html.index('data-ws="pace"')
+    assert html.index('data-ws="timeline"') < html.index('data-ws="pace"') < html.index('data-ws="lap"')
+    assert html.index('data-ws="lap"') < html.index('data-ws="stint"')
     assert 'data-ws="timeline" aria-selected="true"' in html
 
 
@@ -289,7 +322,7 @@ def test_race_timeline_lands_on_driver_and_writes_maps_outside_page(debrief, tmp
     assert 'data-ws="timeline" aria-selected="true"' in html and 'id="ws-lap" hidden' in html
     assert _embedded(html)["timeline"] == {code: rows}
     assert json.loads((path.parent / "laps" / f"{code}.json").read_text()) == {"7": trace}
-    assert 'http-equiv="refresh"' in (tmp_path / "index.html").read_text()
+    assert 'http-equiv="refresh"' not in (tmp_path / "index.html").read_text()
     assert render.slug(d) in (tmp_path / "sessions.html").read_text()
 
 
@@ -318,9 +351,11 @@ def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
     assert len(to_json(_embedded(html)["systems"])) < 5000
     path, = render.write(tmp_path, [d])
     assert json.loads((path.parent / "systems" / f"{code}.json").read_text()) == driver
+    assert json.loads((path.parent / "fuel" / f"{code}.json").read_text()) == []
     for key in ("audit", "effect_audit"):
         fit[key]["passed"] = False
         assert "ws-systems" not in render.page(d) and "systems" not in _embedded(render.page(d))
         path, = render.write(tmp_path, [d])
         assert not (path.parent / "systems").exists()
+        assert not (path.parent / "fuel").exists()
         fit[key]["passed"] = True

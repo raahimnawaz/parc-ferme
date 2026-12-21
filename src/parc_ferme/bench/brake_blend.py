@@ -3,6 +3,7 @@
 Run after bench.replay_acceleration. The prior is a separate field car with a different fuel load.
 Both target and prior use the Barcelona line. Offsets stress timing errors without refitting the weight.
 """
+import argparse
 import json
 from collections import defaultdict
 from dataclasses import replace
@@ -70,11 +71,12 @@ def compare(model, field, track, teams, weight, seeds=range(12001, 12011)):
             "errors": {name: recovery._scores(rows) for name, rows in results.items()}}
 
 
-if __name__ == "__main__":
-    folder = REPORTS / "11307"
+def run(session_key):
+    """Transfer the frozen Barcelona coefficient to a checked circuit without retuning it."""
+    folder = REPORTS / str(session_key)
     d = json.loads((folder / "debrief.json").read_text())
-    weight = json.loads((folder / "replay_acceleration.json").read_text())["fit"]["weight"]
-    session = Session(11307)
+    weight = json.loads((REPORTS / "11307" / "replay_acceleration.json").read_text())["fit"]["weight"]
+    session = Session(session_key)
     _, laps = checks.run(session)
     laps["gap_ahead"] = pace.gap_ahead(laps, session.intervals)
     g = grip.analyse(session, laps)
@@ -83,4 +85,10 @@ if __name__ == "__main__":
              for r in d["grip"]["teams"]}
     report = compare(g.model, g.field, track, teams, weight)
     (folder / "brake_blend.json").write_text(to_json(report))
-    print(to_json(report))
+    return report
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("session_key", type=int, nargs="?", default=11307)
+    print(to_json(run(parser.parse_args().session_key)))

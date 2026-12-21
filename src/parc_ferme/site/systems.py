@@ -69,6 +69,7 @@ def workspace(d):
     <span id="sysLapInfo"></span>
     <span class="sys-typical">Typical uses the green lap nearest the driver’s median time.</span>
   </div>
+  <div id="sysCoverage" role="status" hidden></div>
   <div id="sysScenario" role="status" hidden><b>Replay comparison</b> · Simulated longitudinal acceleration
     drives wheel loads, grip and the acceleration plot. Bands exclude replay error.
     Speed, lateral acceleration, brake heat and stint history keep their original sources.</div>
@@ -110,6 +111,8 @@ def workspace(d):
         <p id="sysAxNote" hidden>The solid line uses speed readings. The dashed line uses the simulator’s
         speed change and elapsed time at each step, aligned by distance. Braking can start at a different
         point in the replay. Narrower bands in replay mode omit this timing error.</p>
+        {'<p><a class="link" href="#ws=braking">Compare braking reconstruction errors →</a></p>'
+         if d.get("brake_comparison") else ""}
         <p>Each band covers the assumed balances and downforce range. Colours show band midpoints.
         A lower edge at zero means the wheel may lift. The public feed has no suspension sensors.</p>
         {known_error(f'The feed cannot check these assumptions. {limits.capitalize()}. '

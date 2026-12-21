@@ -4,7 +4,7 @@
 
 **Live: [raahimnawaz.github.io/parc-ferme](https://raahimnawaz.github.io/parc-ferme/)**
 
-[Car systems](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/#ws=systems&driver=HAM&lap=typical) · [Try the navigation preview](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/?layout=preview#ws=systems&driver=HAM&lap=typical)
+[Session archive](https://raahimnawaz.github.io/parc-ferme/#sessions) · [Barcelona](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/) · [Austria](https://raahimnawaz.github.io/parc-ferme/2026/08-austrian-grand-prix-race/) · [Car systems](https://raahimnawaz.github.io/parc-ferme/2026/07-barcelona-grand-prix-race/#ws=systems&driver=HAM&lap=typical)
 
 Post-session engineering debriefs for 2026 Formula 1, worked out from public timing data by physics models that
 are checked against what the cars actually did. The end goal is to simulate a race before it runs.
@@ -18,7 +18,8 @@ What the data can't separate is reported as "not resolved".
 ## Progress
 
 The 2026 Barcelona and Austrian Grands Prix (rounds 7 and 8) are ingested and pass every gating data check.
-Barcelona has a published debrief. Spielberg is used so far to test the tyre forecast.
+Both have race debriefs. Spielberg also tests the tyre forecast and the transfer of the Barcelona braking
+estimate to a different circuit. The full S11 comparison remains open.
 
 | | Model | Status | Where it stands |
 |---|---|---|---|
@@ -180,6 +181,12 @@ acceleration with the estimate from speed readings. On 493 held-out Barcelona la
 at hidden speed readings fell from 5.32 to 5.19 km/h under braking and rose from 2.55 to 4.31 km/h overall.
 Telemetry stays selected by default. [Comparison and limits](docs/car-systems.md#replay-acceleration)
 
+**Braking between readings.** Constraining the replay to match the observed speed loss and retaining
+39.3% of its variation reduced braking speed error from 2.97 to 2.87 km/h versus linear interpolation on
+493 held-out Barcelona laps. On synthetic cars, median hard-braking grip error fell 32% in Barcelona
+and 33% at Spielberg. Median peak heat error fell 14% and 15%. Large errors still exceed the targets,
+so the results appear in Validation only. [Method and limits](docs/car-systems.md#speed-constrained-replay)
+
 ### Drag and battery validation across circuits
 
 On 1,724 held-out Barcelona full-throttle windows, allowing both drag and deployment to vary by car reduced
@@ -239,8 +246,10 @@ improves apex-forecast's walk-forward ranked probability score.
 
 ## The debrief site
 
-The [navigation preview](docs/site-layout.md) groups the nine workspaces under Race, Telemetry,
-Simulation and Validation. Try it from the debrief footer. **Exit preview** keeps the current workspace.
+The [site layout](docs/site-layout.md) groups each session’s available tools under Race, Telemetry,
+Simulation and Validation. Search the archive by event or circuit, or filter by season and session type.
+The race overview links to every driver and each recorded tyre stint. Fuel, track position and Car systems
+traces load by driver.
 
 `parc-ferme debrief` builds a telemetry workstation for a session in the manner of the tools teams use (ATLAS,
 MoTeC): channels against distance, with the detail a click away. It goes into `_site/` from one JSON document
@@ -248,6 +257,8 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 
 | Workspace | |
 |---|---|
+| Overview and Driver timeline | Race classification, lap deficits and tyre stints. Select a driver for the timeline or a stint for the map of its opening lap. |
+| Braking study | Compare linear interpolation and two speed-constrained replay estimates against hidden speeds at Barcelona and synthetic grip and heat on both tracks. |
 | Lap analysis | Any two cars' fastest or typical laps against distance: speed, time gap, throttle, brake, gear and engine speed, under a strip of sectors, corners and straight-mode zones. A track map coloured by who was faster in each of 25 mini-sectors, the lap summary in timing-screen colours, and a reference cursor that measures any stretch. The sim overlay shows speed, controls and energy. Barcelona uses the revised replay for car A’s lap, with measured lap-start weather, observed corner gaps, declining fuel mass, rear regeneration and front brake-disc heat. |
 | Profiles (Barcelona) | Measured corner and straight time differences for 11 teams and 22 drivers. Open a team for all eleven sections, matched and unrestricted teammate comparisons, relative grip and downforce estimates. |
 | Tyres & brakes (Barcelona) | Held-out lap accuracy, Hamilton lap 44 by section, and field patterns. Select a driver and stint to compare corner phases with a traffic filter. Inspect each lap’s wheel and friction work under declining or fixed fuel. |
@@ -283,6 +294,7 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme brakes 11307 --driver HAM --stint 4  # S7 windows across a confirmed set
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies
 .venv/bin/parc-ferme debrief 11307    # the session's workstation, built into _site/ (refused if a gating check fails)
+.venv/bin/parc-ferme debrief 11315    # Austria, including race overview and timeline
 .venv/bin/parc-ferme site             # rebuild _site/ from every debrief already built
 .venv/bin/parc-ferme publish          # rebuild _site/ and push it to gh-pages (GitHub Pages)
 .venv/bin/python -m pytest

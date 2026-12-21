@@ -34,10 +34,10 @@ def corners_text(sector: dict) -> str:
 def pace_finding(d: dict) -> str:
     rows, cars = d["pace"]["cars"], d["cars"]
     ref, second = rows[0], rows[1]
-    if second["lap"] < SIGNIFICANT * second["lap_se"]:
+    if abs(second["lap"]) < SIGNIFICANT * second["lap_se"]:
         return (f"{car(ref, cars)} and {car(second, cars)} had the same race pace within the uncertainty "
-                f"({second['lap']:.2f} ± {second['lap_se']:.2f} s a lap), with tyre compound and age, fuel burn and "
-                f"traffic taken out.")
+                f"({abs(second['lap']):.2f} ± {second['lap_se']:.2f} s a lap), with tyre compound and age, "
+                f"fuel burn and traffic taken out.")
     rest = [f"{car(r, cars)} {r['lap']:.2f} s" for r in rows[2:4]]
     return (f"{car(ref, cars)} had the fastest race pace. With tyre compound and age, fuel burn and traffic taken out, "
             f"{car(second, cars)} was {second['lap']:.2f} ± {second['lap_se']:.2f} s a lap slower"
@@ -86,11 +86,15 @@ def grip_finding(d: dict) -> str:
     fast_top = leading_group(rows, "fast_corner_pct")
     fast_low = leading_group(rows, "fast_corner_pct", lowest=True)
     slow_top = leading_group(rows, "slow_corner_pct")
+    if (any(r in fast_low for r in fast_top) or any(r["fast_corner_pct"] <= 0 for r in fast_top)
+            or any(r["fast_corner_pct"] >= 0 for r in fast_low)):
+        return "The grip estimates are too uncertain to distinguish leading and trailing teams in fast corners."
     names = [team(r["team"]) for r in fast_top]
     text = (f"{join(names)} had the most grip in fast corners, {span(fast_top, 'fast_corner_pct')} above the mean "
             f"team; {join([team(r['team']) for r in fast_low])} had the least, "
             f"{span(fast_low, 'fast_corner_pct')} below.")
-    if {r["team"] for r in slow_top} != {r["team"] for r in fast_top}:
+    if (all(r["slow_corner_pct"] > 0 for r in slow_top)
+            and {r["team"] for r in slow_top} != {r["team"] for r in fast_top}):
         text += (f" In slow corners {join([team(r['team']) for r in slow_top])} "
                  f"{'was' if len(slow_top) == 1 else 'were'} ahead, {span(slow_top, 'slow_corner_pct')} above.")
     return text
