@@ -16,12 +16,18 @@
   const order = [...$('#selA').options].map(o => o.value);
   const landing = D.timeline ? 'timeline' : 'lap';
   const initialDriver = D.timeline && (D.timeline[D.raceWinner] ? D.raceWinner : Object.keys(D.timeline)[0]);
+  const systems = { driver: D.systems?.drivers.includes(initialDriver) ? initialDriver : D.systems?.drivers[0], lap: 'typical' };
   const state = { ws: landing, driver: initialDriver, raceLap: null, a: order[0], b: order[1], lap: 'fastest', sim: false, model: 'race', x0: 0, x1: L, cur: null, ref: null, map: 'gain' };
 
   // ---------- state in the URL ----------
   function readHash() {
     const p = new URLSearchParams(location.hash.slice(1));
     state.ws = document.getElementById('ws-' + p.get('ws')) ? p.get('ws') : landing;
+    if (state.ws === 'systems') {
+      if (D.systems.drivers.includes(p.get('driver'))) systems.driver = p.get('driver');
+      systems.lap = p.get('lap') === 'fastest' ? 'fastest' : 'typical';
+      return;
+    }
     if (D.timeline && state.ws === 'timeline') {
       state.driver = Object.hasOwn(D.timeline, p.get('driver')) ? p.get('driver') : initialDriver;
       const n = Number(p.get('raceLap'));
@@ -34,6 +40,10 @@
     state.model = [...($('#simModel')?.options || [])].some(o => o.value === p.get('model')) ? p.get('model') : 'race';
   }
   function writeHash() {
+    if (state.ws === 'systems') {
+      history.replaceState(null, '', '#' + new URLSearchParams({ws: 'systems', ...systems}));
+      return;
+    }
     if (state.ws === 'timeline') {
       const route = new URLSearchParams({ws: 'timeline', driver: state.driver});
       if (state.raceLap) route.set('raceLap', state.raceLap);
@@ -451,6 +461,10 @@
   $$('[data-map]').forEach(b => b.addEventListener('click', () => { state.map = b.dataset.map; $$('[data-map]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); onCursor(); }));
   const drawState = D.stateFit ? createFuelWorkspace(D, { axisX, axisY, line, lift, alpha }) : () => {};
   const drawStints = D.barcelona ? createStintWorkspace(D, esc, lift) : null;
+  const drawSystems = D.systems ? createSystemsWorkspace(D, esc, lift, (driver, lap) => {
+    Object.assign(systems, { driver, lap });
+    writeHash();
+  }) : null;
   function selectRaceLap(driver, lap) {
     const route = new URLSearchParams({ws:'timeline', driver});
     if (lap) route.set('raceLap', lap);
@@ -467,6 +481,13 @@
     $$('.ws').forEach(s => { s.hidden = s.id !== 'ws-' + ws; });
     if (ws === 'timeline') drawTimeline(state.driver, state.raceLap);
     if (ws === 'stint') drawStints(fromTimeline ? state.driver : null, fromTimeline ? state.raceLap : null);
+    if (ws === 'systems') {
+      const tab = $('.ws-tabs [data-ws="systems"]'), tabs = $('.ws-tabs');
+      tabs.scrollLeft += tab.getBoundingClientRect().left - tabs.getBoundingClientRect().left
+        - (tabs.clientWidth - tab.offsetWidth)/2;
+      if (fromTimeline && D.systems.drivers.includes(state.driver)) systems.driver = state.driver;
+      drawSystems(systems.driver, systems.lap);
+    } else drawSystems?.stop();
     if (ws === 'state') drawState();
     if (ws === 'lap') render(); else writeHash();
   }
