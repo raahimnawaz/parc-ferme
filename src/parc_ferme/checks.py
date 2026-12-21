@@ -76,7 +76,12 @@ def stints(s: Session) -> list[Check]:
 
 
 def pits(s: Session) -> Check:
-    stops = s.pit.groupby("driver_number").size()
+    if s.pit.empty and s.meta.get("session_type") != "Race":
+        # OpenF1 keeps no pit log for practice or qualifying, so there is nothing to compare stints against.
+        return Check("pit_stops_match_stints", True, "no pit log for this session; tyre changes not compared",
+                     gating=False)
+    # An empty race log (a race nobody stopped in) has no columns, so count it as zero stops.
+    stops = s.pit.groupby("driver_number").size() if len(s.pit) else pd.Series(dtype=int)
     changes = s.stints.groupby("driver_number").size() - 1
     diff = stops.reindex(changes.index, fill_value=0) - changes
     off = {s.acronyms.get(d, d): int(v) for d, v in diff.items() if v != 0}
@@ -86,7 +91,13 @@ def pits(s: Session) -> Check:
 
 def car_data_rate(s: Session) -> Check:
     start = pd.Timestamp(s.laps.date_start.min())
-    end = start + pd.to_timedelta(float(s.session_result.duration.max()), unit="s")
+    if s.meta.get("session_type") == "Race":
+        end = start + pd.to_timedelta(float(s.session_result.duration.max()), unit="s")
+    else:
+        # Outside a race `duration` is each driver's best lap (one per segment in qualifying), not the session
+        # length, so the session ends with the last completed lap.
+        timed = s.laps.dropna(subset=["date_start", "lap_duration"])
+        end = (timed.date_start + pd.to_timedelta(timed.lap_duration, unit="s")).max()
     cd = s.car_data[(s.car_data.date >= start) & (s.car_data.date <= end)]
     dts, worst = [], ("", 0.0)
     for drv, g in cd.groupby("driver_number"):
@@ -198,5 +209,8 @@ def warmups(t: pd.DataFrame) -> list[Check]:
 def run(s: Session) -> tuple[list[Check], pd.DataFrame]:
     t = warmup.laps(s)
     checks = [drivers(s), lap_count(s), sectors(s), *stints(s), pits(s), car_data_rate(s),
-              lap_distance(s, t), speed_scale(s), layout(s, t), results(s), *warmups(t)]
+              lap_distance(s, t), speed_scale(s), layout(s, t)]
+    if s.meta.get("session_type") == "Race":
+        # Official classification, green running and stint degradation exist only for a race.
+        checks += [results(s), *warmups(t)]
     return checks, t
