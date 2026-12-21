@@ -197,13 +197,15 @@ def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces
     """One synthetic field: each team's drag, cap, engine and air, and the exit speeds its race and qualifying
     windows would show, then with a bias per lap, noise per window and rounding to whole km/h.
 
-    windows holds (rows, team -> window indices, lap labels) for the race, then qualifying."""
+    windows holds (rows, team -> window indices, lap labels) for the race, then qualifying. quali_policy is one
+    policy for every team or a dict of them by team; the random draws don't depend on it."""
     truth, actual = {}, [np.empty(len(rows)) for rows, _, _ in windows]
     for i, team in enumerate(teams):
         drag, cap = TRUTHS[(i + offset) % len(TRUTHS)]
         engine, air = (rng.uniform(-35., 35.), rng.uniform(.85, 1.15)) if hidden else (0., 1.)
         truth[team] = drag, cap, engine, air
-        keys = ("race", *policy, drag, cap), ("qualifying", *quali_policy, drag, QUALI_CAP)
+        quali = quali_policy[team] if isinstance(quali_policy, dict) else quali_policy
+        keys = ("race", *policy, drag, cap), ("qualifying", *quali, drag, QUALI_CAP)
         for (rows, own, _), values, key in zip(windows, actual, keys, strict=True):
             if len(own[team]):
                 values[own[team]] = exit_speeds(rows.iloc[own[team]], traces[key], setup, drag, ice_offset_kw=engine,

@@ -3,7 +3,9 @@
 Step 1 (s9_sessions) measured drag and race-family calls. Step 2 of docs/barcelona-s9-two-session-plan.md turns them
 into a verdict: not energy-optimal, optimal (super clipping included), or can't tell. Simulated fields with known race
 and qualifying policies show how often each version of the rule gives each verdict. Bands and thresholds come from one
-set of fields and verdict rates from a second set on another seed, all with engine and air hidden.
+set of fields and verdict rates from a second set on another seed, all with engine and air hidden. Each team's
+qualifying laps may run the optimum or the field's clip (the owner's amendment of 12-21), and the same fields re-run
+step 1's gate with qualifying truths that clip.
 """
 
 import argparse
@@ -25,6 +27,7 @@ from .s9_sessions import (
     LENGTHS,
     POLICIES,
     POWERS,
+    QUALI_CAP,
     QUALI_CLIP,
     RACE_KEYS,
     TRUTHS,
@@ -39,11 +42,19 @@ from .s9_sessions import (
 QUALI_VARIANTS = (("optimum", 0., 0.), *(("clip", m, kw) for m in LENGTHS for kw in POWERS))
 QUALI_ALL = [("qualifying", f, m, kw, d, c) for (f, m, kw), d, c in product(QUALI_VARIANTS, FINE, CAPS)]
 CANDIDATES = {"plan": 1, "super clipping": len(QUALI_VARIANTS)}   # qualifying variants a fit may choose from
+# The owner's amendment (12-21): each team's qualifying laps run the optimum or the field's pooled clip.
+QUALI_MODEL = "super clipping"
 OPTIMAL = ("optimum", "clip")   # step 2 counts the optimum and super clipping as optimal
 OPTIMAL_RACE = np.array([family in OPTIMAL for family, _, _ in VARIANTS])
-ARMS = list(product(POLICIES, (("optimum", 0., 0.), QUALI_CLIP)))
+# Qualifying truths: 150 m and 250 m/75 kW aren't on the candidate grid (250 m/125 kW has no qualifying lap at
+# 0.425 m²); "mixed" has alternate teams clip at 150 m.
+QUALI_TRUTHS = (QUALI_VARIANTS[0], QUALI_CLIP, ("clip", 200., 100.), ("clip", 250., 75.), "mixed")
+NEW_QUALI_TRUTHS = QUALI_TRUTHS[2:4]   # truth laps the step 1 bank doesn't have
+ARMS = list(product(POLICIES, QUALI_TRUTHS))
 FIELDS_PER_ARM = 100
-SEEDS = {"bands": 20261222, "evaluation": 20261224}   # the first run: 40 fields, evaluation seed 20261223
+# Earlier runs, 16 arms with the field's one pooled qualifying variant: evaluation 20261223 (40 fields per arm), then
+# 20261224 (100).
+SEEDS = {"bands": 20261222, "evaluation": 20261225}
 RULES = ("as written", "pooled band", "cost gap", "cost gap, optimum threshold")
 MIN_TEAMS = 7
 LEVEL = .95
@@ -54,6 +65,8 @@ COLUMNS = ["session", "family", "length_m", "power_kw", "drag", "cap"]
 
 
 def label(policy):
+    if policy == "mixed":
+        return policy
     family, length, power = policy
     return family if family in ("optimum", "speed rule") else (
         f"{family} {length:.0f} m" + (f" {power:.0f} kW" if family == "clip" else ""))
@@ -72,23 +85,60 @@ def build_quali_bank(setup_path, out, workers):
     return bank, unsolved
 
 
+def build_quali_truths(setup_path, out, workers):
+    """Qualifying truth laps the step 1 bank doesn't have, at each truth drag on a full store."""
+    jobs = [(setup_path, "qualifying", f, m, kw, QUALI_CAP, [drag]) for (f, m, kw), (drag, _) in
+            product(NEW_QUALI_TRUTHS, TRUTHS)]
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(solve_bank, jobs))
+    if any(missing for _, missing in results):
+        raise RuntimeError("a qualifying truth has no solved lap")
+    bank = pd.concat([traces for traces, _ in results], ignore_index=True)
+    bank.to_parquet(out/"bank_quali_truths.parquet", index=False)
+    return bank
+
+
+def quali_truths(arm, teams):
+    """Each team's qualifying policy in a truth arm: one policy for all, or alternate teams clipping at 150 m."""
+    if arm == "mixed":
+        return {t: QUALI_CLIP if i % 2 else QUALI_VARIANTS[0] for i, t in enumerate(teams)}
+    return dict.fromkeys(teams, arm)
+
+
+def team_choice(best):
+    """Each team's qualifying variant: the optimum or the field's clip, whichever fits that team better. The clip is
+    pooled over the field, one per leading index (race variant); with no clip candidates every team runs the optimum.
+
+    best maps team -> cost of each qualifying variant on its last axis, already minimised over drag and engine.
+    Returns the clip (0 when there is none), each team's choice and the field's cost, over the leading axes. Ties go
+    to the optimum, so a team without qualifying laps never moves the clip."""
+    stack = np.stack(list(best.values()))   # teams, ..., qualifying variants
+    if stack.shape[-1] == 1:
+        choice = np.zeros(stack.shape[:-1], int)
+        return choice[0], dict(zip(best, choice, strict=True)), stack[..., 0].sum(axis=0)
+    pooled = np.minimum(stack[..., :1], stack[..., 1:]).sum(axis=0)
+    clip = pooled.argmin(axis=-1) + 1
+    with_clip = np.take_along_axis(stack, np.broadcast_to(clip[..., None], (*stack.shape[:-1], 1)), axis=-1)[..., 0]
+    choice = np.where(stack[..., 0] <= with_clip, 0, clip)
+    cost = np.take_along_axis(pooled, clip[..., None] - 1, axis=-1)[..., 0]
+    return clip, dict(zip(best, choice, strict=True)), cost
+
+
 def field_fits(race, quali, unseen):
     """Every fit step 2 needs on one field.
 
     race and quali map team -> lap costs (laps, variants, drags, caps, engines); unseen maps team -> (base, slope,
-    observed) of its unseen drivers' race windows, columns in RACE_KEYS order. Each race variant is paired with the
-    qualifying variant that fits best with it, pooled over the field."""
+    observed) of its unseen drivers' race windows, columns in RACE_KEYS order. For each race variant every team's
+    qualifying laps run the optimum or the field's clip (team_choice), with one drag and engine across sessions."""
     shape, n_race, n_quali = (len(FINE), len(ENGINE_KW)), len(VARIANTS), next(iter(quali.values())).shape[1]
     teams = sorted(set(race) | set(quali))
     totals_r = {t: race[t].min(axis=3).sum(axis=0) if t in race else np.zeros((n_race, *shape)) for t in teams}
     totals_q = {t: quali[t].min(axis=3).sum(axis=0) if t in quali else np.zeros((n_quali, *shape)) for t in teams}
     joint = {t: (totals_r[t][:, None] + totals_q[t][None]).reshape(n_race, n_quali, -1) for t in teams}
-    pooled = sum(j.min(axis=2) for j in joint.values())
-    paired = pooled.argmin(axis=1)
-    fitted = {t: np.array([np.unravel_index(j[v, paired[v]].argmin(), shape) for v in range(n_race)])
+    paired, choice, cost = team_choice({t: j.min(axis=2) for t, j in joint.items()})
+    fitted = {t: np.array([np.unravel_index(j[v, choice[t][v]].argmin(), shape) for v in range(n_race)])
               for t, j in joint.items()}
-    quali_cost = sum(totals_q[t].reshape(n_quali, -1).min(axis=1) for t in quali)
-    q = int(quali_cost.argmin())
+    q, q_choice, _ = team_choice({t: totals_q[t].reshape(n_quali, -1).min(axis=1) for t in quali})
     errors, count = np.zeros(n_race), 0
     for t, (base, slope, observed) in unseen.items():
         if t not in race:
@@ -98,10 +148,11 @@ def field_fits(race, quali, unseen):
             errors[v] += np.abs(base[:, j] + ENGINE_KW[e]*slope[:, j] - observed).sum()
         count += len(observed)
     return dict(
-        cost=pooled[np.arange(n_race), paired], paired=paired, fitted=fitted,
+        cost=cost, paired=paired, quali_choice=choice, fitted=fitted,
         race_cost=sum(totals_r[t].reshape(n_race, -1).min(axis=1) for t in race),
         race_drag={t: FINE[totals_r[t].reshape(n_race, -1).argmin(axis=1)//len(ENGINE_KW)] for t in race},
-        quali_variant=q, quali_drag={t: FINE[totals_q[t][q].argmin()//len(ENGINE_KW)] for t in quali},
+        quali_variant=int(q),
+        quali_drag={t: FINE[totals_q[t][int(q_choice[t])].argmin()//len(ENGINE_KW)] for t in quali},
         heldout=errors/count if count else np.full(n_race, np.nan))
 
 
@@ -159,7 +210,8 @@ def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per
     rng = np.random.default_rng(seed)
     records = []
     for field, (policy, quali_policy) in enumerate(arm for arm in ARMS for _ in range(fields_per_arm)):
-        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_policy, True, teams, windows, traces, setup)
+        quali_truth = quali_truths(quali_policy, teams)
+        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_truth, True, teams, windows, traces, setup)
         quali = {t: lap_costs(base_q[i], slope_q[i], lap_q[i], y_q[i], len(QUALI_VARIANTS))
                  for t, i in use_q.items() if len(i)}
         unseen = {t: (base_r[i], slope_r[i], y_r[i]) for t, i in held.items() if len(i)}
@@ -167,10 +219,10 @@ def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per
             race = {t: lap_costs(base_r[i], slope_r[i], lap_r[i], y_r[i], len(VARIANTS))
                     for t in teams if len(i := own_r[t][np.isin(split[own_r[t]], splits)])}
             for name, n in CANDIDATES.items():
-                records.append(dict(field=field, policy=policy, quali_policy=quali_policy, design=design,
-                                    candidates=name, truth=truth,
+                records.append(dict(field=field, policy=policy, quali_policy=quali_policy, quali_truth=quali_truth,
+                                    design=design, candidates=name, truth=truth,
                                     fits=field_fits(race, {t: c[:, :n] for t, c in quali.items()}, unseen)))
-        if (field + 1) % 80 == 0:
+        if (field + 1) % 400 == 0:
             print(f"seed {seed}: field {field + 1}/{len(ARMS)*fields_per_arm}", flush=True)
     return records
 
@@ -235,33 +287,34 @@ def rates(table):
 
 
 def choose(table):
-    """At most 5% false verdicts each way, and at most 5% 'not optimal' where the race runs the optimum itself (the
-    first run's class rate hid 12-15% there behind easy super-clipping fields); then the most correct verdicts. Ties
-    go to the simpler rule, then the plan's qualifying candidates, then race training laps alone."""
-    ok = table[(table.false_not_optimal <= FALSE_RATE) & (table.false_optimal <= FALSE_RATE)
-               & (table.false_not_on_optimum <= FALSE_RATE)]
+    """With the owner's qualifying model: at most 5% false verdicts each way, and at most 5% 'not optimal' where the
+    race runs the optimum itself (the first run's class rate hid 12-15% there behind easy super-clipping fields); then
+    the most correct verdicts. Ties go to the simpler rule, then race training laps alone."""
+    ok = table[(table.candidates == QUALI_MODEL) & (table.false_not_optimal <= FALSE_RATE)
+               & (table.false_optimal <= FALSE_RATE) & (table.false_not_on_optimum <= FALSE_RATE)]
     if ok.empty:
         return None
-    ranked = ok.assign(rank_rule=ok.rule.map(RULES.index), rank_candidates=ok.candidates.map(list(CANDIDATES).index),
-                       rank_design=ok.design.map(list(DESIGNS).index))
-    best = ranked.sort_values(["correct", "rank_rule", "rank_candidates", "rank_design"],
-                              ascending=[False, True, True, True]).iloc[0]
+    ranked = ok.assign(rank_rule=ok.rule.map(RULES.index), rank_design=ok.design.map(list(DESIGNS).index))
+    best = ranked.sort_values(["correct", "rank_rule", "rank_design"], ascending=[False, True, True]).iloc[0]
     return {k: (v.item() if hasattr(v, "item") else v) for k, v in best[table.columns].items()}
 
 
 def gate(records):
-    """Step 1's measures again, now with each qualifying candidate set and both qualifying truths."""
+    """Step 1's measures again, per qualifying candidate set and qualifying truth, and how often each team's
+    qualifying family (optimum or clip) is named, which is reported but not gated."""
     rows = []
     for r in records:
         fits = r["fits"]
         win, race_win = int(fits["cost"].argmin()), int(fits["race_cost"].argmin())
         for t, (drag, _, _, air) in r["truth"].items():
+            quali_named = (QUALI_VARIANTS[fits["quali_choice"][t][win]][0] == r["quali_truth"][t][0]
+                           if t in fits["quali_drag"] else np.nan)   # only teams with qualifying laps
             rows.append(dict(field=r["field"], design=r["design"], candidates=r["candidates"],
                              qualifying=label(r["quali_policy"]), team=t,
                              joint_m2=FINE[fits["fitted"][t][win][0]] - drag*air,
                              race_m2=fits["race_drag"][t][race_win] - drag*air if t in fits["race_drag"] else np.nan,
                              joint_named=VARIANTS[win][0] == r["policy"][0],
-                             race_named=VARIANTS[race_win][0] == r["policy"][0]))
+                             race_named=VARIANTS[race_win][0] == r["policy"][0], quali_named=quali_named))
     teams = pd.DataFrame(rows)
 
     def summary(t):
@@ -269,9 +322,10 @@ def gate(records):
         fields = t.groupby("field")[["joint_named", "race_named"]].first()
         return pd.Series(dict(median_m2=t.joint_m2.abs().median(), median_m2_same_teams=both.joint_m2.abs().median(),
                               race_only_median_m2=both.race_m2.abs().median(), named=fields.joint_named.mean(),
-                              race_only_named=fields.race_named.mean()))
+                              race_only_named=fields.race_named.mean(),
+                              quali_named=t.quali_named.astype(float).mean()))
     split = teams.groupby(["design", "candidates", "qualifying"]).apply(summary, include_groups=False)
-    pooled = teams.assign(qualifying="both").groupby(["design", "candidates", "qualifying"]).apply(
+    pooled = teams.assign(qualifying="all").groupby(["design", "candidates", "qualifying"]).apply(
         summary, include_groups=False)
     return pd.concat([split, pooled]).sort_index()
 
@@ -291,7 +345,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("setup", type=Path)
     parser.add_argument("out", type=Path, help="step 1's output folder: its windows, bank and unsolved laps")
-    parser.add_argument("--reuse", action="store_true", help="load the qualifying super-clipping laps from out")
+    parser.add_argument("--reuse", action="store_true",
+                        help="load the qualifying super-clipping and truth laps from out (truth laps solve if missing)")
     parser.add_argument("--workers", type=int, default=5)
     parser.add_argument("--fields", type=int, default=FIELDS_PER_ARM, help="simulated fields per truth arm")
     parser.add_argument("--evaluation-seed", type=int, default=SEEDS["evaluation"])
@@ -303,7 +358,10 @@ def main():
                                pd.read_csv(args.out/"unsolved_quali_clip.csv"))
     else:
         clip, clip_unsolved = build_quali_bank(args.setup, args.out, args.workers)
-    bank = pd.concat([pd.read_parquet(args.out/"bank.parquet"), clip], ignore_index=True)
+    truth_path = args.out/"bank_quali_truths.parquet"
+    quali_truth_laps = (pd.read_parquet(truth_path) if args.reuse and truth_path.exists()
+                        else build_quali_truths(args.setup, args.out, args.workers))
+    bank = pd.concat([pd.read_parquet(args.out/"bank.parquet"), clip, quali_truth_laps], ignore_index=True)
     unsolved = pd.concat([pd.read_csv(args.out/"unsolved.csv"), clip_unsolved], ignore_index=True)
     traces = {k: g for k, g in bank.groupby(COLUMNS)}
     missing = set(unsolved[COLUMNS].itertuples(index=False, name=None))
