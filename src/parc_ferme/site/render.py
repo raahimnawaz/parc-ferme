@@ -17,19 +17,21 @@ from . import barcelona, profiles, race, systems
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
 ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css",
-          "sessions.js", "race.css")
+          "sessions.js", "race.css", "cfd-car.glb", "cfd-flow.webp")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
              "sha384-IfV0B7MIOYuO95kO9G5ySKPz/85zqFNOAs8iy4tkK5zd9izhJAB8b7lHrwYqqmYE")
 UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
+MODEL_VIEWER = ("https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js",
+                "sha384-T4vc5AP9W2o3EVVQC6Is5mbKqFE2eysxg1XHwaZLquK0SjtY+4cLHoN3j1mK/MmB")
 SECTIONS = {
     "Race": (("overview", "Overview"), ("timeline", "Driver timeline"), ("pace", "Race pace"),
              ("profiles", "Profiles")),
     "Telemetry": (("lap", "Lap analysis"), ("systems", "Car systems"), ("stint", "Tyres & brakes"),
                   ("state", "Fuel & acceleration")),
-    "Simulation": (("car", "Car model"),),
+    "Simulation": (("car", "Car model"), ("cfd", "CFD")),
     "Validation": (("health", "Model health"), ("braking", "Braking study")),
 }
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
@@ -421,6 +423,35 @@ def car_workspace(d: dict) -> str:
 </section>"""
 
 
+def cfd_workspace(prefix: str) -> str:
+    """The car from Toffoli's 2026 OpenFOAM study as a 3D model, beside the study's own flow render.
+    dash.js loads the viewer and the model the first time the tab opens."""
+    cams = "".join(f'<button data-cam="{k}"{on}>{k.title()}</button>' for k, on in (
+        ("overview", ' class="on"'), ("front", ""), ("side", ""), ("rear", ""), ("top", ""), ("floor", "")))
+    return f"""<section class="ws" id="ws-cfd" hidden>
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Show">
+      <button data-cfd-view="geometry" class="on">Geometry</button><button data-cfd-view="flow">Flow</button>
+    </div>
+    <div class="seg" role="group" aria-label="Camera" id="cfdCams">{cams}</div>
+    <span class="dim" id="cfdStatus" role="status"></span>
+  </div>
+  <div class="card cfd">
+    <div class="cfd-stage" id="cfdStage" data-src="{_asset('cfd-car.glb', prefix)}"
+      data-viewer="{MODEL_VIEWER[0]}" data-integrity="{MODEL_VIEWER[1]}"></div>
+    <img class="cfd-flow" id="cfdFlow" data-src="{_asset('cfd-flow.webp', prefix)}" width="1920" height="1080"
+      alt="Surface pressure on the car and streamlines around it, rendered by the study's author" hidden>
+    <p class="cfd-credit"><span>Car and flow render from Massimiliano Toffoli,
+      <a href="https://doi.org/10.5281/zenodo.23604411">simulation files for “Active Front Wing Deflection and
+      Cooling-Inlet Capture on a 2026 F1 Car: An OpenFOAM Study”</a> (Zenodo, 2026),
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      Half-car surfaces mirrored and simplified for display; render shown as published.</span>
+      <span>Case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
+      about 38 M cells, mesh not shared · not used by the lap model yet.</span></p>
+  </div>
+</section>"""
+
+
 # ---------------- model health ----------------
 
 def _tile(status: str, name: str, value: str, detail: str) -> str:
@@ -750,6 +781,7 @@ def page(d: dict) -> str:
 {pace_workspace(d)}
 {profile_panel}
 {car_workspace(d)}
+{cfd_workspace(prefix)}
 {health_workspace(d)}
 {braking}
 </main>

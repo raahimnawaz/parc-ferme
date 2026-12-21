@@ -218,8 +218,10 @@ def test_site_build_replaces_the_last_one(tmp_path, debrief):
     pages = render.write(tmp_path, [debrief])
     assert pages == [tmp_path / "2026" / "03-test-grand-prix-race" / "index.html"]
     assert not stale.exists()
-    for ref in re.findall(r'(?:href|src)="(\.\./[^"?]*)', pages[0].read_text()):
+    refs = re.findall(r'(?:href|src|data-src)="(\.\./[^"?]*)', pages[0].read_text())
+    for ref in refs:
         assert (pages[0].parent / ref.split("#")[0]).resolve().exists(), ref
+    assert {"cfd-car.glb", "cfd-flow.webp"} <= {ref.rsplit("/", 1)[-1] for ref in refs}
     assert 'href="2026/03-test-grand-prix-race/"' in (tmp_path / "index.html").read_text()
     assert json.loads((pages[0].parent / "debrief.json").read_text())["session"]["name"] == "Test Grand Prix"
 
@@ -254,6 +256,16 @@ def test_site_build_leaves_a_directory_that_is_not_a_site_alone(tmp_path, debrie
     with pytest.raises(RuntimeError, match="doesn't look like a site build"):
         render.write(tmp_path, [debrief])
     assert (tmp_path / "notes.txt").read_text() == "keep"
+
+
+def test_cfd_tab_sits_under_simulation_with_its_credit(debrief):
+    html = render.page(debrief)
+    tab = re.search(r'<button role="tab" data-ws="cfd"[^>]*>', html)
+    assert tab and 'data-group="Simulation"' in tab.group(0)
+    assert html.index('data-ws="car"') < html.index('data-ws="cfd"') < html.index('data-ws="health"')
+    assert 'id="ws-cfd" hidden' in html
+    assert all(s in html for s in ('href="https://doi.org/10.5281/zenodo.23604411"', "CC BY 4.0",
+                                   "not used by the lap model"))
 
 
 def test_cfd_car_is_small_credited_and_mirrored():
