@@ -14,7 +14,7 @@ from ..laps import LAP_KEY
 from ..session import Session
 from ..sim.barcelona import BACKTEST_DIR
 from ..sim.barcelona_sections import section_gates
-from ..sim.driver_line import solve_tyre_lap
+from ..sim.driver_line import projected_distance, solve_tyre_lap
 from ..sim.roll import Roll
 from ..sim.stint_state import CarState, funded_budget
 from .barcelona_fp2 import FP2
@@ -62,13 +62,14 @@ def solve(lap, model, car, grid, start, history, seed, correction, *, preferred_
     local = grid.assign(electric_budget_kj=budget)
     if start.fuel_kg <= lap.forecast_kg:
         raise ValueError("insufficient fuel for this flying lap")
-    edges = t9_edges(model)
-    gates = edges[[20, 40]]
     if seed is None:
         mass = mass_profile(local, vehicle, lap, pace, start.fuel_kg+lap.spent_kg)
     else:
         mass = seed.mass_kg.to_numpy()+start.fuel_kg-seed.fuel_kg.iloc[0]
     work = None
+    if correction is not None or "motor_fraction" not in local:
+        edges = t9_edges(model)
+        gates = edges[[20, 40]]
     if isinstance(correction, tuple):
         correction, shape = correction
         pace = split_prior(pace, seed.ref_m.to_numpy(), edges, shape)
@@ -102,8 +103,11 @@ def solve(lap, model, car, grid, start, history, seed, correction, *, preferred_
         raise ValueError(f"mass and fuel disagree by {gap:g} kg")
     tr["mass_kg"] = mass
     tr["mass_residual_kg"] = gap
-    tr["ref_m"] = prediction(tr, model.reference, gates)[2][0]
-    tr["electric_budget_kj"] = funded_budget(budget, start.charge_mj)
+    if "motor_fraction" in local:
+        tr["ref_m"] = projected_distance(model.reference, tr.x_m.to_numpy(), tr.y_m.to_numpy())
+    else:
+        tr["ref_m"] = prediction(tr, model.reference, gates)[2][0]
+        tr["electric_budget_kj"] = funded_budget(budget, start.charge_mj)
     return tr
 
 

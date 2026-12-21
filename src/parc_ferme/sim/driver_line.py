@@ -100,14 +100,18 @@ def solve_line(grid, car, line, previous=None, *, pace=None, corridor=None, pref
                roll_model=None, work_target=None, audit=False, ice_budget_mj=None, prior_lap_s=None,
                balance_recovery=False, initial_charge_mj=None):
     """The speed prior does not set motor availability or replace the optimisation constraints."""
-    if initial_charge_mj is not None:
+    dynamic = "motor_fraction" in grid
+    if dynamic and (initial_charge_mj is None or balance_recovery):
+        raise ValueError("dynamic replay requires carried charge")
+    if initial_charge_mj is not None and not dynamic:
         from .stint_state import funded_budget
         if balance_recovery:
             raise ValueError("choose periodic or carried charge")
         grid = grid.assign(electric_budget_kj=funded_budget(grid.electric_budget_kj, initial_charge_mj))
     for _ in range(2):
         diagnostics = {} if audit else None
-        x, u, dt = horizon(grid, car, None, False, previous, pace=pace, corridor=corridor,
+        pedal = grid.replay_brake.to_numpy()[:-1] if "replay_brake" in grid else None
+        x, u, dt = horizon(grid, car, None, False, previous, pace=pace, corridor=corridor, pedal=pedal,
                            preferred_offset=preferred_offset, roll_model=roll_model,
                            work_target=work_target, diagnostics=diagnostics, ice_budget_mj=ice_budget_mj,
                            prior_lap_s=prior_lap_s, balance_recovery=balance_recovery)
@@ -117,6 +121,9 @@ def solve_line(grid, car, line, previous=None, *, pace=None, corridor=None, pref
         if engine is not None and engine@dt > 1000*ice_budget_mj+1e-3:
             raise ValueError("fuel budget exceeded")
         tr = hybrid_trace(grid, car, x, u, dt, ice_kw=engine, initial_charge_mj=initial_charge_mj)
+        if dynamic:
+            for name in ("motor_fraction", "regen_limit_kw", "electric_budget_kj", "planned_charge_mj"):
+                tr[name] = grid[name].to_numpy()
         if audit:
             tr = tr.assign(**diagnostics)
         power = car.rules["power_unit"]

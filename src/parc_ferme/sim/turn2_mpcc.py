@@ -222,11 +222,12 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
             raise ValueError("pedal replay requires one state per net-wheel-force interval")
         # Use the same observable brake threshold as the existing braking benchmark.
         # A sample transition or unsupported interval leaves the force free.
-        threshold = -vertical*BRAKE_FORCE_G
         for pressed in (False, True):
             segments = np.flatnonzero(pedal == (100 if pressed else 0)).tolist()
             if segments:
                 force = rear_control[:, segments]
+                load = vertical[:, segments] if "mass_kg" in grid else vertical
+                threshold = -load*BRAKE_FORCE_G
                 opt.subject_to(force <= threshold if pressed else force >= threshold)
     opt.subject_to(opt.bounded(-.9, rate, .9))
     if not planned_energy:
@@ -301,7 +302,9 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
         acceleration = (x[0, 1:]-x[0, :-1])/dt
         expected = row(np.diff(speed**2)/(2*ds))
         positive = .5*(net+ca.sqrt(net**2+.01))
-        cost += ((v-midpoint(speed))/5)**2 + ((acceleration-expected)/15)**2
+        # In replay, the earlier speed profile regularises the unobserved wheel effort.
+        speed_scale = 1.75 if "replay_brake" in grid else 5.
+        cost += ((v-midpoint(speed))/speed_scale)**2 + ((acceleration-expected)/15)**2
         cost += .05*((1-midpoint(throttle))*(positive/vertical)**2
                      + (1-midpoint(brake))*((net-positive)/vertical)**2)
     if "target_kn" in grid or "effort_weight" in grid:
