@@ -15,7 +15,8 @@ ALT1_GATES_M = ((820., 2100.), (2520., 2850.), (3480., 3750.))
 
 
 class EnergyLap:
-    """Reusable constrained lap. Charge is periodic. Each harvest cap has its own energy shadow price."""
+    """Reusable constrained lap. Charge is periodic unless solve() is given a starting charge, as for a qualifying
+    lap begun with a charged store. Each harvest cap has its own energy shadow price."""
 
     def __init__(self, calibration, line, zones, fuel_kg, tyre_age, spacing_m=24., *, alt1_gates=ALT1_GATES_M):
         car = calibration.car("", tyre_age, fuel_kg, age_weight=calibration.path.age_weight)
@@ -56,6 +57,8 @@ class EnergyLap:
         opt = ca.Opti()
         drag, harvest_limit = opt.parameter(), opt.parameter()
         policy, regen_limit = opt.parameter(n), opt.parameter(n)
+        # periodic = 1 closes the charge on itself; 0 fixes the start at soc_start and leaves the end free.
+        periodic, soc_start, floor = opt.parameter(), opt.parameter(), opt.parameter(n)
         speed = opt.variable(n+1)  # m/s
         soc = opt.variable(n+1)  # MJ
         duty, recover = opt.variable(n), opt.variable(n)  # deployment fraction, recovered DC MW
@@ -78,9 +81,9 @@ class EnergyLap:
         opt.subject_to(speed[-1] == speed[0])
         store = car.rules["power_unit"]["energy_store_mj"]
         opt.subject_to(opt.bounded(0, soc, store))
-        opt.subject_to(soc[0] == soc[-1])
+        opt.subject_to(soc[0] == periodic*soc[-1] + (1-periodic)*soc_start)
         opt.subject_to(soc[1:] - soc[:-1] == -dt*electric)
-        opt.subject_to(opt.bounded(0, recover, regen_limit))
+        opt.subject_to(opt.bounded(floor, recover, regen_limit))
         opt.subject_to(opt.bounded(0, duty, policy))
         energy_cap = ca.dot(recover, dt) <= harvest_limit
         opt.subject_to(energy_cap)
@@ -125,6 +128,7 @@ class EnergyLap:
                     "mu_strategy": "adaptive"})
         self.opt, self.drag, self.harvest_limit = opt, drag, harvest_limit
         self.policy, self.regen_limit = policy, regen_limit
+        self.periodic, self.soc_start, self.floor, self.store = periodic, soc_start, floor, store
         self.dt, self.speed, self.soc, self.electric, self.ice = dt, speed, soc, electric, ice
         self.price = opt.dual(energy_cap)
         self.deploy, self.recover = deploy, recover
@@ -137,21 +141,38 @@ class EnergyLap:
         self.previous = None
         self.max_harvest = car.rules["power_unit"]["harvest_per_lap_mj"]
 
-    def solve(self, drag, harvest_mj=None, *, threshold=False, deploy_allowed=None):
-        """Optionally prohibit deployment on selected mesh intervals while allowing recovery."""
+    def solve(self, drag, harvest_mj=None, *, threshold=False, deploy_allowed=None, start_soc_mj=None,
+              harvest_floor_kw=None):
+        """Optionally prohibit deployment on selected mesh intervals while allowing recovery.
+
+        start_soc_mj fixes the charge at the line and frees it at the end of the lap (a qualifying lap on a charged
+        store) instead of closing it on itself. harvest_floor_kw forces at least that much DC recovery on each
+        interval where it is positive and bans deployment there, whatever the pedal (super clipping). Leaving both
+        as None solves the periodic lap unchanged.
+        """
         opt = self.opt
         opt.set_value(self.drag, drag)
         harvest_mj = self.max_harvest if harvest_mj is None else harvest_mj
         if not (0 < drag and 0 < harvest_mj <= self.max_harvest):
             raise ValueError("expected positive drag and a harvest cap inside the regulatory limit")
+        if start_soc_mj is not None and not 0 <= start_soc_mj <= self.store:
+            raise ValueError("expected a starting charge inside the energy store")
+        n = len(self.mid)
+        floor = np.zeros(n) if harvest_floor_kw is None else np.asarray(harvest_floor_kw, float)/1000
+        if floor.shape != (n,) or not np.all((floor >= 0) & (floor <= self.limit)):
+            raise ValueError("expected one harvest floor per interval between zero and the MGU-K limit")
+        opt.set_value(self.periodic, 1. if start_soc_mj is None else 0.)
+        opt.set_value(self.soc_start, 0. if start_soc_mj is None else float(start_soc_mj))
+        opt.set_value(self.floor, floor)
         opt.set_value(self.harvest_limit, harvest_mj)
-        opt.set_value(self.regen_limit, self.limit*np.ones(len(self.mid)))
-        allowed = (self.warm < self.threshold) if threshold else np.ones(len(self.mid), bool)
+        opt.set_value(self.regen_limit, self.limit*np.ones(n))
+        allowed = (self.warm < self.threshold) if threshold else np.ones(n, bool)
         if deploy_allowed is not None:
             mask = np.asarray(deploy_allowed)
             if mask.shape != allowed.shape or mask.dtype != bool:
                 raise ValueError("expected one boolean deployment permission per interval")
             allowed = allowed & mask
+        allowed = allowed & (floor <= 0)
         opt.set_value(self.policy, allowed)
         if self.previous is not None:
             opt.set_initial(opt.x, self.previous)
@@ -162,7 +183,7 @@ class EnergyLap:
             opt.set_initial(opt.x, self.cold)
             sol = opt.solve()
         # Refine the relaxed solution with one physical motor direction per spatial interval.
-        positive = sol.value(self.electric) >= 0
+        positive = (sol.value(self.electric) >= 0) & (floor <= 0)
         opt.set_value(self.policy, allowed & positive)
         opt.set_value(self.regen_limit, self.limit*(~positive))
         opt.set_initial(opt.x, sol.value(opt.x))
