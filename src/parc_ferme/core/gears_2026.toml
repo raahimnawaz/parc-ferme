@@ -1,0 +1,108 @@
+# Written by `parc-ferme shifts --save` from every ingested session. Read by `Drivetrain.team`.
+# kph_per_krpm: road speed per 1,000 rpm in each gear. upshift_rpm: median revs at the change out of each.
+# net_push_kj: energy each change up gives the car, less the control's. Measured to about 1.5 kJ.
+# lost_ms: the drive lost if the engine has the inertia `Drivetrain` assumes. Good to about 5 ms.
+
+[[car]]
+team = "Alpine"
+since = 2026-02-13
+kph_per_krpm = [8.87, 11.6, 14.11, 16.83, 19.76, 22.43, 25.85, 29.04]
+upshift_rpm = [12170, 12170, 12170, 11990, 11720, 11760, 11610]
+net_push_kj = 8.6
+lost_ms = 6.4
+
+[[car]]
+team = "Aston Martin"
+since = 2026-02-11
+kph_per_krpm = [8.83, 11.58, 14.3, 17.41, 20.45, 23.25, 26.03, 28.87]
+upshift_rpm = [11970, 11970, 11970, 11840, 11600, 11470, 11490]
+net_push_kj = 0.2
+lost_ms = 24.4
+
+[[car]]
+team = "Aston Martin"
+since = 2026-09-24
+kph_per_krpm = [8.8, 10.95, 13.43, 16.09, 19.17, 22.2, 24.86, 27.53]
+upshift_rpm = [11880, 11880, 11880, 11900, 11600, 11330, 11280]
+net_push_kj = 2.4
+lost_ms = 20.1
+
+[[car]]
+team = "Audi"
+since = 2026-02-11
+kph_per_krpm = [7.29, 10.03, 13.11, 16.32, 19.98, 23.41, 27.28, 30.41]
+upshift_rpm = [12690, 12690, 12690, 12310, 12020, 11700, 11720]
+net_push_kj = 2.8
+lost_ms = 21.6
+
+[[car]]
+team = "Audi"
+since = 2026-09-04
+kph_per_krpm = [8.18, 10.83, 13.16, 16.04, 19.08, 22.31, 25.34, 28.45]
+upshift_rpm = [12210, 12210, 12210, 12080, 11950, 11720, 11600]
+net_push_kj = 6.6
+lost_ms = 11.0
+
+[[car]]
+team = "Cadillac"
+since = 2026-02-13
+kph_per_krpm = [8.03, 10.83, 13.38, 15.99, 19.05, 22.15, 25.36, 28.61]
+upshift_rpm = [12020, 12020, 12020, 12140, 12010, 11830, 11720]
+net_push_kj = 8.3
+lost_ms = 8.3
+
+[[car]]
+team = "Ferrari"
+since = 2026-02-11
+kph_per_krpm = [8.13, 10.93, 13.42, 16.01, 19.08, 22.19, 25.38, 28.62]
+upshift_rpm = [12120, 12120, 12120, 12210, 12060, 11860, 11760]
+net_push_kj = 9.2
+lost_ms = 6.6
+
+[[car]]
+team = "Haas F1 Team"
+since = 2026-02-11
+kph_per_krpm = [8.09, 10.86, 13.43, 16.0, 19.05, 22.15, 25.33, 28.57]
+upshift_rpm = [12250, 12250, 12250, 12150, 12010, 11930, 11810]
+net_push_kj = 8.0
+lost_ms = 8.9
+
+[[car]]
+team = "McLaren"
+since = 2026-02-11
+kph_per_krpm = [8.2, 10.33, 12.61, 15.06, 17.76, 20.63, 23.83, 27.46]
+upshift_rpm = [12500, 12500, 12500, 12250, 12040, 11890, 11830]
+net_push_kj = 10.5
+lost_ms = 4.5
+
+[[car]]
+team = "Mercedes"
+since = 2026-02-11
+kph_per_krpm = [8.87, 11.54, 14.07, 16.82, 19.78, 22.43, 25.87, 29.06]
+upshift_rpm = [12260, 12260, 12260, 12040, 11800, 11780, 11670]
+net_push_kj = 9.3
+lost_ms = 5.2
+
+[[car]]
+team = "Racing Bulls"
+since = 2026-02-11
+kph_per_krpm = [8.89, 10.77, 13.07, 15.72, 18.7, 21.9, 24.98, 27.94]
+upshift_rpm = [12540, 12540, 12540, 12330, 12090, 11850, 11680]
+net_push_kj = 3.0
+lost_ms = 17.7
+
+[[car]]
+team = "Red Bull Racing"
+since = 2026-02-11
+kph_per_krpm = [8.9, 10.74, 13.15, 15.69, 18.69, 21.88, 24.99, 27.96]
+upshift_rpm = [12480, 12480, 12480, 12280, 12050, 11870, 11730]
+net_push_kj = 4.8
+lost_ms = 14.7
+
+[[car]]
+team = "Williams"
+since = 2026-02-11
+kph_per_krpm = [8.87, 11.55, 14.07, 16.79, 19.75, 22.41, 25.83, 29.03]
+upshift_rpm = [12190, 12190, 12190, 12020, 11800, 11790, 11610]
+net_push_kj = 8.3
+lost_ms = 6.9

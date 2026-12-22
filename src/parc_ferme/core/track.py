@@ -67,6 +67,14 @@ class Track:
             return np.zeros_like(self.s)
         return np.gradient(np.r_[self.z, self.z[0]], self.ds)[:-1]
 
+    def rise(self, smooth_m: float = 60.0) -> np.ndarray:
+        """Vertical curvature d2z/ds2 [1/m] along the lap: positive in a dip, negative over a crest, zero where
+        elevation is unknown."""
+        if self.z is None:
+            return np.zeros_like(self.s)
+        z = periodic_smooth(self.z, _window(self.ds, smooth_m)) if smooth_m > 0 else self.z
+        return (np.roll(z, -1) - 2 * z + np.roll(z, 1)) / self.ds ** 2
+
     def lap_distance(self, s: np.ndarray) -> np.ndarray:
         """Distance from the start/finish line for positions given as centreline s."""
         return np.mod(np.asarray(s) - self.start_s, self.length)
