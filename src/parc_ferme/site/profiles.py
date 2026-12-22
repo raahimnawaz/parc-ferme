@@ -211,7 +211,7 @@ def energy_attribution_panel(d):
         "The per-driver split between deployment and drag is not resolved. "
         + (f"On held-out laps this model’s error ({joint:.3f} s) is larger than predicting equal times "
            f"({equal:.3f} s), and at one circuit " if joint >= equal else "At one circuit ")
-        + "battery use trades off against drag. The split won’t resolve until S8 and more circuits (S11) are in.")
+        + "battery use trades off against drag. The split won’t resolve until S8 and more circuits (S10) are in.")
     fine = report.get("fine_held_times")
     sensitivity = (f'At 12 m spacing the error is {fine["joint_mae_s"]:.3f} s. '
                    'The individual deployment and drag shares remain unresolved.' if fine else "")
