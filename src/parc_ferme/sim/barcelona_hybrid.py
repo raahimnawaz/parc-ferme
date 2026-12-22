@@ -70,19 +70,36 @@ def warm_start(old_grid, x, u, grid):
             np.array([np.interp(new_mid, old_mid, values) for values in u]))
 
 
-def hybrid_trace(grid, car, x, u, dt):
-    """Audit actual rear-wheel energy on the driven trajectory and construct a periodic battery trace."""
+def hybrid_trace(grid, car, x, u, dt, *, ice_kw=None, initial_charge_mj=None):
+    """Audit rear-wheel energy with either a periodic battery or an explicit starting charge."""
     speed = .5*(x[0, :-1]+x[0, 1:])
     bias, net = u[1], u[2]
     transition = np.clip(-net/.2, 0., 1.)
     front = bias*net*transition**3*(10-15*transition+6*transition**2)
     power_kw = (net-front)*speed
-    deployed = np.maximum(0., power_kw/car.driveline_eff-car.ice_w/1000)*dt/1000
-    possible = car.regen_eff*np.clip(-power_kw, 0, car.mguk_w/1000)*dt/1000
+    engine = car.ice_w/1000 if ice_kw is None else np.asarray(ice_kw)
+    if ice_kw is not None and (engine.shape != dt.shape or not np.isfinite(engine).all()
+                               or (engine < 0).any() or (engine > car.ice_w/1000+1e-4).any()):
+        raise ValueError("invalid engine schedule")
+    deployed = np.maximum(0., power_kw/car.driveline_eff-engine)*dt/1000
+    regen_limit = car.mguk_w/1000
+    if "regen_limit_kw" in grid:
+        request = grid.regen_limit_kw.to_numpy()[:-1]
+        if not np.isfinite(request).all() or (request < 0.).any():
+            raise ValueError("invalid regeneration request")
+        regen_limit = np.minimum(request, regen_limit)
+    possible = car.regen_eff*np.clip(-power_kw, 0, regen_limit)*dt/1000
     if np.any(deployed*1000 > grid.electric_budget_kj.iloc[:-1].to_numpy()+1e-3):
         raise ValueError("hybrid exceeds a QSS segment deployment budget")
-    recovery = possible*(deployed.sum()/possible.sum()) if possible.sum() else np.zeros_like(possible)
-    charge = np.r_[0., np.cumsum(recovery-deployed)]
+    if initial_charge_mj is None:
+        recovery = possible*(deployed.sum()/possible.sum()) if possible.sum() else np.zeros_like(possible)
+        charge = np.r_[0., np.cumsum(recovery-deployed)]
+        charge -= charge.min()
+    else:
+        from .stint_state import battery_path
+        power = car.rules["power_unit"]
+        recovery, charge = battery_path(initial_charge_mj, deployed, possible, power["energy_store_mj"],
+                                        power["harvest_per_lap_mj"])
 
     frame = pd.DataFrame(x.T, columns=STATE_COLUMNS)
     frame["distance"] = grid.distance
@@ -90,7 +107,7 @@ def hybrid_trace(grid, car, x, u, dt):
     frame["deployed_mj"] = np.r_[deployed, 0.]
     frame["recoverable_mj"] = np.r_[possible, 0.]
     frame["recovered_mj"] = np.r_[recovery, 0.]
-    frame["charge_mj"] = charge-charge.min()
+    frame["charge_mj"] = charge
     return frame
 
 
