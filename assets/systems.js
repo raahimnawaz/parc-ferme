@@ -80,6 +80,35 @@ function createSystemsWorkspace(D, esc, lift, route) {
        <output id="sys${id}" class="${id==='Battery'?'sim':''}"></output> <small>${unit}</small></div>`).join('');
   }
 
+  // The same values on the study's car, in 3D. The flat drawing shows until the model has loaded, and stays if it can't.
+  const DARK_CAR = { body:'#25282d', wings:'#2e3237', suspension:'#1b1d20' };
+  const HUBS = { FL:[.75,-.04], FR:[-.75,-.04], RL:[.71,-3.44], RR:[-.71,-3.44] };  // left of centre and ahead, m
+  let car3d = null, pins = null;
+  function showCar(view) {
+    el('CarStage').dataset.view = view;
+    el('CarCredit').hidden = view !== '3d';
+    el('CarView').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.value===view));
+  }
+  function startCar3d() {
+    if (car3d) return;
+    const button = el('CarView').querySelector('[value="3d"]');
+    button.disabled = true;
+    car3d = createCar3d(el('Car3d'), {view:'wheels', alt:'The car in 3D, tyres coloured by load and front wheels by brake heat',
+      zoom:false, loaded:()=>{button.disabled = false; showCar('3d');},
+      failed:reason=>{button.disabled = true; button.title = reason; showCar('flat');}});
+    pins = Object.fromEntries(wheels.map(w=>{
+      const pin = document.createElement('div'), [across,along] = HUBS[w];
+      pin.className = 'sys-pin';
+      pin.slot = 'hotspot-'+w;
+      pin.dataset.position = `${across}m 0.78m ${along}m`;
+      pin.dataset.normal = `${Math.sign(across)*.35}m 0.94m 0m`;  // hides the far pair when seen from the side
+      pin.dataset.visibilityAttribute = 'visible';
+      pin.innerHTML = `<small>${w}</small><span></span>`;
+      car3d.element.append(pin);
+      return [w,pin.lastElementChild];
+    }));
+  }
+
   function drawGG() {
     const extent = Math.max(4, ...lap.ring.hi.map((v,i) => (v+Math.abs(lap.ring.x[i]))/scale.g),
       ...lap.ax.map(v=>Math.abs(v)/scale.g), ...lap.ay.map(v=>Math.abs(v)/scale.g));
@@ -141,19 +170,24 @@ function createSystemsWorkspace(D, esc, lift, route) {
     text('Clock',time(lap.ch.t[i]/1000));
     text('Location',`${Math.round(x0)} m · ${turn?'Turn '+turn+' · ':''}${phase}`);
     el('Scrub').setAttribute('aria-valuetext',el('Location').textContent);
+    const heatColour = ramp(data.heat[i],2.5,23), values = {'wheel-front':heatColour, 'wheel-rear':ramp(null)};
     wheels.forEach((w,j)=>{
       const a = load[j][0][i], b = load[j][1][i], tyre = el('Tyre'+w);
-      tyre.setAttribute('fill',ramp(mid(a,b),8));
+      const colour = values['tyre-'+w] = ramp(mid(a,b),8);
+      const reading = a==null?'—':b<=0?'Lifts':a<=0?'Lifts–'+fmt(b):range(a,b);
+      tyre.setAttribute('fill',colour);
       tyre.dataset.v = range(a,b,2)+' kN';
       tyre.dataset.l = w+' wheel load · model';
-      text('Band'+w,a==null?'—':b<=0?'Lifts':a<=0?'Lifts–'+fmt(b):range(a,b));
+      text('Band'+w,reading);
+      pins[w].textContent = reading;
       if (j<2) {
         const disc = el('Disc'+w);
-        disc.setAttribute('fill',ramp(data.heat[i],2.5,23));
+        disc.setAttribute('fill',heatColour);
         disc.dataset.v = range(heat[0][i],heat[1][i],2)+' MJ';
         disc.dataset.l = 'Front axle · model';
       }
     });
+    car3d.paint(DARK_CAR,values);
     text('Speed',lap.ch.v[i]); text('Gear',lap.ch.gear[i]); text('RPM',lap.ch.rpm[i]*10);
     text('GripValue',fmt(data.grip[i],0)); text('DiscValue',fmt(data.heat[i],2));
     text('Mass',fmt(lap.fuel_kg)); text('Battery',fmt(sim.soc[i]/100,2));
@@ -380,7 +414,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     el('Body').hidden = false;
     el('Status').hidden = true;
     el('Scrub').max = x.length-1;
-    carView(); drawGG(); describe(); mapView(); plots();
+    startCar3d(); carView(); drawGG(); describe(); mapView(); plots();
     visible = true;
     // Start at the first supported braking application. Keep distance when switching laps or drivers.
     if (distance != null) index = Math.round(distance/dx);
@@ -402,6 +436,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
   el('Driver').onchange = e => change(e.target.value,mode);
   el('Ax').onchange = () => change(code,mode);
   el('Lap').querySelectorAll('button').forEach(b=>b.onclick=()=>change(code,b.value));
+  el('CarView').querySelectorAll('button').forEach(b=>b.onclick=()=>showCar(b.value));
   el('MapChannel').onchange = ()=>{mapView();seek(index);};
   el('Corner').innerHTML = corners.map(n=>`<option value="${n}">Turn ${n}</option>`).join('');
   el('Corner').onchange = drawTrend;

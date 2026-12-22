@@ -21,6 +21,17 @@
 .sys-instruments .card, .sys-panels .card:nth-child(odd) { border-right:1px solid var(--line); }
 .sys-machine { display:flex; flex-direction:column; justify-content:space-between; }
 .sys-tag { text-transform:uppercase; font:400 10px var(--ui); letter-spacing:.11em; color:#a3aab2; }
+.sys-machine .card-h .seg { margin:-7px 0 -7px auto; align-self:center; }
+/* The flat car and the 3D one share a cell, so switching never moves the page. */
+.sys-car { display:grid; margin:auto 0; }
+.sys-car>* { grid-area:1/1; }
+.sys-car[data-view="flat"] #sysCar3d, .sys-car[data-view="3d"] #sysCar { visibility:hidden; }
+#sysCar3d { position:relative; }
+#sysCar3d model-viewer { position:absolute; inset:0; }
+.sys-pin { transform:translateY(-55%); padding:2px 6px 3px; background:#000a; text-align:center; pointer-events:none;
+  font:300 13px/1.35 var(--data); color:#fff; white-space:nowrap; }
+.sys-pin:not([data-visible]) { opacity:0; }
+.sys-pin small { display:block; font:400 10px var(--ui); letter-spacing:.16em; color:#a3b0bb; }
 #sysCar { display:block; width:100%; height:clamp(395px,32vw,508px); font:300 14px var(--data); margin:auto; }
 .sys-wheel { font-family:var(--ui); letter-spacing:.16em; fill:#a3b0bb; font-size:13px; }
 .sys-band { fill:#fff; font-size:16px; }

@@ -570,71 +570,48 @@
   }));
 
   // ---------- CFD: the study's car, loaded the first time the tab opens ----------
-  // Each view: camera orbit at 11 m, and the width and height (m) to keep in frame from there, with room for
-  // perspective. The field of view is set from the stage's shape, so phones and wide screens both fit the car.
-  const CFD_CAMERAS = { overview: ['-35deg 70deg', 4.8, 2.6], front: ['0deg 88deg', 2.6, 1.5],
-    side: ['-90deg 90deg', 5.6, 1.1], rear: ['180deg 85deg', 2.6, 1.7], top: ['-90deg 0deg', 5.6, 2.0],
-    floor: ['-90deg 180deg', 5.6, 2.0] };
+  // The scene's light lifts these greys to white without losing the car's shape.
+  const WHITE_CAR = { body: '#a6abb1', wings: '#a6abb1', suspension: '#34373c', 'wheel-front': '#4a4e55',
+    'wheel-rear': '#4a4e55', 'tyre-FL': '#2b2e33', 'tyre-FR': '#2b2e33', 'tyre-RL': '#2b2e33', 'tyre-RR': '#2b2e33' };
   let cfd = null;
   function showCfd() {
     if (cfd) return;
-    cfd = { broken: false };
-    const stage = $('#cfdStage'), status = $('#cfdStatus'), flow = $('#cfdFlow');
+    const stage = $('#cfdStage'), status = $('#cfdStatus'), render = $('#cfdRender');
     const cams = $$('#cfdCams button'), modes = $$('[data-cfd-view]');
-    const setView = view => {
-      modes.forEach(b => b.classList.toggle('on', b.dataset.cfdView === view));
-      if (view === 'flow' && !flow.getAttribute('src')) flow.src = flow.dataset.src;
-      flow.hidden = view !== 'flow';
-      stage.hidden = view === 'flow';
-      cams.forEach(b => { b.disabled = view === 'flow' || cfd.broken; });
-    };
-    const fail = reason => {
-      cfd.broken = true;
-      modes.find(b => b.dataset.cfdView === 'geometry').disabled = true;
-      status.textContent = `${reason} Showing the study’s flow render instead.`;
-      setView('flow');
-    };
-    modes.forEach(b => { b.onclick = () => setView(b.dataset.cfdView); });
-    if (!document.createElement('canvas').getContext('webgl2')) return fail('The 3D viewer needs WebGL 2, which this browser lacks.');
-    const viewer = document.createElement('model-viewer');
-    const attrs = { src: stage.dataset.src, alt: '3D model of the car from the study', 'camera-controls': '',
-      'touch-action': 'pan-y', 'interaction-prompt': 'none', 'min-camera-orbit': 'auto 0deg auto',
-      'max-camera-orbit': 'auto 180deg auto', 'min-field-of-view': '4deg', 'max-field-of-view': '70deg',
-      'shadow-intensity': '0' };
-    Object.entries(attrs).forEach(([k, v]) => viewer.setAttribute(k, v));
-    const aim = key => {
-      // model-viewer applies field-of-view to the stage's shorter side; keep the car within 80% of both sides
-      const [orbit, w, h] = CFD_CAMERAS[key], W = stage.clientWidth || 16, H = stage.clientHeight || 10;
-      const s = Math.min(W, H);
-      const fov = 2 * Math.atan(Math.max(w * s / W, h * s / H) / (0.8 * 2 * 11)) * 180 / Math.PI;
-      viewer.setAttribute('camera-target', 'auto auto auto');
-      viewer.setAttribute('camera-orbit', `${orbit} 11m`);
-      viewer.setAttribute('field-of-view', `${fov.toFixed(1)}deg`);
-    };
-    aim('overview');
-    viewer.addEventListener('progress', e => {
-      const p = e.detail.totalProgress;
-      if (!cfd.broken) status.textContent = p < 1 ? `Loading the 3D model · ${Math.round(100 * p)}%` : '';
-    });
-    viewer.addEventListener('load', () => { if (!cfd.broken) status.textContent = ''; });
-    viewer.addEventListener('error', () => fail('The 3D model could not be loaded.'));
-    viewer.addEventListener('camera-change', e => {
-      if (e.detail.source === 'user-interaction') cams.forEach(b => b.classList.remove('on'));
-    });
+    cfd = createCar3d(stage, { view: 'overview', alt: '3D model of the car from the study',
+      status: text => { status.textContent = text; },
+      turned: () => cams.forEach(b => b.classList.remove('on')),
+      failed: reason => {
+        [...modes, ...cams].forEach(b => { b.disabled = true; });
+        status.textContent = `${reason} Showing the study’s flow render instead.`;
+        render.src = render.dataset.src;
+        render.hidden = false;
+        stage.hidden = $('#cfdKey').hidden = true;
+      } });
+    modes.forEach(b => { b.onclick = () => {
+      const flow = b.dataset.cfdView === 'flow';
+      modes.forEach(x => x.classList.toggle('on', x === b));
+      $('#cfdKey').hidden = !flow;
+      cfd.element.alt = '3D model of the car from the study' + (flow ? ', with air flowing round it' : '');
+      cfd.paint(flow ? WHITE_CAR : {});
+      cfd.air(flow);
+    }; });
     cams.forEach(b => { b.onclick = () => {
       cams.forEach(x => x.classList.toggle('on', x === b));
-      aim(b.dataset.cam);
+      cfd.aim(b.dataset.cam);
     }; });
-    addEventListener('resize', () => {
-      const on = cams.find(b => b.classList.contains('on'));
-      if (on && !stage.hidden && !$('#ws-cfd').hidden) aim(on.dataset.cam);
-    });
-    stage.append(viewer);
-    status.textContent = 'Loading the 3D viewer…';
-    const script = Object.assign(document.createElement('script'), { type: 'module', src: stage.dataset.viewer,
-      integrity: stage.dataset.integrity, crossOrigin: 'anonymous' });
-    script.onerror = () => fail('The 3D viewer could not be loaded.');
-    document.head.append(script);
+    // The air moves, unless the visitor's system asks for less motion.
+    const play = $('#cfdPlay');
+    let blowing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const blow = () => {
+      play.textContent = blowing ? 'Ⅱ Pause' : '▶ Play';
+      cfd.blow(blowing);
+    };
+    play.onclick = () => {
+      blowing = !blowing;
+      blow();
+    };
+    blow();
   }
 
   // ---------- render ----------
