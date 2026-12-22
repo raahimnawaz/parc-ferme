@@ -109,7 +109,7 @@ def solve_flying_lap(
     )
     recovery = np.maximum(average(brake), 0.3 * (1 - average(throttle))) * car.mguk_w / 1000
     predicted = car.regen_eff * np.clip(-0.45 * shaft, 0, recovery) * dt
-    budget, planned = allocate(request, predicted, entry.charge_mj, power, credit=credit)
+    budget, planned = allocate(request, predicted, entry.charge_mj, power, credit=credit, empty_store=True)
     grid = pd.DataFrame(
         dict(
             distance=s,

@@ -34,6 +34,23 @@ def test_recovered_energy_available_later_in_same_lap():
     assert limited.sum() < plan.sum()
 
 
+def test_a_qualifying_plan_can_empty_the_store():
+    request, possible = [1500., 0., 2500., 0., 2500.], [0., 600., 0., 600., 0.]
+    power = dict(POWER, harvest_per_lap_mj=8.5)
+    kept, race = allocate(request, possible, 3.8, power)
+    plan, soc = allocate(request, possible, 3.8, power, empty_store=True)
+    assert soc[-1] == pytest.approx(.4)  # the 10% floor
+    assert race[-1] > 1.
+    assert plan.sum() > kept.sum()
+    # The recovery is available only after it happens, so the exact battery trace must accept the plan.
+    _, true = battery_path(3.8, plan/1000., np.array(possible)/1000., 4., 8.5)
+    np.testing.assert_allclose(soc, true)
+    small, _ = allocate([100., 0.], [0., 0.], 3.8, power, empty_store=True)
+    np.testing.assert_allclose(small, [100., 0.])
+    empty, _ = allocate([500.], [0.], .2, power, empty_store=True)
+    assert empty.sum() == 0.
+
+
 def test_throttle_lift_braking_and_correct_energy_units():
     grid = pd.DataFrame({"distance": np.arange(7)*10., "replay_brake": [0., 0., 0., 0., 100., 100., np.nan]})
     seed = grid.assign(speed_ms=50., dt_s=.2, deployed_mj=.02, rear_kn=[4., 4., 0., -2., -5., -6., np.nan],

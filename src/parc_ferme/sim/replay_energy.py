@@ -47,11 +47,13 @@ def dynamic_grid(grid, pace, car, seed, charge_mj, *, credit=1.):
                        deploy_ms=120., electric_budget_kj=np.r_[budget, 0.], planned_charge_mj=forecast)
 
 
-def allocate(request_kj, potential_kj, charge_mj, power, *, credit=1.):
+def allocate(request_kj, potential_kj, charge_mj, power, *, credit=1., empty_store=False):
     """Distribute motor demand with a reserve and bank only previously available recovery.
 
     Credit is a planning discount. The final solve must also pass battery_path
     with the exact new wheel forces, no borrowing and no adjustment of the trace.
+    A race lap steers the charge back towards half full. empty_store plans a single
+    flying lap instead, free to spend everything above the 10% floor by the line.
     """
     request = np.asarray(request_kj, float)
     potential = np.asarray(potential_kj, float)
@@ -64,7 +66,8 @@ def allocate(request_kj, potential_kj, charge_mj, power, *, credit=1.):
         raise ValueError("invalid deployment input")
     # Half-full is the reference. Only part of a surplus/deficit is corrected in one lap.
     available = credit * min(harvest, potential.sum())
-    goal = max(0., available + .7 * (soc - .5 * capacity))
+    surplus = soc - .1 * capacity if empty_store else .7 * (soc - .5 * capacity)
+    goal = max(0., available + surplus)
     scale = min(1., goal / max(request.sum(), 1.e-9))
     release = np.zeros_like(request)
     forecast = np.empty(len(request)+1)
