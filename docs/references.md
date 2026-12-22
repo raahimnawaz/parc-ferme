@@ -8,6 +8,7 @@ methods, not numbers.
 |---|---|---|
 | S2, S8, S9, S15 racing line | TUM `global_racetrajectory_optimization` (minimum-curvature and minimum-time lines) | Compare lines at Barcelona: is the 8–10 km/h speed-trace miss our line or our car? |
 | S2, S9 lap and energy | TUM `laptime-simulation` (quasi-steady lap with hybrid energy) | Cross-check QSS lap time and energy use at one circuit. |
+| S9, S15 optimal lap and battery | Limebeer, Perantoni & Rao (Oxford), *Optimal control of Formula One car energy recovery systems* (preprint dated 7 March 2016) | Solves line, driver controls and energy recovery together by orthogonal collocation. Compare its battery-use pattern and solver set-up with S9's CasADi/IPOPT solve and S15's MPCC. Its appendices list a full tyre and car parameter set to cross-check S8. Pre-2026 rules: it includes heat recovery and a 400 kJ per-lap limit for the older KERS. |
 | S6 tyres | Statistical papers on F1 tyre slowdown | How they separate fuel and track evolution from tyre age, and whether they model a fast early loss that levels off. |
 | Tyre temperature | Farroni et al., TRT and TRICK tyre thermal models | The standard thermal model. Keep it simple: public data can't pin most of its parameters. |
 | S19 race simulation | TUM `race-simulation` (Heilmeier et al., 2020: Monte Carlo for safety cars and failures) | Closest open match to S19: overtaking, pit stops, safety-car odds. Check the design against it; keep our tyre model. |
