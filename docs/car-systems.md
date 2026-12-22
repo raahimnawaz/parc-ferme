@@ -402,9 +402,59 @@ scored zones. Spielberg had 102 and 1,221. Each circuit had 110 draws. Unavailab
 The worst peak heat errors were 17.62% and 30.43% against 10%. The worst errors in deposited heat
 were 8.10% and 9.57% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
 95th-percentile grip errors to 35.20 and 49.25 pp, worse than linear interpolation on both tracks.
-The heat model shares the simulator’s front share and cooling assumptions. Keep the method in Validation
-and preserve the 21 of 44 fully supported real Barcelona traces. Test brake switch timing and alignment
-on the retained observations before reconsidering it.
+The heat model shares the simulator’s front share and cooling assumptions.
+
+#### Aligning the start of braking
+
+The brake switch brackets the start between the last off reading and the first on reading. The new
+test pairs that bracket with a nearby simulated start. Both must be each other's closest match within
+40 m. Intervals over 0.8 s are ineligible. The replay moves through 33 possible start positions inside
+the bracket. We keep the one whose mean acceleration best matches the observed speed loss. We still
+preserve both measured speeds exactly. The clock, brake switch and speed loss use only retained readings.
+
+The main comparison changes only the interval containing the switch. The original replay weight is
+39.29%. Fitting a separate weight to 1,127 hidden transition readings on Barcelona training laps gives
+62.74% for those intervals. We froze that value for both circuits. The weight-only control applies the
+same 62.74% without moving the replay. Both controls keep 39.29% away from the switch.
+
+| Synthetic absolute error | Previous blend | Alignment only | Weight only | Both |
+|---|---:|---:|---:|---:|
+| Barcelona median braking grip, pp | 2.515 | 2.530 | 2.512 | 2.476 |
+| Barcelona 95th percentile grip, pp | 30.11 | 26.41 | 26.81 | 18.23 |
+| Barcelona median peak heat error | 6.66% | 6.63% | 6.10% | 6.00% |
+| Barcelona median deposited heat error | 5.39% | 5.39% | 4.59% | 4.69% |
+| Spielberg median braking grip, pp | 3.022 | 3.005 | 2.946 | 2.920 |
+| Spielberg 95th percentile grip, pp | 39.70 | 34.05 | 34.78 | 25.92 |
+| Spielberg median peak heat error | 6.07% | 6.01% | 5.47% | 5.30% |
+| Spielberg median deposited heat error | 6.29% | 6.18% | 5.63% | 5.50% |
+
+These use precisely the earlier 110 feeds per circuit. Weighting accounts for most of the median heat
+gain. The largest benefit of alignment is in the high grip errors. With 330 fresh feeds per circuit
+(seeds 13001–13030), the combined 95th-percentile grip errors were 18.59 and 25.87 pp, down from 30.54
+and 38.67. Median peak errors fell from 6.70% to 6.00% and 5.99% to 5.27%. These repeat the sparse
+sampling on the same cars and solver. They provide no independent measurement of real brake temperature.
+
+| Hidden speed MAE, km/h | Readings | Previous blend | Alignment only | Weight only | Both |
+|---|---:|---:|---:|---:|---:|
+| Barcelona onset | 986 | 4.245 | 3.319 | 4.203 | 3.094 |
+| Barcelona all | 20,425 | 1.650 | 1.605 | 1.648 | 1.594 |
+| Spielberg onset | 1,238 | 4.372 | 3.406 | 4.522 | 3.556 |
+| Spielberg all | 24,655 | 1.968 | 1.920 | 1.976 | 1.927 |
+
+Barcelona uses the earlier conditioned replay and 493 held-out laps. Spielberg uses a 40 kg field
+car and 681 held-out laps from the same driver and stint split procedure. Its field fit uses the
+session's telemetry, so this checks masked readings within the event. It is an offline reconstruction.
+The earlier brake-on group starts with the pedal already pressed. Its error is unchanged by construction.
+The extra weight helped Barcelona but hurt Spielberg compared with alignment alone.
+
+In the report, `switch` changes only rising intervals, `weight_only` changes the coefficient alone and
+`refit` combines them. `midpoint` and `loss` also apply a tapered shift around each start. With the same
+coefficient, spreading the loss-based shift beyond onset raised median peak heat errors to 6.75% and
+6.08%. Sampling the prior 10 m early raised the combined 95th-percentile grip errors to 23.78 and 34.74 pp.
+
+Neither circuit passes the 10 pp grip limit. Worst peak errors with both changes were 17.15% and 30.14%
+against 10%. Worst deposited heat errors were 6.60% and 9.31% against 5%. Keep this as a benchmark.
+The real Barcelona display still has 21 of 44 complete heat traces. No missing accelerations were filled.
 
 After building the two debriefs, run the following from the project environment. The final two commands
 attach the matching reports to the session documents.

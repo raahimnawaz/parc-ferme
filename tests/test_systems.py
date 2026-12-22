@@ -124,12 +124,65 @@ def test_blend_fit_and_equal_support(inputs):
         replay_acceleration.fit_weight(training.assign(split="stint"))
     model, field, _, track = inputs
     teams = {"A": systems.team_car(field, ROW, 1.15, PHASES)}
-    report = brake_blend.compare(model, field, track, teams, .25, seeds=[12001, 12002])
+    report = brake_blend.compare(model, field, track, teams, .25, seeds=[12001, 12002], onset_weight=.65)
     assert report["feeds"] == 2
     arms = report["errors"]
+    assert {"switch", "weight_only", "refit", "refit_-10m", "refit_+10m"} <= arms.keys()
     for metric in arms["linear"]:
         assert len({(r[metric]["n"], r[metric]["missing"]) for r in arms.values()}) == 1
     assert arms["current"]["peak_pct"] == arms["linear"]["peak_pct"]
+
+
+def test_visible_switch_matches_once_and_preserves_measured_loss(inputs):
+    model, field, _, _ = inputs
+    lap = simulate(model.line, field.car, model.zones)
+    tr = lap.trace
+    j = np.flatnonzero(np.diff(tr.brake) > 0)[0]
+    t = tr.t.iloc[j]
+    clock = t+np.arange(-3, 5)*.2
+    speed = np.interp(clock, tr.t, tr.v_kph)
+    distance = np.interp(clock, tr.t, tr.driven_distance_m)/tr.path_step_m.sum()
+    brake = np.array([0, 0, 0, 0, 100, 100, 100, 100])
+    match = replay_acceleration.onset_shift(clock, speed, brake, distance, lap)
+    assert len(match[0]) == 1 and distance[3] <= match[0][0] <= distance[4]
+    motion = replay_acceleration.constrained_motion
+    v, _, dv, _ = motion(clock, speed, clock, lap.lap_time, lap, alignment=match)
+    np.testing.assert_allclose(v+dv, speed)
+    mid = clock[:-1, None]+np.diff(clock)[:, None]*(np.arange(16)+.5)/16
+    _, slope, _, shape = motion(clock, speed, mid.ravel(), lap.lap_time, lap, alignment=match)
+    change = (slope+shape).reshape(-1, 16).mean(axis=1)*np.diff(clock)*3.6*G
+    np.testing.assert_allclose(change, np.diff(speed), atol=1e-10)
+    clock[4:] += 1.
+    assert not len(replay_acceleration.onset_shift(clock, speed, brake, distance, lap)[0])
+
+
+def test_hidden_pedal_and_speed_stay_out_of_alignment(inputs):
+    model, field, _, _ = inputs
+    lap = simulate(model.line, field.car, model.zones)
+    tr = lap.trace
+    t = np.arange(0., lap.lap_time, .25)
+    speed = np.interp(t, tr.t, tr.v_kph)
+    pedal = 100*(np.interp(t, tr.t, tr.brake) >= 50)
+    a = replay_acceleration.sample_errors(t, speed, pedal, lap.lap_time, lap, align=True)
+    idx = a["sample"].to_numpy()
+    speed[idx] += 19
+    pedal[idx] = 100-pedal[idx]
+    b = replay_acceleration.sample_errors(t, speed, pedal, lap.lap_time, lap, align=True)
+    pd.testing.assert_series_equal(a.onset, b.onset)
+    for name in ("linear", "midpoint", "loss"):
+        np.testing.assert_allclose(a[name]-b[name], 19)
+
+
+def test_switch_scoring_changes_only_rising_brake_intervals():
+    rows = pd.DataFrame(dict(lap_id=[1, 2, 3], split=["train", "stint", "driver"], braking=[False, False, True],
+                             onset=[True, True, False], linear=[99., 4., 4.], constrained=[99., 2., 2.],
+                             midpoint=[99., 3., 3.], loss=[99., 0., 0.]))
+    result = brake_blend.onset_scores(rows, .25, .75)
+    assert result["all"]["n"] == 2
+    assert result["onset"]["mae"]["refit"] == 1.
+    assert result["onset"]["mae"]["switch"] == 3.
+    assert result["onset"]["mae"]["weight_only"] == 2.5
+    assert result["brake_on"]["mae"]["refit"] == result["brake_on"]["mae"]["weighted"]
 
 
 def test_bench_and_replay(inputs):

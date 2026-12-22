@@ -1,7 +1,7 @@
 """Compare speed-constrained replay shapes on synthetic cars with known braking grip and front heat.
 
 Run after bench.replay_acceleration. The prior is a separate field car with a different fuel load.
-Both target and prior use the Barcelona line. Offsets stress timing errors without refitting the weight.
+Both target and prior use the circuit's line. Offsets stress timing errors without refitting the weight.
 """
 import argparse
 import json
@@ -19,10 +19,10 @@ from ..session import Session
 from ..sim.lapsim import RaceLoads, simulate
 from . import heat_recovery as recovery
 from . import systems as bench
-from .replay_acceleration import constrained_motion
+from .replay_acceleration import constrained_motion, fit_weight, onset_shift, samples
 
 
-def compare(model, field, track, teams, weight, seeds=range(12001, 12011)):
+def compare(model, field, track, teams, weight, seeds=range(12001, 12011), *, onset_weight=None):
     """Use the same sparse feed, true braking intervals and dropout mask in every arm."""
     def drive(car):
         return simulate(model.line, car, model.zones, loads=RaceLoads(np.full(len(model.line.s), car.mass)))
@@ -46,15 +46,35 @@ def compare(model, field, track, teams, weight, seeds=range(12001, 12011)):
             dt = np.diff(np.r_[grid["t"], lap.lap_time])
             supported = (longitudinal <= -2) & np.isfinite(s5)
             variants = {"current": (grid, s5)}
+            speed = cd.speed.to_numpy(float)
+            dist, tt = channels.distance_clock(clock, speed, lap.lap_time)
+            fraction = np.interp(clock, tt, dist)/dist[-1]
+            pedal = cd.brake.to_numpy()
+            i = np.clip(np.searchsorted(clock, grid["t"], side="right")-1, 0, len(clock)-2)
+            rising = (pedal[i] < 50) & (pedal[i+1] >= 50)
             for shift in (0, -10, 10):
-                v, slope, dv, da = constrained_motion(clock, cd.speed.to_numpy(float), grid["t"],
-                                                      lap.lap_time, prior, offset=shift/track.length_m)
+                offset = shift/track.length_m
+                args = clock, speed, grid["t"], lap.lap_time, prior
+                v, slope, dv, da = constrained_motion(*args, offset=offset)
                 if not shift:
                     np.testing.assert_allclose(v, grid["v"], atol=1e-7)
                     variants["linear"] = (grid, slope)
                     variants["constrained"] = (dict(grid, v=v+dv), slope+da)
-                name = f"weighted_{shift:+d}m" if shift else "weighted"
-                variants[name] = (dict(grid, v=v+weight*dv), slope+weight*da)
+                suffix = f"_{shift:+d}m" if shift else ""
+                variants["weighted"+suffix] = (dict(grid, v=v+weight*dv), slope+weight*da)
+                if not shift and onset_weight is not None:
+                    local = np.where(rising, onset_weight, weight)
+                    variants["weight_only"] = (dict(grid, v=v+local*dv), slope+local*da)
+                for method in (("loss",) if shift else ("midpoint", "loss")):
+                    alignment = onset_shift(clock, speed, pedal, fraction, prior, offset=offset, method=method)
+                    _, _, dv, da = constrained_motion(*args, offset=offset, alignment=alignment)
+                    variants[method+suffix] = (dict(grid, v=v+weight*dv), slope+weight*da)
+                    if method == "loss":
+                        base, ax = variants["weighted"+suffix]
+                        for label, w in (("switch", weight), ("refit", onset_weight)):
+                            if w is not None:
+                                aligned = dict(grid, v=np.where(rising, v+w*dv, base["v"]))
+                                variants[label+suffix] = (aligned, np.where(rising, slope+w*da, ax))
             for name, (lap_grid, ax) in variants.items():
                 acc = np.where(np.isfinite(s5), ax, np.nan)
                 if not np.array_equal(np.isfinite(acc), np.isfinite(s5)):
@@ -67,8 +87,26 @@ def compare(model, field, track, teams, weight, seeds=range(12001, 12011)):
                 row["deposit_pct"].append(100*(RaceLoads.front_share*(power @ dt)/deposited-1))
                 row["mean_pct"].append(100*(trace.mean()/heat.mean()-1))
                 row["peak_pct"].extend(100*(trace[z].max()/heat[z].max()-1) for z in zones)
-    return {"teams": len(teams), "feeds": len(teams)*len(rngs), "weight": weight,
+    return {"teams": len(teams), "feeds": len(teams)*len(rngs), "weight": weight, "onset_weight": onset_weight,
             "errors": {name: recovery._scores(rows) for name, rows in results.items()}}
+
+
+def onset_scores(rows, weight, onset_weight):
+    """Compare errors at the same hidden readings, splitting rising edges from brake-on samples."""
+    held = rows[rows.split.isin(["driver", "stint"])].copy()
+    local = np.where(held.onset, onset_weight, weight)
+    held["weight_only"] = held.linear+local*(held.constrained-held.linear)
+    held["refit"] = held.linear+local*(np.where(held.onset, held.loss, held.constrained)-held.linear)
+    for key, source in (("weighted", "constrained"), ("midpoint", "midpoint"), ("loss", "loss")):
+        held[key] = held.linear+weight*(held[source]-held.linear)
+    held["switch"] = np.where(held.onset, held.loss, held.weighted)
+    result = {}
+    for label, data in (("all", held), ("onset", held[held.onset]), ("brake_on", held[held.braking])):
+        errors = data[["linear", "weighted", "midpoint", "loss", "switch", "weight_only", "refit"]].abs()
+        paired = errors.sub(errors.weighted, axis=0).groupby(data.lap_id).mean()
+        result[label] = dict(laps=data.lap_id.nunique(), n=len(data), mae=errors.mean().to_dict(),
+                             p95=errors.quantile(.95).to_dict(), laps_improved=(paired < 0).sum().to_dict())
+    return result
 
 
 def run(session_key):
@@ -83,7 +121,17 @@ def run(session_key):
     track = systems.course(g.model.line, d["telemetry"]["zones"], d["telemetry"]["L"])
     teams = {r["team"]: systems.team_car(g.field, r, d["conditions"]["air_density"], d["state_fit"]["audit"]["phases"])
              for r in d["grip"]["teams"]}
-    report = compare(g.model, g.field, track, teams, weight)
+    if session_key == 11307:
+        rows = samples(session, folder/"lap_backtest", align=True)
+        training = rows[rows.split == "train"]
+        onset_weight = fit_weight(training.assign(braking=training.onset, constrained=training.loss))
+    else:
+        onset_weight = json.loads((REPORTS/"11307"/"brake_blend.json").read_text())["onset_weight"]
+        car = replace(g.field.car, fuel_kg=40.)
+        prior = simulate(g.model.line, car, g.model.zones, loads=RaceLoads(np.full(len(g.model.line.s), car.mass)))
+        rows = samples(session, None, align=True, prior=prior)
+    report = compare(g.model, g.field, track, teams, weight, onset_weight=onset_weight)
+    report["hidden"] = onset_scores(rows, weight, onset_weight)
     (folder / "brake_blend.json").write_text(to_json(report))
     return report
 
