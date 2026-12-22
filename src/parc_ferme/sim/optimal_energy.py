@@ -41,10 +41,10 @@ class EnergyLap:
         if session is None:
             mode = np.interp(s, warm.trace.distance, warm.trace.straight_mode, period=line.length) > .5
             switch = s[mode != np.roll(mode, 1)]
+            field_gates = np.asarray(alt1_gates, float).reshape(-1, 2)/BARCELONA_LENGTH_M*distance[-1]
         else:
-            alt1_gates = session.gates_m
             switch = np.interp(session.switches(), distance, np.r_[0., ends])
-        field_gates = np.asarray(alt1_gates, float).reshape(-1, 2)/BARCELONA_LENGTH_M*distance[-1]
+            field_gates = session.on_path(session.gates_m).reshape(-1, 2)
         special = np.interp(field_gates.ravel(), distance, np.r_[0., ends])
         knots = np.r_[0., np.arange(spacing_m, line.length-1., spacing_m), ends, switch, special]
         knots = np.unique(np.round(knots, 6))

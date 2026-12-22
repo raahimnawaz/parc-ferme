@@ -11,7 +11,13 @@ from .optimal_energy import ALT1_GATES_M, BARCELONA_LENGTH_M
 WING_LINES_M = (1378., 2263., 3011., 4463.)   # Doc 8: the flaps may open here (normal grip), after T3, T5, T9 and T14
 CUT_THRESHOLDS_KPH = ((1000., 1200., 260.), (2800., 2950., 260.), (3980., 4400., 270.))   # Doc 31; 210 elsewhere
 # Straight on the FIA map, but the racing line weaves here (down to 200 m radius before the finish).
-STRAIGHTS_M = ((1411., 1551.), (2982., 3314.), (4432., 645.))
+STRAIGHTS_M = ((1452., 1592.), (3022., 3354.), (4473., 685.))
+# How far past the FIA's control line our path starts: OpenF1 stamps lap starts about 0.4 s late. Measured on the drawn
+# line, and on where the car feed shows the sector loops' own speeds.
+PATH_START_M = 40.
+# From the line until the flaps are half open. The driver has to ask for them inside the zone (B7.1.1, C3.10.10w), taken
+# as 0.25 s, and they may take 0.4 s to move (C3.10.10o). In the race, drag settles 0.7-1 s past the lines.
+WINGS_OPEN_S = .45
 
 
 @dataclass(frozen=True)
@@ -34,7 +40,7 @@ class Losses:
 
 
 def inside(x, spans):
-    """Whether each place is inside any span; a span that ends before it starts runs over the timing line."""
+    """Whether each place is inside any span; a span that ends before it starts runs over the lap's start."""
     x, out = np.asarray(x, float), np.zeros(len(x), bool)
     for start, end in spans:
         out |= (x >= start) & (x < end) if start < end else (x >= start) | (x < end)
@@ -69,12 +75,14 @@ class LapSession:
         return 7. if self.qualifying else 8.5
 
     def on_path(self, fia_m):
-        return np.asarray(fia_m, float)*self.length_m/BARCELONA_LENGTH_M
+        """Path distance of places the FIA gives in metres from its control line."""
+        return np.mod(np.asarray(fia_m, float)*self.length_m/BARCELONA_LENGTH_M - PATH_START_M, self.length_m)
 
     def wings(self):
-        """Path spans with the flaps open: from each FIA line to the field's first lift after it."""
-        lifts = self.distance_m[~self.full_throttle]
-        return np.array([(line, next(iter(lifts[lifts > line]), lifts[0])) for line in self.on_path(WING_LINES_M)])
+        """Path spans with the flaps open: from WINGS_OPEN_S past each FIA line to the field's first lift after it."""
+        lifts, lines = self.distance_m[~self.full_throttle], self.on_path(WING_LINES_M)
+        half_open = lines + WINGS_OPEN_S*self.measured(lines)[0]
+        return np.array([(start, next(iter(lifts[lifts > start]), lifts[0])) for start in half_open])
 
     def switches(self):
         """Every place the car or the line changes, for the mesh to land on."""

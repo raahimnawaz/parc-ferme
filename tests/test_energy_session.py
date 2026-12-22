@@ -8,7 +8,7 @@ import pytest
 from parc_ferme.bench.s9_sessions import before_braking
 from parc_ferme.sim.barcelona import load_setup
 from parc_ferme.sim.energy_attribution import exit_speeds
-from parc_ferme.sim.energy_session import WING_LINES_M, LapSession, inside
+from parc_ferme.sim.energy_session import STRAIGHTS_M, WING_LINES_M, LapSession, inside
 from parc_ferme.sim.optimal_energy import BARCELONA_LENGTH_M, EnergyLap
 
 SETUP = Path(__file__).parent/"fixtures/barcelona-race.npz"
@@ -42,12 +42,25 @@ def laps(setup, free_lap):
     return out
 
 
-def test_wings_open_on_the_fia_line_and_close_at_the_first_lift():
+def test_fia_distances_land_where_the_car_feed_reads_the_timing_loops():
+    """The feed shows the two sector loops' own speeds 1,564 and 3,320 m along our path (medians of the clean race
+    laps). The FIA has the loops at 1,619 and 3,384 m, and its drawn control line lands 40 m before our zero."""
+    session = LapSession(False, 4623., np.zeros(1), np.zeros(1), np.ones(1, bool))
+    assert session.on_path((1619., 3384.)) == pytest.approx([1564., 3320.], abs=5.)
+    assert session.on_path(0.) == pytest.approx(4583., abs=5.)
+    # The straights were read on our own path, just past the exits of T3, T9 and T14.
+    straights = np.array([[1401., 1540.], [2960., 3290.], [4400., 640.]])
+    assert session.on_path(STRAIGHTS_M) == pytest.approx(straights, abs=1.)
+
+
+def test_wings_open_after_the_fia_line_and_close_at_the_first_lift():
+    """At 300 km/h the 0.45 s from the line to half open is 37.5 m."""
     x = np.arange(0., BARCELONA_LENGTH_M, 10.)
     full = ~inside(x, [(700., 1200.), (1600., 2100.), (2450., 2900.), (3350., 4400.)])
     session = LapSession(True, BARCELONA_LENGTH_M, x, np.full(len(x), 300.), full)
-    assert session.wings().tolist() == [[1378., 1600.], [2263., 2450.], [3011., 3350.], [4463., 700.]]
-    places = np.array([1377., 1379., 1601., 4470., 5., 699., 701.])
+    assert session.wings() == pytest.approx(
+        np.array([[1375.5, 1600.], [2260.5, 2450.], [3008.5, 3350.], [4460.5, 700.]]))
+    places = np.array([1375., 1376., 1601., 4470., 5., 699., 701.])
     assert session.wings_open(places).tolist() == [False, True, False, True, True, True, False]
     assert len(WING_LINES_M) == 4
 
@@ -66,10 +79,11 @@ def test_qualifying_spends_a_full_store_on_the_overtake_curve(laps):
 
 
 def test_a_race_lap_closes_on_itself_inside_the_250_kw_sectors(laps):
-    _, model, stats, t = laps["race"]
+    session, model, stats, t = laps["race"]
     fastest = np.maximum(t.entry_kph, t.exit_kph)
     assert (t.electric_kw <= np.clip(1800 - 5*fastest, 0, t.zone_limit_kw) + .01).all()
-    assert set(t.zone_limit_kw) == {250., 350.}
+    sector = inside(t.distance_m + t.ds_m/2, session.on_path(session.gates_m))
+    assert (t.zone_limit_kw == np.where(sector, 250., 350.)).all()
     assert t.exit_kph.iloc[-1] == pytest.approx(t.entry_kph.iloc[0], abs=1e-5)
     assert stats["deploy_mj"] == pytest.approx(stats["recover_mj"], abs=1e-5)
     assert model.max_harvest == 8.5
