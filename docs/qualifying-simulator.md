@@ -41,12 +41,35 @@ The race replay keeps the reserve.
 
 ## Known errors
 
-- **Laps are about 1.8 s slow.** The solver is softly pulled towards FP3 speeds and the motor request is built
-  from them, so it may inherit practice pace. This cause has not been tested.
+- **Laps are about 1.8 s slow, mostly because the cars have too little grip.** Each driver's grip is set relative
+  to the field, and nothing sets the field's own level. See the test below.
+- **The maps let cars cut chicanes.** Every map is 6 m wide each side of a smoothed FP3 line. The pull towards
+  FP3 speeds hides this. Without it the car takes Monza's T4 about 170 km/h too fast.
 - **Charge is still left over.** Laps end with 1.0–1.9 MJ on average by circuit, above the 0.4 MJ floor.
   The plan counts only 78% of the recovery it expects.
 - **Spielberg's position feed crosses the line about 1.2 s before the recorded lap start** in qualifying.
   Sector checks are aligned to the crossing; lap-time scores use the official time.
+
+## Why the laps are slow
+
+FP3 speeds enter in two places: a soft pull in the solver's cost, and the motor request. We switched each off and
+separately raised every car's grip by 10%. Entries are mean lap-time bias in seconds, simulator minus qualifying.
+
+| Circuit | As built | No pull | Motor request not tied to FP3 | 10% more grip |
+|---|---:|---:|---:|---:|
+| Barcelona | +2.53 | +4.36 | +2.71 | +0.92 |
+| Spielberg | +1.72 | +3.16 | +2.06 | +0.83 |
+| Budapest | +2.81 | +2.40 | +3.19 | +0.68 |
+| Monza | +0.63 | −5.30 | +0.92 | −0.14 |
+| Mexico City | +1.49 | +0.97 | +1.78 | +0.66 |
+
+The first three columns use 30 laps, because one Monza lap failed without the pull. The last uses all 31, where
+Monza is +0.40 as built. Removing the pull leaves mean absolute error worse (3.16 s against 1.90 s) and freeing
+the motor request slows every circuit. More grip takes the 31-lap error from 1.86 to 0.77 s.
+
+**The 10% is a diagnostic, not a setting.** It was tried after seeing the qualifying times, and extra downforce or a
+different line could act the same way. The next step is to set the field's grip level from FP3 corner speeds alone,
+then score qualifying once. The chicane limits need fixing before the pull can be reduced.
 
 ## Run
 
