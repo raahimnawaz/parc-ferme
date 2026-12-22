@@ -2,7 +2,8 @@
 
 The pages are committed onto that branch with git plumbing and a throwaway index, so publishing never switches
 branches or disturbs uncommitted work. A publish is refused when the code isn't committed, or when any page was
-built from uncommitted code: every published number has to trace back to a commit.
+built from uncommitted code: every published number has to trace back to a commit. The debrief documents stay behind:
+no page loads them, and they are half the site's size.
 """
 
 import json
@@ -47,7 +48,8 @@ def publish(site: Path, repo: Path, remote: str = "origin", branch: str = BRANCH
     parent = _git(repo, "rev-parse", "--verify", "--quiet", f"refs/remotes/{remote}/{branch}", check=False)
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        _git(repo, f"--work-tree={site}", "add", "--all", "--", ".", ":(exclude,glob)**/.DS_Store", env=env)
+        _git(repo, f"--work-tree={site}", "add", "--all", "--", ".", ":(exclude,glob)**/.DS_Store",
+             ":(exclude,glob)**/debrief.json", env=env)
         tree = _git(repo, "write-tree", env=env)
     if parent and _git(repo, "rev-parse", f"{parent}^{{tree}}") == tree:
         return None

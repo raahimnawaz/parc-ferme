@@ -12,12 +12,12 @@ from html import escape
 from pathlib import Path
 
 from ..debrief.build import to_json
-from . import barcelona, profiles, race, systems
+from . import barcelona, plan, profiles, race, systems
 
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
-ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css",
-          "sessions.js", "race.css", "car3d.js", "cfd-car.glb", "cfd-flow.webp")
+ASSETS = ("dash.css", "tabs.js", "dash.js", "pages.js", "cfd.js", "fuel.js", "stints.js", "timeline.js",
+          "systems.js", "systems.css", "sessions.js", "race.css", "car3d.js", "cfd-car.glb", "cfd-flow.webp")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
@@ -26,14 +26,11 @@ UPLOT_JS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.iife.min.js",
             "sha384-Gx3t0zdBAuQOuvvmaLZj7HKEiSgWTAs+VdtNY7wt19QDPTDQjFIwAuXDj0zeN00c")
 MODEL_VIEWER = ("https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js",
                 "sha384-T4vc5AP9W2o3EVVQC6Is5mbKqFE2eysxg1XHwaZLquK0SjtY+4cLHoN3j1mK/MmB")
-SECTIONS = {
-    "Race": (("overview", "Overview"), ("timeline", "Driver timeline"), ("pace", "Race pace"),
-             ("profiles", "Profiles")),
-    "Telemetry": (("lap", "Lap analysis"), ("systems", "Car systems"), ("stint", "Tyres & brakes"),
-                  ("state", "Fuel & acceleration")),
-    "Simulation": (("car", "Car model"), ("cfd", "CFD")),
-    "Validation": (("health", "Model health"), ("braking", "Braking study")),
-}
+ICON = ('<link rel="icon" href="data:image/svg+xml,'
+        "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E"
+        """%3Cpath fill='%23ff1f1f' d='M1 1h6v6H1z'/%3E%3C/svg%3E">""")
+SITE_PAGES = (("races", "Races", ""), ("season", "Season", "season/"), ("car", "Car", "car/"),
+              ("model", "Model", "model/"))
 TEAM_SHORT = {"Haas F1 Team": "Haas", "Red Bull Racing": "Red Bull"}
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 FRONT_ROWS = 8
@@ -78,6 +75,11 @@ def slug(d: dict) -> str:
     return f"{s['year']}/{rnd}{name}"
 
 
+def race_path(r: plan.Race) -> str:
+    """The URL a race's debrief will have, so links to it stay good once it is built."""
+    return slug({"session": dict(year=plan.YEAR, round=r.round, name=r.name, session_name="Race")})
+
+
 def date_text(iso: str) -> str:
     y, m, dd = (int(x) for x in iso.split("-"))
     return f"{dd} {MONTHS[m - 1]} {y}"
@@ -106,7 +108,19 @@ def _head(title: str, description: str, prefix: str, plots: bool = False) -> str
 <link rel="stylesheet" href="{e(FONTS)}">
 {uplot}<link rel="stylesheet" href="{_asset('dash.css', prefix)}">
 <link rel="stylesheet" href="{_asset('race.css', prefix)}">
-</head>"""
+{ICON}</head>"""
+
+
+def site_bar(prefix: str, current: str) -> str:
+    """The site-wide pages. On a race page this scrolls away and the race's own tabs stay."""
+    links = ""
+    for key, label, path in SITE_PAGES:
+        off = ' class="off"' if key == "season" else ""
+        here = ' aria-current="page"' if key == current else ""
+        links += f'<a data-page="{key}" href="{prefix + path or "./"}"{off}{here}>{label}</a>'
+    return (f'<nav class="site" aria-label="Site">'
+            f'<a class="logo" href="{prefix or "./"}" aria-label="Parc fermé · home"><i>'
+            f'</i>Parc fermé</a>{links}<a class="repo-link" href="{REPO_URL}">GitHub ↗</a></nav>')
 
 
 def _footer(code: dict | None = None) -> str:
@@ -397,8 +411,6 @@ def car_workspace(d: dict) -> str:
     fast = max(g["corners"], key=lambda c: c["w"])
     return f"""<section class="ws" id="ws-car" hidden>
   <div class="ws-grid">
-    {profiles.envelope_panel(d)}
-    {profiles.energy_lap_panel(d)}
     <div class="card span2">
       <div class="card-h"><span>Car model parameters</span>
         <span class="dim">the simulator's 2026 car with {cm['fuel_kg']:g} kg fuel · lap-time effect of +1% on each,
@@ -423,6 +435,11 @@ def car_workspace(d: dict) -> str:
 </section>"""
 
 
+def optimal_workspace(d: dict) -> str:
+    panels = profiles.energy_lap_panel(d) + profiles.envelope_panel(d)
+    return f'<section class="ws" id="ws-optimal" hidden><div class="ws-grid">{panels}</div></section>' if panels else ""
+
+
 def car_model(prefix: str) -> str:
     """Where car3d.js finds the 3D car and its viewer. Both load the first time a tab asks for them."""
     return (f'data-src="{_asset("cfd-car.glb", prefix)}" '
@@ -435,7 +452,7 @@ def cfd_workspace(prefix: str) -> str:
     cams = "".join(f'<button data-cam="{k}"{on}>{k.title()}</button>' for k, on in (
         ("overview", ' class="on"'), ("front", ""), ("side", ""), ("rear", ""), ("top", ""), ("floor", "")))
     render = _asset("cfd-flow.webp", prefix)
-    return f"""<section class="ws" id="ws-cfd" hidden>
+    return f"""<section class="ws" id="ws-cfd">
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Show">
       <button data-cfd-view="geometry" class="on">Geometry</button><button data-cfd-view="flow">Flow</button>
@@ -734,19 +751,23 @@ def health_workspace(d: dict) -> str:
 
 # ---------------- pages ----------------
 
-def navigation(panels, landing):
-    """Group only tools that have data for this session. The mobile picker uses the same buttons."""
+def _tab(tab: plan.Tab, landing: str, built: bool, group: str = "", hidden: bool = False) -> str:
+    off = "" if built else ' class="off" data-planned'
+    note = "" if built else '<span class="sr"> · not built yet</span>'
+    return (f'<button role="tab" data-ws="{tab.key}" aria-selected="{str(tab.key == landing).lower()}" '
+            f'aria-controls="ws-{tab.key}" data-group="{group}"{off}{" hidden" if hidden else ""}>'
+            f'{e(tab.label)}{note}</button>')
+
+
+def navigation(built: set, landing: str) -> str:
+    """Every section and tab, on every race page. Tabs outside `built` are marked as planned. The mobile picker uses
+    the same buttons."""
     groups, tabs = [], []
-    for section, tools in SECTIONS.items():
-        active = any(k == landing for k, _ in tools)
-        views = [(k, label) for k, label in tools if panels.get(k, True)]
-        if not views:
-            continue
-        groups.append(f'<button data-group="{section}" aria-pressed="{str(active).lower()}">{section}</button>')
-        for key, label in views:
-            tabs.append(f'<button role="tab" data-ws="{key}" aria-selected="{str(key == landing).lower()}" '
-                        f'aria-controls="ws-{key}" data-group="{section}"{"" if active else " hidden"}>'
-                        f'{e(label)}</button>')
+    for section, tools in plan.SECTIONS.items():
+        active = any(t.key == landing for t in tools)
+        off = "" if any(t.key in built for t in tools) else ' class="off"'
+        groups.append(f'<button data-group="{section}" aria-pressed="{str(active).lower()}"{off}>{section}</button>')
+        tabs += [_tab(t, landing, t.key in built, section, not active) for t in tools]
     return (f'<nav class="sections" aria-label="Sections">{"".join(groups)}</nav>'
             f'<nav class="ws-tabs" role="tablist" aria-label="Workspace">{"".join(tabs)}</nav>'
             '<select id="workspacePicker" aria-label="Workspace"></select>')
@@ -760,58 +781,118 @@ def page(d: dict) -> str:
     podium = " · ".join(f'P{p["position"]} {e(cars[p["driver"]]["last"])}' for p in d["podium"])
     state_panel = state_workspace(d)
     stint_panel = barcelona.workspace(d)
-    systems_panel = systems.workspace(d, car_model(prefix))
+    systems_panel = systems.workspace(d, car_model(prefix), f"{prefix}car/")
     timeline = timeline_workspace(d)
     overview = race.overview(d, date_text(s["date"]))
     braking = race.braking_study(d)
     profile_panel = profiles.workspace(d)
-    optional = {"profiles": profile_panel, "timeline": timeline, "stint": stint_panel,
-                "systems": systems_panel, "state": state_panel}
+    panels = {"lap": lap_workspace(d), "timeline": timeline, "stint": stint_panel, "systems": systems_panel,
+              "state": state_panel, "pace": pace_workspace(d), "profiles": profile_panel, "car": car_workspace(d),
+              "optimal": optimal_workspace(d), "health": health_workspace(d), "overview": overview, "braking": braking}
+    built = {key for key, panel in panels.items() if panel}
     default_tab = "overview" if overview else "timeline" if timeline else "lap"
-    tabs = navigation(optional | {"overview": overview, "braking": braking}, default_tab)
+    tabs = navigation(built, default_tab)
+    body = "\n".join(panels.get(t.key) or plan.planned(t, prefix) for tools in plan.SECTIONS.values() for t in tools)
     head = _head(f"{s['name']} · {s['session_name']} · parc-ferme",
                  f"Telemetry and engineering debrief of the {s['year']} {s['name']} ({s['session_name'].lower()}): "
                  "every car's laps against distance, race pace by sector, the car model and its checks.",
                  prefix, plots=True)
     if systems_panel:
         css = f'<link rel="stylesheet" href="{_asset("systems.css", prefix)}">'
-        icon = ('<link rel="icon" href="data:image/svg+xml,'
-                '%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 8 8\'%3E'
-                '%3Cpath fill=\'%23ff1f1f\' d=\'M1 1h6v6H1z\'/%3E%3C/svg%3E">')
-        head = head.replace("</head>", css + icon + "</head>")
+        head = head.replace("</head>", css + "</head>")
     return f"""{head}<body>
+{site_bar(prefix, "races")}
 <header class="top grouped">
-  <a class="logo" href="{prefix}" aria-label="Parc fermé · home"><i></i>Parc fermé</a>
-  <div class="sess"><b><a href="{prefix}sessions.html#sessions" title="Change session">
+  <div class="sess"><b><a href="{prefix}#season" title="Change race">
     {s['year']} · {rnd}{e(place(s))} · {e(s['session_name'])} ▾</a></b>
     <span>{e(date_text(s['date']))} · {s['laps']} laps · {weather} · {podium}</span></div>
   {tabs}
 </header>
 <main>
-{overview}
-{lap_workspace(d)}
-{timeline}
-{stint_panel}
-{systems_panel}
-{state_panel}
-{pace_workspace(d)}
-{profile_panel}
-{car_workspace(d)}
-{cfd_workspace(prefix)}
-{health_workspace(d)}
-{braking}
+{body}
 </main>
 {_footer(d["code"])}
 <div class="tip" id="tip" hidden></div>
 <script id="data" type="application/json">{page_data(d)}</script>
 {f'<script src="{_asset("fuel.js", prefix)}"></script>' if state_panel else ""}
 {f'<script src="{_asset("stints.js", prefix)}"></script>' if stint_panel else ""}
-<script src="{_asset('car3d.js', prefix)}"></script>
+{f'<script src="{_asset("car3d.js", prefix)}"></script>' if systems_panel else ""}
 {f'<script src="{_asset("systems.js", prefix)}"></script>' if systems_panel else ""}
 {f'<script src="{_asset("timeline.js", prefix)}"></script>' if timeline else ""}
+<script src="{_asset('tabs.js', prefix)}"></script>
 <script src="{_asset('dash.js', prefix)}"></script>
 </body></html>
 """
+
+
+def _simple_page(title: str, description: str, prefix: str, current: str, body: str, scripts: tuple = ()) -> str:
+    """A page with no session behind it."""
+    loads = "".join(f'<script src="{_asset(name, prefix)}"></script>\n' for name in scripts)
+    return f"""{_head(f"{title} · parc-ferme", description, prefix)}<body>
+{site_bar(prefix, current)}
+{body}
+{_footer()}
+{loads}</body></html>
+"""
+
+
+def unbuilt_page(r: plan.Race) -> str:
+    """A race with no debrief yet: the same tabs as every other race, all of them planned."""
+    prefix = "../../"
+    panels = "\n".join(plan.planned(t, prefix, hidden=t.key != "forecast")
+                       for tools in plan.SECTIONS.values() for t in tools)
+    body = f"""<header class="top grouped">
+  <div class="sess"><b><a href="{prefix}#season" title="Change race">
+    {plan.YEAR} · R{r.round} · {e(r.circuit)} · Race ▾</a></b>
+    <span>{e(r.name)} · {e(date_text(r.date))} · Not built yet</span></div>
+  {navigation(set(), "forecast")}
+</header>
+<main>
+{panels}
+</main>"""
+    return _simple_page(r.name, f"What the debrief of the {plan.YEAR} {r.name} will hold. Not built yet.", prefix,
+                        "races", body, ("tabs.js", "pages.js"))
+
+
+def season_page() -> str:
+    first = plan.SEASON[0].key
+    tabs = "".join(_tab(t, first, False) for t in plan.SEASON)
+    panels = "\n".join(plan.planned(t, "../", hidden=t.key != first) for t in plan.SEASON)
+    body = f"""<header class="top grouped season">
+  <div class="sess"><b>{plan.YEAR} season</b><span>{len(plan.CALENDAR)} races</span></div>
+  <nav class="ws-tabs" role="tablist" aria-label="Season">{tabs}</nav>
+  <select id="workspacePicker" aria-label="Season"></select>
+</header>
+<main>
+{panels}
+</main>"""
+    return _simple_page(f"{plan.YEAR} season", "Season-wide results, teams, drivers and forecast scores.", "../",
+                        "season", body, ("tabs.js", "pages.js"))
+
+
+def car_page() -> str:
+    return _simple_page("The car in CFD", "A 2026 Formula 1 study car in 3D, with the air moving round it.", "../",
+                        "car", f'<main>\n<h1 class="sr">The car in CFD</h1>\n{cfd_workspace("../")}\n</main>',
+                        ("car3d.js", "cfd.js"))
+
+
+def model_page() -> str:
+    kinds = {"Built": "ok", "Built at Barcelona": "ok", "Planned": "later"}
+    rows = "".join(
+        f'<tr id="{s.key.lower()}"><th scope="row"><span>{s.key}</span>{e(s.name)}</th>'
+        f'<td><span class="step-status {kinds.get(s.status, "open")}">{e(s.status)}</span></td>'
+        f'<td>{e(s.builds)}</td><td>{e(s.test)}</td><td>{e(", ".join(plan.feeds(s.key)) or "—")}</td></tr>'
+        for s in plan.STEPS)
+    body = f"""<main class="steps">
+<h1>Steps and tests</h1>
+<p>The model is built in {len(plan.STEPS)} steps, S1 to S{len(plan.STEPS)}. Each has a test written before it runs.
+A step that misses its test ships with a note saying where the error is. The
+<a href="{REPO_URL}#roadmap">README</a> has each step in full.</p>
+<div class="tbl-wrap"><table><thead><tr><th>Step</th><th>Status</th><th>What it builds</th><th>Its test</th>
+<th>Fills</th></tr></thead><tbody>{rows}</tbody></table></div>
+</main>"""
+    return _simple_page("Steps and tests", "The 21 steps of the parc-ferme model, their tests and where each stands.",
+                        "../", "model", body)
 
 
 def featured(d):
@@ -832,6 +913,23 @@ def featured(d):
       <div class="feature-map">{race.track_svg(d)}</div>
     </div>
     <div class="podium">{''.join(podium)}</div></section>"""
+
+
+def season_grid(debriefs: list[dict]) -> str:
+    """All the season's races. The ones without a debrief are marked."""
+    built = {d["session"].get("round"): d for d in debriefs
+             if d["session"]["year"] == plan.YEAR and d["session"]["session_name"] == "Race"}
+    cells = []
+    for r in plan.CALENDAR:
+        d = built.get(r.round)
+        name, circuit, date = ((d["session"][k] for k in ("name", "circuit", "date")) if d
+                               else (r.name, r.circuit, r.date))
+        cells.append(f'<li><a class="race{"" if d else " off"}" href="{e(slug(d) if d else race_path(r))}/">'
+                     f'<span>R{r.round:02d} · {e(date_text(date))}</span><b>{e(name)}</b><small>{e(circuit)}'
+                     f'{"" if d else " · not built yet"}</small></a></li>')
+    done = sum(r.round in built for r in plan.CALENDAR)
+    return (f'<section id="season"><h2>{plan.YEAR} season <span>{len(plan.CALENDAR)} races · {done} built</span></h2>'
+            f'<ul>{"".join(cells)}</ul></section>')
 
 
 def index(debriefs: list[dict]) -> str:
@@ -859,10 +957,10 @@ def index(debriefs: list[dict]) -> str:
     head = _head("Parc fermé · Session archive", "Race results, telemetry, simulations and checks by circuit.", "")
     count = f'{len(ordered)} session{"" if len(ordered) == 1 else "s"}'
     return f"""{head}<body class="archive">
-<header class="top"><a class="logo" href="./"><i></i>Parc fermé</a>
-  <a href="#sessions">Sessions</a><a href="{REPO_URL}" class="repo-link">GitHub ↗</a></header>
+{site_bar("", "races")}
 <main>
 {featured(ordered[0]) if ordered else ""}
+{season_grid(debriefs)}
 <section id="sessions">
   <h2>Session archive <span id="resultCount" aria-live="polite">{count}</span></h2>
   <form class="filters" role="search">
@@ -931,6 +1029,13 @@ def write(out: Path, debriefs: list[dict]) -> list[Path]:
             for driver, traces in timeline["traces"].items():
                 (maps / f"{driver}.json").write_text(to_json(traces))
         written.append(path)
+    rounds = {d["session"].get("round") for d in debriefs
+              if d["session"]["year"] == plan.YEAR and d["session"]["session_name"] == "Race"}
+    extra = {race_path(r): unbuilt_page(r) for r in plan.CALENDAR if r.round not in rounds}
+    for name, text in (extra | {"season": season_page(), "car": car_page(), "model": model_page()}).items():
+        folder = out / name
+        folder.mkdir(parents=True)
+        (folder / "index.html").write_text(text)
     directory = index(debriefs)
     (out / "sessions.html").write_text(directory)
     (out / "index.html").write_text(directory)

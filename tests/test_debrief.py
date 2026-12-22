@@ -17,7 +17,7 @@ from parc_ferme.core.car import Car
 from parc_ferme.debrief import channels, summary, timeline
 from parc_ferme.debrief.build import SCHEMA, brake_comparison, to_json
 from parc_ferme.models import grip, pace
-from parc_ferme.site import render
+from parc_ferme.site import plan, render
 
 
 def _records(df):
@@ -224,7 +224,6 @@ def test_site_build_replaces_the_last_one(tmp_path, debrief):
     refs = re.findall(r'(?:href|src|data-src)="(\.\./[^"?]*)', pages[0].read_text())
     for ref in refs:
         assert (pages[0].parent / ref.split("#")[0]).resolve().exists(), ref
-    assert {"cfd-car.glb", "cfd-flow.webp"} <= {ref.rsplit("/", 1)[-1] for ref in refs}
     assert 'href="2026/03-test-grand-prix-race/"' in (tmp_path / "index.html").read_text()
     assert json.loads((pages[0].parent / "debrief.json").read_text())["session"]["name"] == "Test Grand Prix"
 
@@ -244,7 +243,7 @@ def test_session_archive_and_race_overview(tmp_path, debrief):
     html = pages[1].read_text()
     assert 'data-ws="overview" aria-selected="true"' in html
     assert html.count('class="rubber HARD"') == 2 and "raceLap=4" in html
-    assert 'data-ws="overview"' not in pages[0].read_text() and 'data-ws="systems"' not in html
+    assert _planned(pages[0].read_text(), "overview") and _planned(html, "systems")
     for doc in (html, archive):
         parsed = _Checker()
         parsed.feed(doc)
@@ -261,18 +260,108 @@ def test_site_build_leaves_a_directory_that_is_not_a_site_alone(tmp_path, debrie
     assert (tmp_path / "notes.txt").read_text() == "keep"
 
 
-def test_cfd_tab_sits_under_simulation_with_its_credit(debrief):
-    html = render.page(debrief)
-    tab = re.search(r'<button role="tab" data-ws="cfd"[^>]*>', html)
-    assert tab and 'data-group="Simulation"' in tab.group(0)
-    assert html.index('data-ws="car"') < html.index('data-ws="cfd"') < html.index('data-ws="health"')
-    assert 'id="ws-cfd" hidden' in html
-    assert all(s in html for s in ('href="https://doi.org/10.5281/zenodo.23604411"', "CC BY 4.0",
-                                   "not used by the lap model"))
+def _planned(html, key):
+    """Whether a tab is listed as not built yet, with a panel that says so and nothing else behind it."""
+    tab = re.search(rf'<button role="tab" data-ws="{key}"[^>]*>', html).group(0)
+    panel = re.search(rf'<section class="ws([^"]*)" id="ws-{key}"', html).group(1)
+    assert ("data-planned" in tab) == ("planned" in panel) and html.count(f'id="ws-{key}"') == 1
+    return "data-planned" in tab
 
 
-def test_cfd_tab_credits_our_run_apart_from_the_study_without_a_warning(debrief):
+def test_every_race_page_has_the_same_tabs_in_the_same_order(tmp_path, debrief):
+    built, = render.write(tmp_path, [debrief])
+    unbuilt = tmp_path / "2026" / "01-australian-grand-prix-race" / "index.html"
+    want = [key for tools in plan.SECTIONS.values() for key, *_ in tools]
+    assert len(want) == 18 and list(plan.SECTIONS) == ["Weekend", "Race", "Telemetry", "Simulation", "Validation"]
+    for html in (built.read_text(), unbuilt.read_text()):
+        assert re.findall(r'role="tab" data-ws="(\w+)"', html) == want
+        parsed = _Checker()
+        parsed.feed(html)
+        assert not parsed.errors and not parsed.stack
+    html = built.read_text()
+    assert [k for k in want if not _planned(html, k)] == ["pace", "lap", "car", "health"]
+    assert 'data-ws="lap" aria-selected="true"' in html
+    # a tab with nothing behind it says what it will show, the step it waits for and the test, and draws nothing
+    start = html.index('id="ws-qualifying"')
+    panel = html[start:html.index("</section>", start)]
+    assert "S14" in panel and "final practice" in panel and "<svg" not in panel
+    page = unbuilt.read_text()
+    assert all(_planned(page, k) for k in want) and "Not built yet" in page and 'id="data"' not in page
+    assert 'data-ws="forecast" aria-selected="true"' in page and "dash.js" not in page
+
+
+def test_site_pages_are_linked_from_every_page(tmp_path, debrief):
+    built, = render.write(tmp_path, [debrief])
+    pages = {"races": tmp_path / "index.html", "season": tmp_path / "season/index.html",
+             "car": tmp_path / "car/index.html", "model": tmp_path / "model/index.html", "race": built}
+    for name, path in pages.items():
+        html = path.read_text()
+        parsed = _Checker()
+        parsed.feed(html)
+        assert not parsed.errors and not parsed.stack, name
+        bar = html[html.index('<nav class="site"'):html.index("</nav>")]
+        links = dict(re.findall(r'<a data-page="(\w+)" href="([^"]+)"', bar))
+        assert list(links) == ["races", "season", "car", "model"]
+        for target, href in links.items():
+            assert (path.parent / href).resolve() == pages[target].parent.resolve()
+        current = re.findall(r'<a data-page="(\w+)"[^>]*aria-current="page"', bar)
+        assert current == ["races" if name == "race" else name]
+        assert '<link rel="icon"' in html
+        for ref in re.findall(r'(?:href|src|data-src)="((?:\.\./)*assets/[^"?]*)', html):
+            assert (path.parent / ref).resolve().exists(), ref
+    season = pages["season"].read_text()
+    assert re.findall(r'data-ws="(\w+)"', season) == ["stats", "teams", "drivers", "scores"]
+    assert all(_planned(season, k) for k in ("stats", "teams", "drivers", "scores"))
+
+
+def test_races_grid_lists_the_whole_season_once(debrief):
+    html = render.index([debrief])
+    grid = html[html.index('id="season"'):html.index('id="sessions"')]
+    assert len(plan.CALENDAR) == 23 and [r.round for r in plan.CALENDAR] == list(range(1, 24))
+    assert [r.date for r in plan.CALENDAR] == sorted(r.date for r in plan.CALENDAR)
+    links = re.findall(r'<a class="([^"]*)" href="([^"]+)"', grid)
+    assert len(links) == 23
+    # the test session is round 3, so its own page stands in for the calendar's
+    assert [href for cls, href in links if "off" not in cls] == ["2026/03-test-grand-prix-race/"]
+    assert "23 races" in grid and "1 built" in grid
+
+
+def test_steps_match_the_readme_roadmap():
+    readme = (render.STATIC.parents[3] / "README.md").read_text()
+    assert [s.key for s in plan.STEPS] == [f"S{n}" for n in range(1, 22)]
+    roadmap = dict(re.findall(r"^\| (S\d+) \| \**([^|*]+?)\** \|", readme[readme.index("## Roadmap"):
+                                                                    readme.index("The table below records")], re.M))
+    assert list(roadmap) == [f"S{n}" for n in range(9, 22)]
+    for s in plan.STEPS:
+        assert s.key not in roadmap or s.name == roadmap[s.key].split(",")[0], s.key
+    known = {s.key for s in plan.STEPS}
+    tabs = [t for group in (*plan.SECTIONS.values(), plan.SEASON) for t in group]
+    assert all(set(t.steps) <= known for t in tabs)
+    assert not re.search(r"\b24 (?:races|circuits|weekends)|all 24", readme)
+    html = render.model_page()
+    assert all(f'id="{s.key.lower()}"' in html for s in plan.STEPS)
+
+
+def test_optimal_lap_results_have_their_own_tab(debrief, monkeypatch):
+    assert _planned(render.page(debrief), "optimal")
+    monkeypatch.setattr(render.profiles, "energy_lap_panel", lambda d: '<div class="card">energy lap</div>')
     html = render.page(debrief)
+    assert not _planned(html, "optimal")
+    assert html.index('id="ws-optimal"') < html.index("energy lap") < html.index('id="ws-health"')
+    assert "energy lap" not in render.car_workspace(debrief)
+
+
+def test_cfd_has_one_page_and_old_links_reach_it(debrief):
+    race, car = render.page(debrief), render.car_page()
+    assert 'data-ws="cfd"' not in race and 'id="ws-cfd"' not in race and "car3d.js" not in race
+    assert 'id="ws-cfd"' in car and 'id="cfdStage"' in car and car.index("car3d.js") < car.index("cfd.js")
+    assert "=== 'cfd'" in (render.STATIC / "dash.js").read_text()
+    assert all(s in car for s in ('href="https://doi.org/10.5281/zenodo.23604411"', "CC BY 4.0",
+                                  "not used by the lap model"))
+
+
+def test_cfd_page_credits_our_run_apart_from_the_study_without_a_warning():
+    html = render.car_page()
     start = html.index('id="ws-cfd"')
     tab = " ".join(html[start:html.index("</section>", start)].split())
     key, credit = tab[tab.index('id="cfdKey"'):].split('class="cfd-credit"')
@@ -334,7 +423,7 @@ def _air_and_script():
     return at.reshape(-1, 2), np.asarray(picture)[..., 3], SimpleNamespace(**numbers)
 
 
-def test_cfd_streaks_move_at_the_speed_the_run_gave_the_air(debrief):
+def test_cfd_streaks_move_at_the_speed_the_run_gave_the_air():
     at, _, script = _air_and_script()
     with np.load(LINES) as run:
         points, ends = run["points"] / GRAIN, np.cumsum(run["count"])
@@ -346,7 +435,7 @@ def test_cfd_streaks_move_at_the_speed_the_run_gave_the_air(debrief):
     assert streaks[outer] == pytest.approx(crossing[outer], rel=.02)
     assert streaks.max() > 1.5 * crossing.max()  # air slowed behind the car takes longer
     assert not at[first, 1].any()  # every line starts upstream, so the wind reaches them all at once
-    assert f"{script.SLOWER:.0f} times slower" in render.page(debrief)
+    assert f"{script.SLOWER:.0f} times slower" in render.car_page()
 
 
 def test_cfd_wind_arrives_then_streaks_and_still_lines_are_solid():
@@ -453,7 +542,7 @@ def test_barcelona_workspace_publishes_scores_and_links_driver_replays(debrief):
     assert "<table" not in overview
     assert all(marker in analytics for marker in ("<details><summary>", "brakeRows", "phaseRows", "0.123"))
     assert _embedded(html)["barcelona"] == {k: dataset[k] for k in ("sets", "replays")}
-    assert 'data-ws="stint"' not in render.page(debrief)
+    assert _planned(render.page(debrief), "stint")
     dataset["trends"] = {code: {44: {"grip_loss_pct": .55, "peak_mj": 1.65, "finish_mj": .69}}}
     html = render.page(debrief | {"barcelona": dataset, "timeline": {"drivers": {code: []}}})
     assert all(marker in html for marker in ("wearPlot", "heatPlot", "Estimated", "Simulated"))
@@ -494,8 +583,9 @@ def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
     html = render.page(d)
     assert all(v in html for v in ('data-ws="systems"', 'id="sysCar"', 'id="sysAx"', 'id="sysScenario"',
                                    'systems.js', "Known error", "7.1"))
-    # the 3D car shares the CFD tab's model, and says which wheel colours have no model behind them
-    model = re.search(r'id="cfdStage" data-src="([^"]+)"', html).group(1)
+    # the 3D car shares the Car page's model, and says which wheel colours have no model behind them
+    model = "../" + re.search(r'id="cfdStage" data-src="([^"]+)"', render.car_page()).group(1)
+    assert 'href="../../car/"' in html
     assert f'id="sysCar3d" data-src="{model}"' in html and html.index("car3d.js") < html.index("systems.js?")
     assert "Tyre and rear brake heat: not modelled" in html
     parsed = _Checker()
@@ -509,7 +599,7 @@ def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
     assert json.loads((path.parent / "fuel" / f"{code}.json").read_text()) == []
     for key in ("audit", "effect_audit"):
         fit[key]["passed"] = False
-        assert "ws-systems" not in render.page(d) and "systems" not in _embedded(render.page(d))
+        assert _planned(render.page(d), "systems") and "systems" not in _embedded(render.page(d))
         path, = render.write(tmp_path, [d])
         assert not (path.parent / "systems").exists()
         assert not (path.parent / "fuel").exists()

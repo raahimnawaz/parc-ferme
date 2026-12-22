@@ -1,9 +1,18 @@
 /* Archive and race overview share the scale, track geometry and team colours of the debrief. */
-.archive .top { align-items:stretch; height:54px; flex-wrap:nowrap; }
-.archive .top a { display:flex; align-items:center; text-decoration:none; }
-.archive .top a:not(.logo) { padding:0 22px; color:#d2d4d8; }
-.archive .top .repo-link { margin-left:auto; }
-.archive .top a:hover, .archive main a:hover { color:white; }
+.archive main a:hover { color:white; }
+#season { padding:36px var(--gutter) 0; scroll-margin-top:0; }
+#season h2 { font-size:24px; }
+#season h2 span { margin-left:14px; font-size:14px; letter-spacing:0; color:#a3a6ae; }
+#season ul { list-style:none; margin:20px 0 0; padding:0; display:grid; gap:1px;
+  grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+#season .race { display:block; height:100%; padding:13px 14px 14px; border:1px solid #35383c; text-decoration:none; color:#c9ced2; }
+#season .race:hover { background:#0d0f11; }
+#season .race.off { border-color:#1d1f21; }
+#season .race.off::before { float:right; margin:4px 0 0 8px; color:#929292; }
+#season .race span { display:block; font:300 11px var(--data); font-stretch:87.5%; color:#a3a6ae; }
+#season .race b { display:block; margin:7px 0 2px; font-weight:400; font-size:16px; line-height:1.25; color:white; }
+#season .race.off b { color:#a9acb0; }
+#season .race small { font-size:13px; color:#929599; }
 .archive main, #ws-overview, .study { --gutter:clamp(18px,4vw,68px); max-width:1550px; margin:auto; }
 .archive main { min-height:calc(100vh - 150px); }
 .archive h1, #ws-overview h1, .study h1, .archive h2, #ws-overview h2, .study h2 {
@@ -95,9 +104,10 @@ a.event-row:hover, .classification tr:hover td { background:#0d0f11; }
   .classification tr>:last-child { width:36%; }
 }
 @media(max-width:760px) {
-  .archive .top, .archive .logo { height:45px; }
-  .archive .logo { font-size:13px; letter-spacing:.13em; padding:0 12px; }
-  .archive .top a:not(.logo) { padding:0 10px; font-size:12px; }
+  #season { padding-top:24px; }
+  #season h2 { font-size:21px; }
+  #season ul { grid-template-columns:1fr 1fr; }
+  #season .race { padding:10px; } #season .race b { font-size:14px; } #season .race small { font-size:12px; }
   .feature-main { grid-template-columns:1fr; gap:16px; padding-block:24px; }
   .feature-map .circuit { height:135px; }
   .feature-actions { margin-top:20px; gap:20px; }

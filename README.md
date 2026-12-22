@@ -126,7 +126,7 @@ The race-conditions replay adds corner gaps, lap-start air temperature, pressure
 ## Roadmap
 
 The end goal is a forecast of every 2026 race weekend, built from public data and scored after the race. The
-plan below takes the model from one circuit (Barcelona) to all 24. Each step has a test written before it runs.
+plan below takes the model from one circuit (Barcelona) to all 23. Each step has a test written before it runs.
 A step that misses its test ships with a known-error note. Outside work to read first: [references](docs/references.md).
 Live status: [project board](https://github.com/users/raahimnawaz/projects/3).
 
@@ -141,14 +141,14 @@ The plan continues the S numbering, in build order since 21 December. S11, S17, 
 | S9 | Energy-optimal lap, finish at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior, which waits for [a car that can supply it](#aero-cfd-map-parked) | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
 | S10 | Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Per circuit: active-aero zones, track outline, elevation and widths. Per weekend: Pirelli compounds (C-numbers) and minimum pressures, and the FIA's energy limits, engine-part use and penalties. Drops laps with car damage | Each circuit passes the track checks and the synthetic S9 test before its laps count |
 | S11 | Weather | Air and track temperature, air density, wind on each straight, rain and the drying line, cloud cover, heat, sand on track, calibrated on past weather (ERA5, from Google Earth Engine) | Each effect is checked on sessions where it varied |
-| S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 24, with drag within 0.05 m² |
+| S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 23, with drag within 0.05 m² |
 | S13 | Tyre temperature | A simplified Farroni thermal model, tested on synthetic laps first to find which of its parameters public telemetry can recover. Feeds S14 and S16 | The parameters it keeps are recovered on synthetic laps within a stated error |
 | S14 | Qualifying | Per driver: fuel, tyre preparation, battery charge, track evolution, tyre and brake temperature per corner, tyre pressure, kerb use, wind, wheel inertia, and each driver's line and braking | Predicts qualifying order and gaps from practice better than "same as FP3" on circuits left out |
 | S15 | Detailed lap model | The MPCC car on qualifying laps at every circuit, with pitch and heave | Beats the quasi-steady model on sector speeds at circuits left out, or it stays a reference only |
 | S16 | Race pace | Tyre wear driven by per-corner tyre work and temperature, graining and blistering, fuel burn, traffic and dirty air, the race battery policy, driver heat at hot races | Forecasts race stints from practice long runs, and its 80% bands hold about 80% of stints |
 | S17 | Wet running | Intermediate and wet tyres, grip in the wet, and the switch between tyres | Wet stints and crossover laps from 2026 races |
 | S18 | Brake load index and anomalies | Braking energy per zone and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
-| S19 | Race weekend forecast | Strategy and battery use as driver choices, tyre allocation, pit loss, safety cars and red flags, reliability and penalties, starts, team orders, sprints. Thousands of simulated races, with a small statistical correction last | A backtest of all 24 weekends beats grid order and is calibrated against bookmaker odds |
+| S19 | Race weekend forecast | Strategy and battery use as driver choices, tyre allocation, pit loss, safety cars and red flags, reliability and penalties, starts, team orders, sprints. Thousands of simulated races, with a small statistical correction last | A backtest of all 23 weekends beats grid order and is calibrated against bookmaker odds |
 | S20 | Race-morning weather | GFS forecasts from Google Earth Engine fed into S19 | Beats the session weather assumed without it on 2026 race mornings |
 | S21 | Forward simulation | S19 published before each race, stored with its model version and inputs, run automatically after qualifying and on race morning | Published before the race, scored after |
 
@@ -224,7 +224,7 @@ the lap model read its drag and downforce from the results. It was parked on 21 
 - **It would hardly change the lap.** Let downforce vary by up to 40% with speed, and drag by half as much, then
   refit the car to the same corner speeds: the Barcelona lap moves by 0.03 s at most. Straight-mode drag matters far
   more. Each 0.1 m² is worth 0.3 s a lap, and the median 95% interval on a car's drag is 0.60 m² wide.
-- **The car at hand can't supply it.** In the files of the study on the CFD tab, a strip half a metre wide down the
+- **The car at hand can't supply it.** In the files of the study on the Car page, a strip half a metre wide down the
   middle of the floor sits up to 10 mm below the road, so no air passes under it. In our own run that car makes
   0.54 m² of downforce, against 2.4 m² for the fitted field car. It also has no straight-mode rear wing.
 
@@ -256,14 +256,17 @@ improves apex-forecast's walk-forward ranked probability score.
 
 ## The debrief site
 
-The [site layout](docs/site-layout.md) groups each session’s available tools under Race, Telemetry,
-Simulation and Validation. Search the archive by event or circuit, or filter by season and session type.
+The [site layout](docs/site-layout.md) has four site-wide pages (Races, Season, Car and Model) and one page per race.
+Every race page lists the same 18 tabs under Weekend, Race, Telemetry, Simulation and Validation. Tabs that aren't
+built yet are dimmed and say which roadmap step they wait for. Search the archive by event or circuit, or filter by
+season and session type.
 The race overview links to every driver and each recorded tyre stint. Fuel, track position and Car systems
 traces load by driver.
 
 `parc-ferme debrief` builds a telemetry workstation for a session in the manner of the tools teams use (ATLAS,
 MoTeC): channels against distance, with the detail a click away. It goes into `_site/` from one JSON document
-(`debrief.json`, published beside the page) that records every number, check and channel and the code version.
+(`debrief.json`) that records every number, check and channel and the code version. It stays out of the published site:
+no page loads it, and it is half of each race's size.
 
 | Workspace | |
 |---|---|
@@ -275,14 +278,15 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 | Car systems (Barcelona) | Play or scrub one real lap across the car, acceleration plot, track and four panels. The car is in 3D, its tyres coloured by load and its front wheels by brake heat, with a flat drawing one click away. Both S5 audits must pass. Bands show estimated wheel loads, whole-car grip and front-disc energy, with missed checks beside each panel. Dashed battery traces show the replay strategy. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
-| CFD | The car from Massimiliano Toffoli's 2026 OpenFOAM study in 3D. Flow adds the air moving round the whole car, 40 times slower than real, blue where it is slow and red where it is fast. That air comes from a smaller run of the same case made for this page: body drag is 4% above the study's, body lift 7% below, and airbox pressure less than half. Pause the air, drag to turn the car, scroll to zoom or pick one of six views. For display only: the lap model doesn't use it. |
+| Optimal lap (Barcelona) | The energy-optimal lap against the speed-gated rule, with fuel and tyre-age variants, and the grip envelope's corner speeds. |
+| Car (site-wide page) | The car from Massimiliano Toffoli's 2026 OpenFOAM study in 3D. Flow adds the air moving round the whole car, 40 times slower than real, blue where it is slow and red where it is fast. That air comes from a smaller run of the same case made for this page: body drag is 4% above the study's, body lift 7% below, and airbox pressure less than half. Pause the air, drag to turn the car, scroll to zoom or pick one of six views. For display only: the lap model doesn't use it. |
 | Fuel & acceleration | Select a driver's full race, tyre stint or custom lap range to see cumulative fuel and lap-average burn rate. Open a lap for one-second rates, the mass-only time gain and signed acceleration. Dark dashed G curves join short gaps, constrained by the measured speed change. |
 | Model health | Data checks, interval coverage for grip and race pace, and whether the session resolves each quantity, drag included. The Energy and drag card compares independent and linked laps, with bench coverage and exit-speed error on held-out blocks. |
 
 The page is static HTML, CSS and JavaScript. Traces are drawn with [uPlot](https://github.com/leeoniya/uPlot)
 (MIT), loaded from a pinned CDN build with an integrity hash. The 3D car's viewer,
-[model-viewer](https://github.com/google/model-viewer) (Apache-2.0), loads the same way the first time the CFD or Car
-systems tab opens.
+[model-viewer](https://github.com/google/model-viewer) (Apache-2.0), loads the same way on the Car page and the first
+time the Car systems tab opens.
 `parc-ferme publish` pushes the site to the `gh-pages`
 branch, which GitHub Pages serves. It refuses if the code or any page isn't built from a commit. Rebuilding after
 each session isn't automated yet. Another circuit needs its straight-mode zones, a source of track widths and a name
@@ -325,7 +329,7 @@ Preview the site with `python -m http.server -d _site`.
 | Circuit info (the F1 timing feed's companion service) | Corner numbers and positions, marshal sectors, pit loss, track outline. |
 | [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) | Track centreline and width. LGPL-3.0; downloaded at ingest, not redistributed. |
 | [Jolpica](https://github.com/jolpica/jolpica-f1) | Official classification, grid after penalties, retirement reasons. |
-| [Toffoli (2026), Zenodo](https://doi.org/10.5281/zenodo.23604411) | The 3D car and the CFD tab's fallback picture, from the study's sample case. CC BY 4.0. `scripts/cfd_run.py` runs the air round it in OpenFOAM v2606, and `scripts/cfd_car.py` builds the model from the mirrored half-car surfaces and that air. The results are committed. |
+| [Toffoli (2026), Zenodo](https://doi.org/10.5281/zenodo.23604411) | The 3D car and the Car page's fallback picture, from the study's sample case. CC BY 4.0. `scripts/cfd_run.py` runs the air round it in OpenFOAM v2606, and `scripts/cfd_car.py` builds the model from the mirrored half-car surfaces and that air. The results are committed. |
 
 Everything is cached under `data/` (not committed) so a session loads offline after one ingest.
 

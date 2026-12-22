@@ -22,7 +22,10 @@
   // ---------- state in the URL ----------
   function readHash() {
     const p = new URLSearchParams(location.hash.slice(1));
-    state.ws = views.some(b=>b.dataset.ws===p.get('ws')) ? p.get('ws') : landing;
+    // The CFD tab moved to its own page. Links made before that still work.
+    if (p.get('ws') === 'cfd') location.replace($('.site [data-page="car"]').href);
+    state.ws = tabs.has(p.get('ws')) ? p.get('ws') : landing;
+    if (planned(state.ws)) return;
     if (state.ws === 'systems') {
       if (D.systems.drivers.includes(p.get('driver'))) systems.driver = p.get('driver');
       systems.lap = p.get('lap') === 'fastest' ? 'fastest' : 'typical';
@@ -42,7 +45,7 @@
     state.model = [...($('#simModel')?.options || [])].some(o => o.value === p.get('model')) ? p.get('model') : 'race';
   }
   function writeHash() {
-    if (state.ws === 'overview' || state.ws === 'braking') {
+    if (planned(state.ws) || ['overview', 'braking', 'optimal'].includes(state.ws)) {
       history.replaceState(null, '', '#ws='+state.ws);
       return;
     }
@@ -483,33 +486,11 @@
   const drawTimeline = D.timeline ? createRaceTimeline(D, {select:selectRaceLap, escape:esc,
     viewBox:mapEl.getAttribute('viewBox'), outline:fullPath}) : null;
 
-  // The server lists the sections and views supported by this session.
-  const views = $$('.ws-tabs button'), sections = $$('.sections button');
-  const picker = $('#workspacePicker'), remembered = new Map();
-  for (const section of sections) {
-    const key = section.dataset.group;
-    remembered.set(key, views.find(view => view.dataset.group === key));
-    section.onclick = () => remembered.get(key).click();
-  }
-  picker.onchange = () => views.find(view => view.dataset.ws === picker.value).click();
-  function setSection(ws) {
-    const active = views.find(view => view.dataset.ws === ws);
-    const group = active.dataset.group;
-    remembered.set(group, active);
-    sections.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
-    for (const view of views) {
-      view.hidden = view.dataset.group !== group;
-      view.setAttribute('aria-selected', String(view === active));
-    }
-    picker.replaceChildren(...views.filter(view => !view.hidden).map(view => new Option(view.textContent, view.dataset.ws)));
-    picker.value = ws;
-    const tabs = $('.ws-tabs');
-    tabs.scrollLeft += active.getBoundingClientRect().left - tabs.getBoundingClientRect().left
-      - (tabs.clientWidth - active.offsetWidth)/2;
-  }
+  const tabs = createTabs(), planned = key => tabs.planned(key);
 
   function shareSelection() {
     // Only Car systems has a real lap number in both modes. Typical in Lap analysis is an aggregate.
+    if (planned(state.ws)) return;
     const driver = state.ws === 'systems' ? systems.driver : state.ws === 'timeline' ? state.driver :
       state.ws === 'lap' ? state.a : state.ws === 'state' ? $('#s5-driver').value :
       state.ws === 'stint' ? $('#stintDriver').value : null;
@@ -537,8 +518,13 @@
     const fromLap = state.ws === 'lap';
     const fromSystems = state.ws === 'systems';
     state.ws = ws;
-    setSection(ws);
+    tabs.select(ws);
     $$('.ws').forEach(s => { s.hidden = s.id !== 'ws-' + ws; });
+    if (planned(ws)) {
+      drawSystems?.stop();
+      writeHash();
+      return;
+    }
     if (ws === 'timeline') drawTimeline(state.driver, state.raceLap);
     if (ws === 'stint') drawStints(state.driver, fromTimeline ? state.raceLap : null);
     if (ws === 'systems') {
@@ -547,7 +533,6 @@
         fromTimeline ? state.raceLap : null);
     } else drawSystems?.stop();
     if (ws === 'state') drawState(state.driver);
-    if (ws === 'cfd') showCfd();
     if (ws === 'lap') {
       if (fromSystems) {
         state.ref = drawSystems.distance();
@@ -568,51 +553,6 @@
     showWs(b.dataset.ws);
     window.scrollTo(0,0);
   }));
-
-  // ---------- CFD: the study's car, loaded the first time the tab opens ----------
-  // The scene's light lifts these greys to white without losing the car's shape.
-  const WHITE_CAR = { body: '#a6abb1', wings: '#a6abb1', suspension: '#34373c', 'wheel-front': '#4a4e55',
-    'wheel-rear': '#4a4e55', 'tyre-FL': '#2b2e33', 'tyre-FR': '#2b2e33', 'tyre-RL': '#2b2e33', 'tyre-RR': '#2b2e33' };
-  let cfd = null;
-  function showCfd() {
-    if (cfd) return;
-    const stage = $('#cfdStage'), status = $('#cfdStatus'), render = $('#cfdRender');
-    const cams = $$('#cfdCams button'), modes = $$('[data-cfd-view]');
-    cfd = createCar3d(stage, { view: 'overview', alt: '3D model of the car from the study',
-      status: text => { status.textContent = text; },
-      turned: () => cams.forEach(b => b.classList.remove('on')),
-      failed: reason => {
-        [...modes, ...cams].forEach(b => { b.disabled = true; });
-        status.textContent = `${reason} Showing the study’s flow render instead.`;
-        render.src = render.dataset.src;
-        render.hidden = false;
-        stage.hidden = $('#cfdKey').hidden = true;
-      } });
-    modes.forEach(b => { b.onclick = () => {
-      const flow = b.dataset.cfdView === 'flow';
-      modes.forEach(x => x.classList.toggle('on', x === b));
-      $('#cfdKey').hidden = !flow;
-      cfd.element.alt = '3D model of the car from the study' + (flow ? ', with air flowing round it' : '');
-      cfd.paint(flow ? WHITE_CAR : {});
-      cfd.air(flow);
-    }; });
-    cams.forEach(b => { b.onclick = () => {
-      cams.forEach(x => x.classList.toggle('on', x === b));
-      cfd.aim(b.dataset.cam);
-    }; });
-    // The air moves, unless the visitor's system asks for less motion.
-    const play = $('#cfdPlay');
-    let blowing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const blow = () => {
-      play.textContent = blowing ? 'Ⅱ Pause' : '▶ Play';
-      cfd.blow(blowing);
-    };
-    play.onclick = () => {
-      blowing = !blowing;
-      blow();
-    };
-    blow();
-  }
 
   // ---------- render ----------
   function render() {

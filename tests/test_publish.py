@@ -39,7 +39,7 @@ def test_publish_puts_the_site_on_its_own_branch(repo):
     work, remote, site = repo
     commit = publish(site, work)
     files = git(remote, "ls-tree", "-r", "--name-only", "gh-pages").splitlines()
-    assert set(files) == {".nojekyll", "index.html", "2026/01-test-race/index.html", "2026/01-test-race/debrief.json"}
+    assert set(files) == {".nojekyll", "index.html", "2026/01-test-race/index.html"}
     assert git(remote, "rev-parse", "gh-pages") == commit
     assert git(work, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 

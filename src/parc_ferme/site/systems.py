@@ -35,8 +35,9 @@ def _checks(data, grip):
     return f'<details><summary>{summary}</summary>{"".join(parts)}</details>'
 
 
-def workspace(d, car_model=""):
-    """The Car systems tab. `car_model` holds the attributes that tell car3d.js where the 3D car is."""
+def workspace(d, car_model="", car_page=""):
+    """The Car systems tab. `car_model` holds the attributes that tell car3d.js where the 3D car is, and `car_page` is
+    the page that credits it."""
     if not shows(d):
         return ""
     data = d["systems"]
@@ -89,7 +90,7 @@ def workspace(d, car_model=""):
           <div class="sys-key"><span>Tyre load <i></i> 0–8 kN</span><span>Front brake heat <i></i> 0–2.5 MJ</span>
             <span>Tyre and rear brake heat: not modelled</span>
             <span id="sysCarCredit" hidden>Car shape: Toffoli 2026, CC BY 4.0, adapted. <a class="link"
-              href="#ws=cfd">Source</a></span></div>
+              href="{car_page}">Source</a></span></div>
         </div>
         <div class="card" id="sysReadouts"></div>
       </div>

@@ -118,7 +118,7 @@ A top-down car that plays through the lap or follows a scrubber. At the cursor:
 - the track map with the car's position, coloured by a channel of your choice: speed, gear, braking, grip used or
   disc heat.
 
-The car opens in 3D, using the CFD tab's model from Toffoli's 2026 study (CC BY 4.0). It shows the same values as the
+The car opens in 3D, using the Car page's model from Toffoli's 2026 study (CC BY 4.0). It shows the same values as the
 flat drawing: tyres by load, front wheels by brake heat, rear wheels grey. **Flat** switches back, and stands in where
 the browser has no WebGL 2. Tyre heat has no model yet, so no colour shows it (see [Later](#later)).
 

@@ -203,7 +203,7 @@ predicted with each refitted car moved by 0.18 s at most, and its misfit stayed 
 doesn't say whether the shape of a drag curve would help S9 separate drag from engine power. It also covers only two
 circuits with corners up to 211 km/h, and downforce matters more in faster ones.
 
-**The car.** The study on the CFD tab shares its case files, but its car can't supply a map. The road is at height zero,
+**The car.** The study on the Car page shares its case files, but its car can't supply a map. The road is at height zero,
 the tyres touch it, and the middle of the floor sits up to 10 mm below it, in a strip up to 0.5 m wide and 2.8 m long.
 No air passes under that strip. Our 2.1-million-cell run of the car gives 0.96 m² of drag and 0.54 m² of downforce,
 which would make the lap 7 s slower. There is one rear wing, so no straight mode.
