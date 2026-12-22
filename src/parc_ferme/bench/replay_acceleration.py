@@ -19,7 +19,62 @@ from ..sim.barcelona_backtest import split_laps
 from ..sim.race_conditions import load_inputs
 
 
-def constrained_motion(clock, speed, query, duration, replay, *, offset=0.):
+def onset_shift(clock, speed, brake, distance, replay, *, offset=0., method="loss"):
+    """Locally align the acceleration prior with rising brake edges on the *visible* clock.
+
+    Distances here are fractions of a lap. The switch brackets a start, not an exact
+    timestamp. Search that bracket for the prior that reproduces the measured speed loss.
+    The midpoint arm tests the value of the switch alone. No matching through dropouts.
+    """
+    if method not in ("midpoint", "loss"):
+        raise ValueError("Unknown onset method")
+    tr = replay.trace
+    length = tr.path_step_m.sum()
+    x = tr.driven_distance_m.to_numpy()/length
+    br = tr.brake.to_numpy()
+    starts = np.flatnonzero((br[:-1] < 50) & (br[1:] >= 50))
+    sim = .5*(x[starts]+x[starts+1])-offset
+    edge = np.flatnonzero((brake[:-1] < 50) & (brake[1:] >= 50)
+                          & (np.diff(clock) <= state.MAX_GAP_S) & (np.diff(distance) > 0))
+    if not len(sim) or not len(edge):
+        return np.array([]), np.array([])
+    left, right = distance[edge], distance[edge+1]
+    centre = (left+right)/2
+    delta = np.abs(centre[:, None]-sim)
+    nearest = delta.argmin(axis=1)
+    # Require mutual nearest neighbours, within 40 m. Never pair one event twice.
+    ok = (delta.argmin(axis=0)[nearest] == np.arange(len(edge))) & (delta.min(axis=1)*length <= 40)
+    target = sim[nearest[ok]]
+    if method == "midpoint" or not ok.any():
+        return centre[ok], target-centre[ok]
+    left, right, edge = left[ok], right[ok], edge[ok]
+    candidates = left[:, None]+(right-left)[:, None]*np.linspace(0., 1., 33)
+    cells = left[:, None]+(right-left)[:, None]*(np.arange(16)+.5)/16
+    shift = target[:, None]-candidates
+    ax = longitudinal_g(replay, cells[:, None, :]+offset+shift[:, :, None])
+    measured = np.diff(speed)[edge]/np.diff(clock)[edge]/(3.6*G)
+    error = np.abs(ax.mean(axis=2)-measured[:, None])
+    # In a flat part of the profile, prefer the smallest shift among tied candidates.
+    k = np.argmin(error+1e-6*np.abs(shift), axis=1)
+    onset = candidates[np.arange(len(edge)), k]
+    return onset, target-onset
+
+
+def local_shift(fraction, onset, shift, length):
+    """Apply the full shift within 30 m, tapering to zero by 120 m or halfway to the next edge."""
+    if not len(onset):
+        return np.zeros_like(fraction)
+    gaps = np.diff(onset)*length
+    width = np.minimum(120., .5*np.minimum(np.r_[np.inf, gaps], np.r_[gaps, np.inf]))
+    # Limit the slope of the warp so it cannot reverse the replay clock.
+    plateau = np.minimum(30., width/3)
+    scale = np.maximum(width-plateau, 1e-9)
+    amplitude = np.clip(shift, -.9*scale/length, .9*scale/length)
+    i = np.searchsorted((onset[:-1]+onset[1:])/2, fraction)
+    return amplitude[i]*np.clip((width[i]-np.abs(fraction-onset[i])*length)/scale[i], 0., 1.)
+
+
+def constrained_motion(clock, speed, query, duration, replay, *, offset=0., alignment=None):
     """Return linear motion and the zero-integral replay correction at each query time.
 
     The prior is piecewise constant in 16 subintervals. Subtracting its mean from
@@ -35,7 +90,11 @@ def constrained_motion(clock, speed, query, duration, replay, *, offset=0.):
     valid = (u >= 0) & (u <= 1) & (step <= state.MAX_GAP_S)
     n = 16
     mid = clock[i, None]+step[:, None]*(np.arange(n)+.5)/n
-    prior = longitudinal_g(replay, np.interp(mid, tt, dist)/dist[-1]+offset)
+    fraction = np.interp(mid, tt, dist)/dist[-1]
+    correction = 0.
+    if alignment is not None:
+        correction = local_shift(fraction, *alignment, replay.trace.path_step_m.sum())
+    prior = longitudinal_g(replay, fraction+offset+correction)
     shape = prior-prior.mean(axis=1, keepdims=True)
     parts = np.clip(u[:, None]*n-np.arange(n), 0., 1.)
     dv = (parts*shape).sum(axis=1)*G*3.6*step/n
@@ -48,7 +107,7 @@ def constrained_motion(clock, speed, query, duration, replay, *, offset=0.):
             np.where(valid, dv, 0.), np.where(valid, da, np.nan))
 
 
-def sample_errors(t, speed, brake, duration, replay, phase=0):
+def sample_errors(t, speed, brake, duration, replay, phase=0, *, align=False):
     """Hide every seventh sample before fitting either the clock or the acceleration."""
     hidden = np.arange(3+phase, len(t)-2, 7)
     keep = np.ones(len(t), dtype=bool)
@@ -67,10 +126,17 @@ def sample_errors(t, speed, brake, duration, replay, phase=0):
     linear, slope, correction, _ = constrained_motion(clock, v, t[hidden], duration, replay)
     ok &= np.isfinite(telemetry) & np.isfinite(sim) & np.isfinite(slope)
     delta = speed[hidden]-speed[prev]
-    return pd.DataFrame({"sample": hidden, "braking": brake[prev] >= 50,
+    rows = pd.DataFrame({"sample": hidden, "braking": brake[prev] >= 50,
                          "linear": linear-speed[hidden], "constrained": linear+correction-speed[hidden],
                          "telemetry": telemetry*G*3.6*dt-delta,
-                         "sim": sim*G*3.6*dt-delta}).loc[ok]
+                         "sim": sim*G*3.6*dt-delta})
+    if align:
+        rows["onset"] = (brake[prev] < 50) & (brake[hidden+1] >= 50)
+        for method in ("midpoint", "loss"):
+            match = onset_shift(clock, v, brake[keep], np.interp(clock, tt, dist)/dist[-1], replay, method=method)
+            dv = constrained_motion(clock, v, t[hidden], duration, replay, alignment=match)[2]
+            rows[method] = linear+dv-speed[hidden]
+    return rows.loc[ok]
 
 
 def fit_weight(training):
@@ -100,9 +166,11 @@ def summarize(rows):
     return result
 
 
-def run(session, folder):
-    cal, line, zones = load_setup(folder / "setup.npz")
-    conditions = load_inputs(folder)
+def samples(session, folder, *, align=False, prior=None):
+    """Use a conditioned race replay where available or a fixed field car for transfer."""
+    if prior is None:
+        cal, line, zones = load_setup(folder / "setup.npz")
+        conditions = load_inputs(folder)
     laps = split_laps(session)
     by_driver = {d: g.sort_values("date") for d, g in session.car_data.groupby("driver_number")}
     results = []
@@ -114,12 +182,18 @@ def run(session, folder):
         if len(data) < 12:
             continue
         t = (data.date-start).dt.total_seconds().to_numpy()
-        replay = cal.lap(line, zones, r.team, r.tyre_age, fuel(r.lap_number), revision="calibrated",
-                         conditions=conditions.loc[r.driver_number, r.lap_number])
+        replay = prior
+        if replay is None:
+            replay = cal.lap(line, zones, r.team, r.tyre_age, fuel(r.lap_number), revision="calibrated",
+                             conditions=conditions.loc[r.driver_number, r.lap_number])
         errors = sample_errors(t, data.speed.to_numpy(float), data.brake.to_numpy(), r.lap_time, replay,
-                               phase=int(r.lap_number) % 7)
+                               phase=int(r.lap_number) % 7, align=align)
         results.append(errors.assign(split=r.split, lap_id=r.Index))
-    rows = pd.concat(results, ignore_index=True)
+    return pd.concat(results, ignore_index=True)
+
+
+def run(session, folder):
+    rows = samples(session, folder)
     train = rows[rows.split.eq("train")]
     weight = fit_weight(train)
     held = rows[rows.split.isin(["driver", "stint"])].copy()
