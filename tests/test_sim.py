@@ -6,7 +6,7 @@ import pytest
 from scipy.integrate import solve_ivp
 from scipy.interpolate import CubicSpline
 
-from parc_ferme.bench.fake import render
+from parc_ferme.bench.fake import GEARING, render
 from parc_ferme.core import track as T
 from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
 from parc_ferme.sim import lapsim
@@ -301,6 +301,15 @@ def test_registration_recovers_a_rigid_transform(mirror):
     x, y = reg.to_track(p[:, 0], p[:, 1])
     assert reg.rms_m < 0.2
     assert np.abs(x - tr.x).max() < 0.5 and np.abs(y - tr.y).max() < 0.5
+
+
+def test_bench_cars_rev_like_2026_cars():
+    """Flat out they run between about 9,000 and 12,000 rpm. Ratios four times too tall kept every bench car in
+    first gear below 8,750."""
+    v = np.linspace(110.0, 330.0, 300)
+    gear = GEARING.gear(v)
+    assert GEARING.rpm(v, gear).min() > 8500 and GEARING.rpm(v, gear).max() < 12500
+    assert gear[0] <= 3 and gear[-1] == 8
 
 
 def test_gearing_picks_the_lowest_gear_under_the_shift_point():

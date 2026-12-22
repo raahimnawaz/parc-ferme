@@ -11,12 +11,12 @@ import numpy as np
 import pandas as pd
 
 from ..core import track as T
-from ..core.car import Car, Gearing
+from ..core.car import Car
 from ..models import grip
 from ..sim.lapsim import deploy_threshold, simulate
 from ..telemetry import placed_samples
 from .circuit import bench_circuit
-from .fake import render
+from .fake import GEARING, render
 
 RADII = (40.0, 100.0, 70.0, 130.0)
 RHO = 1.15
@@ -64,7 +64,6 @@ def run(seed: int = 1) -> Bench:
     """Every synthetic team's laps, through placement on the line and corner minima, exactly as for a session."""
     tr, corner_fraction = rounded_rectangle()
     zones = np.zeros(len(tr.s), bool)
-    gearing = Gearing((40.0, 52.0, 63.0, 72.0, 81.0, 90.0, 98.0, 106.0), 11500.0)
     intervals = np.array([0.20, 0.22, 0.24, 0.26, 0.28, 0.30])
     rng = np.random.default_rng(seed)
     cd, loc, laps = [], [], []
@@ -73,7 +72,7 @@ def run(seed: int = 1) -> Bench:
         lap = simulate(tr, Car(fuel_kg=grip.FUEL_AVG_KG, mu=mu, cla_corner=cla, rho=RHO), zones)
         start = t0 + pd.Timedelta(hours=k)
         for n in range(1, LAPS_PER_TEAM + 1):
-            c, p = render(lap, gearing, start, k, intervals, rng)
+            c, p = render(lap, GEARING, start, k, intervals, rng)
             cd.append(c)
             loc.append(p)
             laps.append({"driver_number": k, "lap_number": n, "date_start": start, "lap_time": lap.lap_time,
@@ -102,7 +101,6 @@ def recovery(bench: Bench | None = None) -> pd.DataFrame:
 
 FIELD_MU, FIELD_CLA = 1.45, 4.9
 TEAM_SPREAD = {"mu": 0.025, "cla": 0.04}
-GEARING = Gearing((40.0, 52.0, 63.0, 72.0, 81.0, 90.0, 98.0, 106.0), 11500.0)
 INTERVALS = np.array([0.20, 0.22, 0.24, 0.26, 0.28, 0.30])
 PARAMS = ("mech", "downforce", "slow_corner", "fast_corner")
 

@@ -7,6 +7,8 @@ from ..core.car import Gearing
 from ..core.track import FEED_UNITS_PER_M
 from ..sim.lapsim import Lap
 
+GEARING = Gearing((8.9, 11.6, 14.1, 16.8, 19.8, 22.4, 25.9, 29.0), 11800.0)  # a Mercedes customer's gearbox
+
 
 def sample_times(lap_time: float, intervals: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Sample instants inside the lap, spaced like the real feed (intervals drawn from an observed set)."""
