@@ -3,6 +3,7 @@
 import json
 import pickle
 from dataclasses import asdict
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,12 @@ TRACKS = {
 }
 CACHE = REPORTS / "pace-transfer"
 DEST = REPORTS / "driver-weekends"
+GRIP = Path(__file__).with_name("qualifying_grip.json")
+
+
+def field_level(name, path=GRIP):
+    """The circuit's field grip from FP3 corner speeds, or 1 before bench.qualifying_grip has run."""
+    return json.loads(path.read_text())["circuits"][name]["level"] if path.exists() else 1.0
 
 
 def previous_profiles(name, source):
@@ -112,6 +119,7 @@ def prepare(name, cache=CACHE, source=REPORTS / "11307/debrief.json"):
     curve = abs(np.interp(s, line.s, line.kappa, period=line.length)) > 0.006
     prior = previous_profiles(name, source)
     profiles = {}
+    level = field_level(name)
     for r in roster.itertuples():
         code, team = r.name_acronym, r.team_name
         teammates = [d for d in roster[roster.team_name == team].name_acronym if d in rows]
@@ -143,7 +151,7 @@ def prepare(name, cache=CACHE, source=REPORTS / "11307/debrief.json"):
         target = np.sign(k) * np.clip((field[0] - v) / 2, -1.0, 1.0) * np.minimum(abs(k) / 0.012, 1.0)
         offset = gaussian_filter1d(target, 1.0, mode="wrap")
         offset[-1] = offset[0]
-        entry = Entry(code, team, mu, 5.0, burn_scale=burn)
+        entry = Entry(code, team, level * mu, 5.0, burn_scale=burn)
         profiles[code] = dict(
             entry=entry,
             pace=pace,

@@ -3,8 +3,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from parc_ferme.bench.qualifying import TRACKS, previous_profiles
+from parc_ferme.bench.qualifying import TRACKS, field_level, previous_profiles
 from parc_ferme.bench.qualifying_audit import ideal_sampling
+from parc_ferme.bench.qualifying_grip import crossing, observed
 from parc_ferme.circuit import TUMFTM_NAMES
 from parc_ferme.core.car import rules
 from parc_ferme.sim.platform_motion import Platform, wake_strength, wind_profile
@@ -64,3 +65,25 @@ def test_recovery_does_not_heat_rear_discs():
     np.testing.assert_allclose(recovered["rear_disc_heat_mj"], 0., atol=1.e-10)
     assert friction["rear_disc_heat_mj"][-1] > 0
     assert friction["rear_core_c"][-1] > recovered["rear_core_c"][-1]
+
+
+def test_field_grip_is_the_zero_crossing(tmp_path):
+    assert crossing((1., 1.08, 1.16), [-4., -2., 2.]) == pytest.approx(1.12)
+    assert crossing((1., 1.08), [-4., -2.]) is None
+    assert crossing((1., 1.08), [1., 2.]) is None
+    assert field_level("Monza", tmp_path / "missing.json") == 1.
+    saved = tmp_path / "grip.json"
+    saved.write_text('{"circuits": {"Monza": {"level": 1.05}}}')
+    assert field_level("Monza", saved) == 1.05
+
+
+def test_grip_uses_lifted_corners_on_the_fastest_lap():
+    s = np.arange(5., 1000., 10.)
+    lap = pd.DataFrame(dict(driver="A", lap_number=2, s=s, v=60.+abs(s-500)/50, throttle=100.))
+    lap.loc[abs(lap.s-500) < 30, "throttle"] = 20.
+    slow = lap.assign(lap_number=1, v=lap.v-20)
+    laps = pd.DataFrame(dict(driver="A", lap_number=[1, 2], lap_time=[80., 75.]))
+    seen = observed(pd.concat([slow, lap]), laps, {"T1": 500., "T2": 3.}, 1000.)
+    assert seen.corner.tolist() == ["T1"]  # T2 is flat out
+    assert seen.fp3.item() == pytest.approx(60.1)
+    assert abs(seen.stations.item()-500).max() <= 50
