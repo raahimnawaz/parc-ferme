@@ -175,9 +175,44 @@ calculation under its assumptions. The real feed supplies no independent frictio
 Aero CFD on a generic wing and steering angle from onboard video (once numbered S8 and S11) don't identify any
 team's parameters. A team's downforce comes from the whole car, floor, wings and bodywork working together, so a
 generic wing can't bound it. Both are side projects off the S1–S21 path, with no dependency either way, and the CFD
-comes back only if it measurably narrows an interval on the bench. The path is S1–S7, then the hybrid lap model
+comes back only if it measurably narrows an interval on the bench. A map from CFD of a whole car was tested for its
+worth and [parked](#the-cfd-map-tested-before-building-it-parked). The path is S1–S7, then the hybrid lap model
 (S8, S9, S15), more circuits and the car vector (S10, S12), the race simulation (S19, with apex-forecast's race model),
 the brake load index and anomalies (S18) and forward simulation (S21).
+
+### The CFD map, tested before building it (parked)
+
+The lap model holds one downforce area and one drag area in each wing mode. On a real car both change with speed,
+because the car sinks as its downforce grows. A CFD map would supply that change, so on 21 December its worth was
+measured before any runs were made for it. Corner-mode downforce was made to vary by a set amount between 60 and
+300 km/h, and drag by half as much. Ride height moved a Formula Student car's downforce and drag in that ratio, by 20%
+and 10%, in [Carreira's thesis](https://fenix.tecnico.ulisboa.pt/downloadFile/845043405586591/MiguelCarreira_Thesis.pdf).
+Tyre grip and downforce were then refitted to the same nine Barcelona corner speeds, as S3 does.
+
+| Change to the car | Barcelona lap |
+|---|---|
+| Downforce varies by up to 40% with speed, either way, refitted | within 0.03 s |
+| The same, not refitted | within 0.11 s |
+| Straight-mode drag 0.1 m² higher | 0.3 s slower |
+| Downforce one standard error lower or higher (−31% or +44%) | 2.5 s slower or 3.1 s faster |
+
+Corner speeds can't tell these maps apart. The misfit stayed between 7.5 and 7.8 km/h at Barcelona. A Spielberg lap
+predicted with each refitted car moved by 0.18 s at most, and its misfit stayed at 17 km/h.
+
+**Not covered.** The test changes speed only, on a fixed line, with no pitch, yaw or bumps. It measures lap time, so it
+doesn't say whether the shape of a drag curve would help S9 separate drag from engine power. It also covers only two
+circuits with corners up to 211 km/h, and downforce matters more in faster ones.
+
+**The car.** The study on the CFD tab shares its case files, but its car can't supply a map. The road is at height zero,
+the tyres touch it, and the middle of the floor sits up to 10 mm below it, in a strip up to 0.5 m wide and 2.8 m long.
+No air passes under that strip. Our 2.1-million-cell run of the car gives 0.96 m² of drag and 0.54 m² of downforce,
+which would make the lap 7 s slower. There is one rear wing, so no straight mode.
+
+**Cost.** Carreira's map took over 100 runs, and his track test still found a significant difference from the CFD, with
+wind as the largest unknown. [IBM and Dallara](https://arxiv.org/abs/2604.18491) trained a surrogate on 625 samples of
+an LMP2 car. It is within 1% of its own CFD, and no track check is reported. Here 100 runs would take about 27 hours at
+2 million cells, from the time one run took. Rented at the study's 38 million cells they would cost $5,000–15,000
+(estimate).
 
 ## The identifiability bench (built)
 

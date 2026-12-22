@@ -37,9 +37,9 @@ estimate to a different circuit. The full S10 comparison remains open.
 | S16–S20 | Race pace, wet running, brake load index, race weekend forecast, race-morning weather | Planned | [Roadmap](#roadmap) |
 | S21 | Forward simulation | End goal | [Roadmap](#roadmap) |
 
-Aero CFD, vision channels from onboard video and a per-corner learned correction are side projects off the S1·S21
+Aero CFD, vision channels from onboard video and a per-corner learned correction are side projects off the S1–S21
 path. The first two join only if they narrow an interval on the bench, the correction only if it wins on circuits it
-hasn't seen.
+hasn't seen. The CFD map is [parked](#aero-cfd-map-parked).
 
 ## What it has found so far
 
@@ -132,12 +132,11 @@ The model only ever uses data from before the weekend it predicts. The 2026 back
 is predicted from rounds 1–4 and round 5's practice and qualifying, never from later rounds. Every step passes its
 uncertainty forward, so the final forecast carries all of it.
 
-The plan continues the S numbering. S14–S20 were added on 21 December, so numbers no longer follow build order.
-Build order: S9 → S10 → S12 → S13 → S14 → S15 → S16 → S19 → S21, with S18 and S11–S20 alongside.
+The plan continues the S numbering, in build order since 21 December. S11, S17, S18 and S20 can run alongside.
 
 | | Step | What it builds | It counts when |
 |---|---|---|---|
-| S9 | Energy-optimal lap, finish at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
+| S9 | Energy-optimal lap, finish at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior, which waits for [a car that can supply it](#aero-cfd-map-parked) | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
 | S10 | Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Reads each weekend's FIA energy limits, Pirelli compounds and pressures, and engine-part use. Drops laps with car damage | Each circuit passes the track checks and the synthetic S9 test before its laps count |
 | S11 | Weather | Air and track temperature, air density, wind on each straight, rain and the drying line, cloud cover, heat, sand on track, calibrated on past weather (ERA5) | Each effect is checked on sessions where it varied |
 | S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 24, with drag within 0.05 m² |
@@ -151,9 +150,9 @@ Build order: S9 → S10 → S12 → S13 → S14 → S15 → S16 → S19 → S21,
 | S20 | Race-morning weather | GFS forecasts from Google Earth Engine fed into S19 | Beats the session weather assumed without it on 2026 race mornings |
 | S21 | Forward simulation | S19 published before each race, stored with its model version and inputs, run automatically after qualifying and on race morning | Published before the race, scored after |
 
-Each step's panels go live on the page as it lands, with known-error notes. The table below records the work on S1·S21 so far.
+Each step's panels go live on the page as it lands, with known-error notes. The table below records the work on S1–S21 so far.
 
-Models and roadmap steps share one numbering, S1·to·S21, in build order.
+Models and roadmap steps share one numbering, S1 to S21, in build order.
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
@@ -215,23 +214,28 @@ an instantaneous aero response within the mode. The equation itself allows drag 
 At 300 km/h in still air at 1.2 kg/m³, reducing drag area by 0.05 m² saves about 17 kW at the wheels. Extra
 deployment could produce the same acceleration at that instant. [Drag equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
 
-The paused aero CFD side project would use a 38-million-cell CFD model of a generic 2026 regulation car. Integrate
-pressure and skin-friction forces over the car for a reference setup, then repeat across wing levels,
-active-aero modes, front and rear ride heights, and yaw angles. Store drag and downforce together for each
-condition so the lap simulator can interpolate both. A wing change that explains acceleration on a straight
-should also give plausible corner speeds with the downforce predicted for that setup.
+### Aero CFD map (parked)
 
-For each CFD setup, plot the achieved wall y+ (dimensionless first-cell distance) separately on the
-underfloor, diffuser and wing surfaces. Report the area fraction outside the intended range for the chosen
-wall treatment and where those patches occur. For representative setups, run coarse, medium and fine meshes
-with the same geometry, flow conditions, wall treatment and force averaging. Refine the near-wall layers
-and the floor gap and wing regions. Record total drag and downforce on each mesh and their absolute and
-percentage changes between refinements. Compare those changes with the setup differences the map is meant
-to distinguish. Flag differences comparable to mesh sensitivity as unresolved.
+The plan was to run CFD on a generic 2026 car across wing levels, active-aero modes, ride heights and yaw, and let
+the lap model read its drag and downforce from the results. It was parked on 21 December for two reasons:
 
-Carry uncertainty about how well the generic car represents each team. Compare the fixed-coefficient model
-and the aero map on a circuit held out of calibration, scoring corner speeds alongside straight-line timing.
-Adopt the map if it narrows calibrated drag intervals on the bench and improves held-out straight-line prediction.
+- **It would hardly change the lap.** Let downforce vary by up to 40% with speed, and drag by half as much, then
+  refit the car to the same corner speeds: the Barcelona lap moves by 0.03 s at most. Straight-mode drag matters far
+  more. Each 0.1 m² is worth 0.3 s a lap, and the median 95% interval on a car's drag is 0.60 m² wide.
+- **The car at hand can't supply it.** In the files of the study on the CFD tab, a strip half a metre wide down the
+  middle of the floor sits up to 10 mm below the road, so no air passes under it. In our own run that car makes
+  0.54 m² of downforce, against 2.4 m² for the fitted field car. It also has no straight-mode rear wing.
+
+Drag from telemetry (S9) and more circuits (S10) come first. The map comes back if the season car (S12) needs
+downforce to change with speed in a way corner speeds can't show, and then on a car whose floor clears the road. S9's
+CFD prior waits for the same car. The test above measured lap time, not whether the shape of a drag curve helps
+separate drag from engine power. [Test, limits and costs](docs/limits.md#the-cfd-map-tested-before-building-it-parked)
+
+If the map comes back, check its mesh before using its numbers: wall y+ (dimensionless first-cell distance) on the
+floor, diffuser and wings, and coarse, medium and fine meshes at the same settings. A difference between setups no
+larger than the change between meshes is unresolved. Adopt the map only if it narrows drag intervals on the bench and
+improves straight-line prediction on a circuit held out of the fit, with the generic car's mismatch to each team
+carried as uncertainty.
 
 ### Plugging into apex-forecast
 
@@ -269,7 +273,7 @@ MoTeC): channels against distance, with the detail a click away. It goes into `_
 | Car systems (Barcelona) | Play or scrub one real lap across the car, acceleration plot, track and four panels. The car is in 3D, its tyres coloured by load and its front wheels by brake heat, with a flat drawing one click away. Both S5 audits must pass. Bands show estimated wheel loads, whole-car grip and front-disc energy, with missed checks beside each panel. Dashed battery traces show the replay strategy. |
 | Race pace | Time lost per lap to the fastest car, sector by sector, and the cost of running in traffic. |
 | Car model | The sim car's parameters, where each comes from (rules, measured, fitted or nominal) and the lap-time effect of +1% on each; cornering grip by team. |
-| CFD | The car from Massimiliano Toffoli's 2026 OpenFOAM study in 3D. Flow adds the air round the whole car, blue where it is slow and red where it is fast, from a smaller run of the same case made for this page. A note says how far that run is from the study. Drag to turn it, scroll to zoom or pick one of six views. For display only: the lap model doesn't use it. |
+| CFD | The car from Massimiliano Toffoli's 2026 OpenFOAM study in 3D. Flow adds the air moving round the whole car, 40 times slower than real, blue where it is slow and red where it is fast. That air comes from a smaller run of the same case made for this page: body drag is 4% above the study's, body lift 7% below, and airbox pressure less than half. Pause the air, drag to turn the car, scroll to zoom or pick one of six views. For display only: the lap model doesn't use it. |
 | Fuel & acceleration | Select a driver's full race, tyre stint or custom lap range to see cumulative fuel and lap-average burn rate. Open a lap for one-second rates, the mass-only time gain and signed acceleration. Dark dashed G curves join short gaps, constrained by the measured speed change. |
 | Model health | Data checks, interval coverage for grip and race pace, and whether the session resolves each quantity, drag included. The Energy and drag card compares independent and linked laps, with bench coverage and exit-speed error on held-out blocks. |
 

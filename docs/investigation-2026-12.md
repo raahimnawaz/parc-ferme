@@ -181,7 +181,7 @@ Other measurements over the draws, unseen drivers:
 
 **What didn't work.** The limit takes a fifth of the T13–T14 gain (−0.444 → −0.359 s) and none of T9's. It turns the five slow-corner sections 0.13 to 0.30 s slow on every draw, and the lap 0.79 s slow. On draw 0, no setting of the three estimates takes T13–T14 below 0.27 s or the main straight below 0.39 s, and every setting makes the lap worse. A third pass condition, that at a fixed v\* the limit only removes speed, failed on 6 of 1,530 points by at most 0.0015 km/h. That is a property of the explicit steps, not of the limit, so it was dropped before any Barcelona run.
 
-**Blocked.** Re-selecting the race replay's straight-mode drag with the limit on. The drag sits at the top of its grid (0.80 m², nominal) on all eight draws. Choosing it again would be a fit to lap time, which the brief rules out, and drag waits for the CFD surrogate.
+**Blocked.** Re-selecting the race replay's straight-mode drag with the limit on. The drag sits at the top of its grid (0.80 m², nominal) on all eight draws. Choosing it again would be a fit to lap time, which the brief rules out, and drag waits for the CFD surrogate. (The surrogate was [parked](limits.md#the-cfd-map-tested-before-building-it-parked) on 21 December: drag comes from telemetry first.)
 
 **Proposal, not applied.** Keep the limit off and revisit it with S8's per-axle tyre model. Real rear tyres are wider than the fronts, which would give the rear more grip per unit load (estimated). I wouldn't act on the cap as built: it explains a fifth of one error and makes five new ones.
 
