@@ -98,12 +98,41 @@ def test_battery_by_step_follows_the_lap_that_was_driven(world):
     assert len(pit) == 12 and (pit.used_kw - pit.optimum_kw).abs().median() < 15.
 
 
+def test_the_stretches_split_into_the_steps_of_their_parts(world):
+    _, session, _, _, steps = world
+    used = back.use_by_step(steps, back.battery_kw(steps, 400., DRAG, session.losses), session)
+    spans = back.step_spans(used)
+    middle = np.mean(list(spans.values()), axis=1)
+    assert np.allclose(np.ptp(list(spans.values()), axis=1), back.STEP_M)
+    assert back.inside(middle, list(back.STRETCHES.values())).all()
+    parts = pd.Series(middle, [k.rsplit(" ", 1)[0] for k in spans])
+    assert set(parts.index) == {"pit straight", "corner exit", "later"}
+    assert parts["pit straight"].max() < 600.
+    t9 = parts[(parts > 2960.) & (parts < 3240.)]
+    assert t9["corner exit"].tolist() == [2980., 3020., 3060.] and t9["later"].min() == 3100.
+    kw, _ = back.measured_split(used, spans)
+    assert kw == pytest.approx(back.by_step(used, world[2]).used_kw[middle].to_numpy())
+
+
+def test_plans_are_scored_on_each_set_of_laps(monkeypatch):
+    rows = pd.DataFrame(dict(exit_kph=[300., 310., 320., 330.], split=["train", "train", "stint", "driver"]))
+    monkeypatch.setattr(back, "exit_speeds", lambda rows, trace, *_, **__: rows.exit_kph + trace)
+    table = back.plan_errors(rows, {(400., "optimum"): (.98, np.array([2., -4., 1., 3.])),
+                                    (400., "by step"): (.98, np.zeros(4)), (430., "by step"): (1.06, None)}, None, None)
+    assert len(table) == 6   # a plan no lap could follow has no score
+    errors = table.set_index(["plan", "laps"]).error_kph
+    assert errors["optimum"].to_dict() == {"training": 3., "final stints": 1., "unseen drivers": 3.}
+    assert (errors["by step"] == 0.).all() and table.windows.tolist() == [2, 1, 1]*2
+
+
 def test_engine_makers_with_two_drivers_get_their_own_reading(world, monkeypatch):
     _, session, lap, _, steps = world
     teams = {"D0": "McLaren", "D2": "Williams", "D1": "Haas F1 Team", "D3": "Audi"}
-    solved = dict(recharge_mj=6., matched=True, optimum_s=80., cost_s=.01, pit_cost_s=.004, optimum=lap,
-                  optimum_kw=np.zeros(len(back.STRETCHES)))
-    monkeypatch.setattr(back, "split_cost", lambda job: solved)
+    def solved(job, spans, slack_kw):
+        assert slack_kw == (0. if spans == back.STRETCHES else back.STEP_KW)
+        return dict(recharge_mj=6., matched=True, optimum_s=80., cost_s=.001*len(spans), pit_cost_s=.004,
+                    exit_cost_s=.002, optimum=lap, optimum_kw=np.zeros(len(spans)))
+    monkeypatch.setattr(back, "split_cost", solved)
     with ThreadPoolExecutor(1) as pool:
         _, split, costs, profiles, _ = back.measure(
             SETUP, {"race": session}, {"race": steps.assign(team=steps.driver.map(teams))}, (400.,), pool, detail=True)
@@ -113,6 +142,9 @@ def test_engine_makers_with_two_drivers_get_their_own_reading(world, monkeypatch
     own = split[split.who == "Mercedes engine"]
     assert (own.low <= own.used_kw + 1e-6).all() and (own.used_kw <= own.high + 1e-6).all()
     assert set(profiles.who) == {"field", "Mercedes engine"}
+    held = costs[costs.who.isin(["field", "Mercedes engine"])]
+    assert (held.cost_s == .008).all() and (held.step_cost_s > .03).all()   # the 8 stretches, then all their steps
+    assert costs[~costs.index.isin(held.index)].step_cost_s.isna().all()
 
 
 def test_the_speed_trap_and_the_feed_agree_on_a_lap_that_was_driven(world):
@@ -154,3 +186,24 @@ def test_the_optimums_own_split_costs_nothing_and_a_later_one_does(world, monkey
     assert own["pit_cost_s"] + .003 < moved["pit_cost_s"] < moved["cost_s"] + .001   # fewer stretches held, less lost
     t, weight = moved["held"].dt_s.to_numpy(), moved["weight"][LATE]
     assert weight @ (moved["held"].electric_kw*t)/(weight @ t) == pytest.approx(late[LATE], abs=3.)
+
+
+def test_battery_moved_inside_a_stretch_costs_only_when_every_step_is_held(world, monkeypatch):
+    monkeypatch.setattr(back, "RECHARGE_MJ", {"race": (6., 7.)})
+    _, session, lap, _, steps = world
+    used = back.use_by_step(steps, np.zeros(len(steps)), session)
+    spans = back.step_spans(used)
+    _, share = back.measured_split(used)
+    own = back.by_step(used, lap).optimum_kw[np.mean(list(spans.values()), axis=1)].to_numpy()
+    later = own.copy()   # the same power, with the first and last 80 m of the T9 straight swapped
+    t9 = [i for i, (a, b) in enumerate(spans.values()) if 2960. <= a and b <= 3240.]
+    later[t9[:2]], later[t9[-2:]] = own[t9[-2:]], own[t9[:2]]
+    same, moved, near = (back.split_cost((SETUP, session, 400., DRAG, (kw, share)), spans, slack_kw)
+                         for kw, slack_kw in ((own, 0.), (later, 0.), (later, 20.)))
+    assert -.002 < same["cost_s"] < .01 and same["exit_cost_s"] < .01
+    assert moved["cost_s"] > same["cost_s"] + .02
+    assert moved["pit_cost_s"] < .01 < moved["exit_cost_s"] < moved["cost_s"] + .001
+    assert same["cost_s"] < near["cost_s"] < moved["cost_s"] - .005   # some of the move fits inside the slack
+    weight, seconds = near["weight"][t9], near["weight"][t9] @ near["optimum"].dt_s   # asked for at the optimum's pace
+    kj = weight @ (near["held"].electric_kw*near["held"].dt_s)
+    assert (np.abs(kj - later[t9]*seconds) < 20.*seconds + 1.01).all()   # the slack, and 1 kJ
