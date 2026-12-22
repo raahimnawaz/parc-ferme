@@ -17,7 +17,7 @@ from . import barcelona, profiles, race, systems
 REPO_URL = "https://github.com/raahimnawaz/parc-ferme"
 STATIC = Path(__file__).parent / "static"
 ASSETS = ("dash.css", "dash.js", "fuel.js", "stints.js", "timeline.js", "systems.js", "systems.css",
-          "sessions.js", "race.css", "cfd-car.glb", "cfd-flow.webp")
+          "sessions.js", "race.css", "car3d.js", "cfd-car.glb", "cfd-flow.webp")
 FONTS = ("https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500"
          "&family=Martian+Mono:wdth,wght@75..112.5,300..400&display=swap")
 UPLOT_CSS = ("https://cdn.jsdelivr.net/npm/uplot@1.6.32/dist/uPlot.min.css",
@@ -423,11 +423,24 @@ def car_workspace(d: dict) -> str:
 </section>"""
 
 
+def car_model(prefix: str) -> str:
+    """Where car3d.js finds the 3D car and its viewer. Both load the first time a tab asks for them."""
+    return (f'data-src="{_asset("cfd-car.glb", prefix)}" '
+            f'data-viewer="{MODEL_VIEWER[0]}" data-integrity="{MODEL_VIEWER[1]}"')
+
+
 def cfd_workspace(prefix: str) -> str:
-    """The car from Toffoli's 2026 OpenFOAM study as a 3D model, beside the study's own flow render.
-    dash.js loads the viewer and the model the first time the tab opens."""
+    """The car from Toffoli's 2026 OpenFOAM study in 3D, plain or with the air round it from our own smaller run.
+    The study's own flow render is linked, and stands in where a browser can't show 3D."""
     cams = "".join(f'<button data-cam="{k}"{on}>{k.title()}</button>' for k, on in (
         ("overview", ' class="on"'), ("front", ""), ("side", ""), ("rear", ""), ("top", ""), ("floor", "")))
+    render = _asset("cfd-flow.webp", prefix)
+    ours = barcelona.known_error(
+        "The study shares a picture of its air but not the data, so this is our own run of its case, with 2.1 million "
+        "cells where the study used 38 million. The body’s drag is 4% above the study’s and its lift is 7% below. Slow "
+        "air from the halo reaches our airbox, so less than half as much pressure builds up there. Only half the car "
+        "is simulated, so the left side is a mirror image. "
+        f'The <a class="link" href="{render}">study’s own render</a> shows its result.')
     return f"""<section class="ws" id="ws-cfd" hidden>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Show">
@@ -437,17 +450,23 @@ def cfd_workspace(prefix: str) -> str:
     <span class="dim" id="cfdStatus" role="status"></span>
   </div>
   <div class="card cfd">
-    <div class="cfd-stage" id="cfdStage" data-src="{_asset('cfd-car.glb', prefix)}"
-      data-viewer="{MODEL_VIEWER[0]}" data-integrity="{MODEL_VIEWER[1]}"></div>
-    <img class="cfd-flow" id="cfdFlow" data-src="{_asset('cfd-flow.webp', prefix)}" width="1920" height="1080"
+    <div class="cfd-stage" id="cfdStage" {car_model(prefix)}></div>
+    <img class="cfd-render" id="cfdRender" data-src="{render}" width="1920" height="1080"
       alt="Surface pressure on the car and streamlines around it, rendered by the study's author" hidden>
+    <div class="cfd-key" id="cfdKey" hidden>
+      <p class="cfd-scale">Air speed. Undisturbed air passes at the car’s 330 km/h. <span>0 <i></i> 400 km/h</span></p>
+      {ours}
+    </div>
     <p class="cfd-credit"><span>Car and flow render from Massimiliano Toffoli,
       <a href="https://doi.org/10.5281/zenodo.23604411">simulation files for “Active Front Wing Deflection and
       Cooling-Inlet Capture on a 2026 F1 Car: An OpenFOAM Study”</a> (Zenodo, 2026),
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-      Half-car surfaces mirrored and simplified for display; render shown as published.</span>
-      <span>Case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
-      about 38 M cells, mesh not shared · not used by the lap model yet.</span></p>
+      Half-car surfaces mirrored, simplified and recoloured for display, with tyres split from wheels.
+      Airflow lines from parc-ferme’s own run of the same case.</span>
+      <span>The study · case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
+      about 38 M cells, mesh not shared · not used by the lap model yet.</span>
+      <span>Our run · OpenFOAM v2606 · steady incompressible RANS, k-ω SST · same speed, moving ground and still
+      wheels.</span></p>
   </div>
 </section>"""
 
@@ -744,7 +763,7 @@ def page(d: dict) -> str:
     podium = " · ".join(f'P{p["position"]} {e(cars[p["driver"]]["last"])}' for p in d["podium"])
     state_panel = state_workspace(d)
     stint_panel = barcelona.workspace(d)
-    systems_panel = systems.workspace(d)
+    systems_panel = systems.workspace(d, car_model(prefix))
     timeline = timeline_workspace(d)
     overview = race.overview(d, date_text(s["date"]))
     braking = race.braking_study(d)
@@ -790,6 +809,7 @@ def page(d: dict) -> str:
 <script id="data" type="application/json">{page_data(d)}</script>
 {f'<script src="{_asset("fuel.js", prefix)}"></script>' if state_panel else ""}
 {f'<script src="{_asset("stints.js", prefix)}"></script>' if stint_panel else ""}
+<script src="{_asset('car3d.js', prefix)}"></script>
 {f'<script src="{_asset("systems.js", prefix)}"></script>' if systems_panel else ""}
 {f'<script src="{_asset("timeline.js", prefix)}"></script>' if timeline else ""}
 <script src="{_asset('dash.js', prefix)}"></script>

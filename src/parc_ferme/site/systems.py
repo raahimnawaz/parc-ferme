@@ -35,7 +35,8 @@ def _checks(data, grip):
     return f'<details><summary>{summary}</summary>{"".join(parts)}</details>'
 
 
-def workspace(d):
+def workspace(d, car_model=""):
+    """The Car systems tab. `car_model` holds the attributes that tell car3d.js where the 3D car is."""
     if not shows(d):
         return ""
     data = d["systems"]
@@ -78,9 +79,17 @@ def workspace(d):
     <div class="sys-stage">
       <div class="sys-instruments">
         <div class="sys-machine card">
-          <div class="card-h">Wheel loads <span class="sys-tag">Model · kN</span></div>
-          <svg id="sysCar" viewBox="0 0 520 450" role="img" aria-label="Wheel load and front disc heat"></svg>
-          <div class="sys-key"><span>Tyres <i></i> 0–8 kN</span><span>Front discs <i></i> 0–2.5 MJ</span></div>
+          <div class="card-h">Wheel loads <span class="sys-tag">Model · kN</span>
+            <div class="seg sm" id="sysCarView" role="group" aria-label="Car drawing">
+              <button value="3d">3D</button><button value="flat" class="on">Flat</button></div></div>
+          <div class="sys-car" id="sysCarStage" data-view="flat">
+            <svg id="sysCar" viewBox="0 0 520 450" role="img" aria-label="Wheel load and front disc heat"></svg>
+            <div id="sysCar3d" {car_model}></div>
+          </div>
+          <div class="sys-key"><span>Tyre load <i></i> 0–8 kN</span><span>Front brake heat <i></i> 0–2.5 MJ</span>
+            <span>Tyre and rear brake heat: not modelled</span>
+            <span id="sysCarCredit" hidden>Car shape: Toffoli 2026, CC BY 4.0, adapted. <a class="link"
+              href="#ws=cfd">Source</a></span></div>
         </div>
         <div class="card" id="sysReadouts"></div>
       </div>

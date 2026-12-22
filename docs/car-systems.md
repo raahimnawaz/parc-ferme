@@ -56,7 +56,7 @@ It has failed, however well it works, if:
   (`known_error` in `site/barcelona.py`).
 - Data: OpenF1 car data at about 3.7 Hz (speed in whole km/h, brake 0 or 100), position x/y/z, laps and weather.
 - Stack, as the rest of the site: Python builds `debrief.json`; the page is static HTML, CSS and JS in the site's
-  look (jet black, Saira Light, Martian Mono), charts in uPlot, the car and the map in SVG.
+  look (jet black, Saira Light, Martian Mono), charts in uPlot, the map in SVG, the car in SVG and in 3D.
 - The workspace appears only when the S5 audits pass, since its accelerations come from S5. Fuel & acceleration uses
   the same gate.
 
@@ -117,6 +117,10 @@ A top-down car that plays through the lap or follows a scrubber. At the cursor:
   the point is to the envelope is the grip used;
 - the track map with the car's position, coloured by a channel of your choice: speed, gear, braking, grip used or
   disc heat.
+
+The car opens in 3D, using the CFD tab's model from Toffoli's 2026 study (CC BY 4.0). It shows the same values as the
+flat drawing: tyres by load, front wheels by brake heat, rear wheels grey. **Flat** switches back, and stands in where
+the browser has no WebGL 2. Tyre heat has no model yet, so no colour shows it (see [Later](#later)).
 
 Every read-out is tagged measured, derived or model. Moving the scrubber moves the same marker on every chart below.
 A colour shows one value, the middle of its band; hovering shows the band.

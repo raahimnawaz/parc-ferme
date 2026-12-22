@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from cfd_run import LINES
 from parc_ferme.bench import grip as grip_bench
 from parc_ferme.bench import pace as pace_bench
 from parc_ferme.core.car import Car
@@ -268,18 +269,93 @@ def test_cfd_tab_sits_under_simulation_with_its_credit(debrief):
                                    "not used by the lap model"))
 
 
-def test_cfd_car_is_small_credited_and_mirrored():
+def test_cfd_flow_says_whose_run_it_is_and_how_far_it_is_from_the_study(debrief):
+    html = render.page(debrief)
+    flow = " ".join(html[html.index('id="cfdKey"'):html.index('class="cfd-credit"')].split())
+    assert "Known error." in flow and "our own run" in flow and "mirror" in flow
+    assert re.search(r'<a [^>]*href="[^"]*assets/cfd-flow\.webp', flow)
+    assert "400 km/h" in flow and "330 km/h" in flow
+    with np.load(LINES) as run:  # what cfd_run.py found
+        assert f"{run['cells'] / 1e6:.1f} million cells" in flow
+        for name in ("drag", "lift"):
+            here, study = run[name]
+            assert f"{name} is {abs(here / study - 1):.0%} {'above' if here > study else 'below'}" in flow
+    assert "steady compressible RANS" in html and "steady incompressible RANS" in html  # the study's air, then ours
+
+
+def _car_model():
     glb = (render.STATIC / "cfd-car.glb").read_bytes()
     magic, version, length = struct.unpack_from("<4sII", glb)
-    assert magic == b"glTF" and version == 2 and length == len(glb) < 1_500_000
+    assert magic == b"glTF" and version == 2 and length == len(glb) < 2_000_000
     size, kind = struct.unpack_from("<I4s", glb, 12)
-    doc = json.loads(glb[20:20 + size])
     assert kind == b"JSON"
+    return json.loads(glb[20:20 + size]), glb[28 + size:]
+
+
+def test_cfd_key_shows_the_colours_the_lines_were_drawn_in():
+    doc, data = _car_model()
+    lines, = next(m for m in doc["meshes"] if m["name"] == "air")["primitives"]
+    assert lines["mode"] == 1  # one-pixel lines, not tubes
+    colours = doc["accessors"][lines["attributes"]["COLOR_0"]]
+    start = doc["bufferViews"][colours["bufferView"]]["byteOffset"]
+    linear = np.frombuffer(data, np.uint8, 4 * colours["count"], start).reshape(-1, 4)[:, :3]
+    drawn, uses = np.unique(linear, axis=0, return_counts=True)
+
+    bar = re.search(r"\.cfd-scale i \{[^}]*linear-gradient\(90deg, ([^)]*)\)", (render.STATIC / "dash.css").read_text())
+    stops = [(float(at), [int(c[k:k + 2], 16) for k in (0, 2, 4)])
+             for c, at in re.findall(r"#(\w{6}) ([\d.]+)%", bar.group(1))]
+    at = np.linspace(0, 100, 401)
+    key = np.stack([np.interp(at, [s for s, _ in stops], [rgb[k] for _, rgb in stops]) for k in range(3)], 1)
+    gap = np.abs(255 * (drawn[:, None] / 255) ** (1 / 2.2) - key).max(2)
+    assert gap.min(1).max() < 14  # 8-bit linear colour is this coarse near black
+    # most of the air is undisturbed, so its colour sits at the car's 330 km/h on a key that ends at 400
+    assert at[gap[uses.argmax()].argmin()] == pytest.approx(330 / 4, abs=3)
+
+
+def test_cfd_car_is_small_credited_and_mirrored():
+    doc, _ = _car_model()
     assert "10.5281/zenodo.23604411" in doc["asset"]["copyright"] and "CC BY 4.0" in doc["asset"]["copyright"]
     assert doc["extensionsRequired"] == ["KHR_mesh_quantization"]  # model-viewer reads it without a decoder
-    uses = sorted((n["mesh"], n["scale"][0] < 0) for n in doc["nodes"])
-    assert uses == [(mesh, mirrored) for mesh in range(5) for mirrored in (False, True)]
-    assert len(doc["materials"]) == 3
+    halves = {}
+    for node in doc["nodes"]:
+        part, = doc["meshes"][node["mesh"]]["primitives"]
+        halves.setdefault(part["attributes"]["POSITION"], []).append((node["translation"], node["scale"]))
+    for (place, scale), (mirrored, flipped) in halves.values():
+        assert mirrored == [-place[0], *place[1:]] and flipped == [-scale[0], *scale[1:]]
+
+
+def test_cfd_car_names_each_wheel_on_its_own_side():
+    """The pages paint wheels by name, so a swapped side would show another wheel's load."""
+    (doc, _), where = _car_model(), {}
+    for node in doc["nodes"]:
+        part, = doc["meshes"][node["mesh"]]["primitives"]
+        where.setdefault(doc["materials"][part["material"]]["name"], []).append(node["translation"])
+    for name, side, axle in (("tyre-FL", 1, 0), ("tyre-FR", -1, 0), ("tyre-RL", 1, -3.4), ("tyre-RR", -1, -3.4)):
+        (x, _, z), = where[name]  # the nose points along +z and up is +y, so the car's left is +x
+        assert x * side > .6 and z == pytest.approx(axle, abs=.1)
+    assert len(where["wheel-front"]) == len(where["wheel-rear"]) == 2
+
+
+def test_cfd_air_has_no_size_until_flow_asks_for_it():
+    """car3d.js shows the air by moving to the animation's end. The viewer can't hide lines by their material."""
+    doc, data = _car_model()
+    clip, = doc["animations"]
+    assert clip["name"] == "air" and len(clip["channels"]) == 2
+
+    def values(accessor, size):
+        a = doc["accessors"][accessor]
+        return np.frombuffer(data, "<f4", size * a["count"], doc["bufferViews"][a["bufferView"]]["byteOffset"])
+
+    shown = []
+    for channel in clip["channels"]:
+        node, sampler = doc["nodes"][channel["target"]["node"]], clip["samplers"][channel["sampler"]]
+        assert doc["meshes"][node["mesh"]]["name"] == "air" and node["scale"] == [0, 0, 0]
+        assert channel["target"]["path"] == "scale" and sampler["interpolation"] == "STEP"
+        assert values(sampler["input"], 1).tolist() == [0, 1, 2]
+        size = values(sampler["output"], 3).reshape(3, 3)
+        assert not size[0].any() and (size[1] == size[2]).all()
+        shown.append(size[2])
+    assert shown[0][0] > 0 and shown[1].tolist() == [-shown[0][0], *shown[0][1:]]  # the car's right, mirrored
 
 
 def test_energy_card_displays_paired_full_widths_and_checked_speeds():
@@ -370,6 +446,10 @@ def test_systems_gate_driver_files_and_known_errors(debrief, tmp_path):
     html = render.page(d)
     assert all(v in html for v in ('data-ws="systems"', 'id="sysCar"', 'id="sysAx"', 'id="sysScenario"',
                                    'systems.js', "Known error", "7.1"))
+    # the 3D car shares the CFD tab's model, and says which wheel colours have no model behind them
+    model = re.search(r'id="cfdStage" data-src="([^"]+)"', html).group(1)
+    assert f'id="sysCar3d" data-src="{model}"' in html and html.index("car3d.js") < html.index("systems.js?")
+    assert "Tyre and rear brake heat: not modelled" in html
     parsed = _Checker()
     parsed.feed(html)
     assert not parsed.errors and not parsed.stack
