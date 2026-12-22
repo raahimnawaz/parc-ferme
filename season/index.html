@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 season · parc-ferme</title>
+<meta name="description" content="Season-wide results, teams, drivers and forecast scores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500&amp;family=Martian+Mono:wdth,wght@75..112.5,300..400&amp;display=swap">
+<link rel="stylesheet" href="../assets/dash.css?v=f1290970bb">
+<link rel="stylesheet" href="../assets/race.css?v=6528628c5d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ff1f1f' d='M1 1h6v6H1z'/%3E%3C/svg%3E"></head><body>
+<nav class="site" aria-label="Site"><a class="logo" href="../" aria-label="Parc fermé · home"><i></i>Parc fermé</a><a data-page="races" href="../">Races</a><a data-page="season" href="../season/" class="off" aria-current="page">Season</a><a data-page="car" href="../car/">Car</a><a data-page="model" href="../model/">Model</a><a class="repo-link" href="https://github.com/raahimnawaz/parc-ferme">GitHub ↗</a></nav>
+<header class="top grouped season">
+  <div class="sess"><b>2026 season</b><span>23 races</span></div>
+  <nav class="ws-tabs" role="tablist" aria-label="Season"><button role="tab" data-ws="stats" aria-selected="true" aria-controls="ws-stats" data-group="" class="off" data-planned>Stats<span class="sr"> · not built yet</span></button><button role="tab" data-ws="teams" aria-selected="false" aria-controls="ws-teams" data-group="" class="off" data-planned>Teams<span class="sr"> · not built yet</span></button><button role="tab" data-ws="drivers" aria-selected="false" aria-controls="ws-drivers" data-group="" class="off" data-planned>Drivers<span class="sr"> · not built yet</span></button><button role="tab" data-ws="scores" aria-selected="false" aria-controls="ws-scores" data-group="" class="off" data-planned>Forecast scores<span class="sr"> · not built yet</span></button></nav>
+  <select id="workspacePicker" aria-label="Season"></select>
+</header>
+<main>
+<section class="ws planned" id="ws-stats"><div class="plan"><p class="plan-status">Not built yet</p><h1>Stats</h1><dl><dt>Shows</dt><dd>Points, podiums, grid and finish, and each driver against their teammate, from the official results.</dd><dt>Needs first</dt><dd>The official results of all 23 races, including those without a debrief.</dd></dl></div></section>
+<section class="ws planned" id="ws-teams" hidden><div class="plan"><p class="plan-status">Not built yet · <a href="../model/#s12">S12</a></p><h1>Teams</h1><dl><dt>Shows</dt><dd>One car per team, fitted across every circuit: drag, downforce, engine wear and upgrades through the season.</dd><dt>Passes when</dt><dd>It predicts a circuit left out of the fit, with drag within 0.05 m².</dd></dl></div></section>
+<section class="ws planned" id="ws-drivers" hidden><div class="plan"><p class="plan-status">Not built yet · <a href="../model/#s14">S14</a>, <a href="../model/#s16">S16</a></p><h1>Drivers</h1><dl><dt>Shows</dt><dd>How each driver brakes, qualifies and uses tyres across the season.</dd><dt>Needs first</dt><dd>Qualifying (S14) and race pace (S16).</dd></dl></div></section>
+<section class="ws planned" id="ws-scores" hidden><div class="plan"><p class="plan-status">Not built yet · <a href="../model/#s19">S19</a>, <a href="../model/#s21">S21</a></p><h1>Forecast scores</h1><dl><dt>Shows</dt><dd>Every forecast beside what happened, and how often its chances came true.</dd><dt>Passes when</dt><dd>It beats grid order over the season, and its chances hold up against bookmaker odds.</dd></dl></div></section>
+</main>
+<footer class="foot"><p>Data: <a href="https://openf1.org">OpenF1</a> (timing, car data, positions, weather), the F1 circuit-info service (corner positions), the <a href="https://github.com/TUMFTM/racetrack-database">TUMFTM racetrack database</a> (track widths, LGPL-3.0) and <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a> (official classification). Code, models and test benches: <a href="https://github.com/raahimnawaz/parc-ferme">parc-ferme on GitHub</a>, MIT licence.</p><p>parc-ferme is an independent project and is not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.</p></footer>
+<script src="../assets/tabs.js?v=0ca14a34e4"></script>
+<script src="../assets/pages.js?v=fe091a248a"></script>
+</body></html>

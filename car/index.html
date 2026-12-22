@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The car in CFD · parc-ferme</title>
+<meta name="description" content="A 2026 Formula 1 study car in 3D, with the air moving round it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wdth,wght@100..125,300..500&amp;family=Martian+Mono:wdth,wght@75..112.5,300..400&amp;display=swap">
+<link rel="stylesheet" href="../assets/dash.css?v=f1290970bb">
+<link rel="stylesheet" href="../assets/race.css?v=6528628c5d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%23ff1f1f' d='M1 1h6v6H1z'/%3E%3C/svg%3E"></head><body>
+<nav class="site" aria-label="Site"><a class="logo" href="../" aria-label="Parc fermé · home"><i></i>Parc fermé</a><a data-page="races" href="../">Races</a><a data-page="season" href="../season/" class="off">Season</a><a data-page="car" href="../car/" aria-current="page">Car</a><a data-page="model" href="../model/">Model</a><a class="repo-link" href="https://github.com/raahimnawaz/parc-ferme">GitHub ↗</a></nav>
+<main>
+<h1 class="sr">The car in CFD</h1>
+<section class="ws" id="ws-cfd">
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Show">
+      <button data-cfd-view="geometry" class="on">Geometry</button><button data-cfd-view="flow">Flow</button>
+    </div>
+    <div class="seg" role="group" aria-label="Camera" id="cfdCams"><button data-cam="overview" class="on">Overview</button><button data-cam="front">Front</button><button data-cam="side">Side</button><button data-cam="rear">Rear</button><button data-cam="top">Top</button><button data-cam="floor">Floor</button></div>
+    <span class="dim" id="cfdStatus" role="status"></span>
+  </div>
+  <div class="card cfd">
+    <div class="cfd-stage" id="cfdStage" data-src="../assets/cfd-car.glb?v=fdbbd9506c" data-viewer="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js" data-integrity="sha384-T4vc5AP9W2o3EVVQC6Is5mbKqFE2eysxg1XHwaZLquK0SjtY+4cLHoN3j1mK/MmB"></div>
+    <img class="cfd-render" id="cfdRender" data-src="../assets/cfd-flow.webp?v=24a420186b" width="1920" height="1080"
+      alt="Surface pressure on the car and streamlines around it, rendered by the study's author" hidden>
+    <div class="cfd-key" id="cfdKey" hidden>
+      <button id="cfdPlay">Ⅱ Pause</button>
+      <p>Air speed, shown 40 times slower than real. Undisturbed air passes at the car’s 330 km/h. The streaks travel
+        through one settled flow, so its shape never changes.</p>
+      <span class="cfd-scale">0 <i></i> 400 km/h</span>
+    </div>
+    <p class="cfd-credit"><span>Car and flow render from Massimiliano Toffoli,
+      <a href="https://doi.org/10.5281/zenodo.23604411">simulation files for “Active Front Wing Deflection and
+      Cooling-Inlet Capture on a 2026 F1 Car: An OpenFOAM Study”</a> (Zenodo, 2026),
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+      Half-car surfaces mirrored, simplified and recoloured for display, with tyres split from wheels.
+      Airflow lines from parc-ferme’s own, coarser run of the same case, also mirrored from half a car.
+      The <a href="../assets/cfd-flow.webp?v=24a420186b">study’s own render</a> shows its air.</span>
+      <span>The study · case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
+      about 38 M cells, mesh not shared · not used by the lap model.</span>
+      <span>Our run · OpenFOAM v2606 · steady incompressible RANS, k-ω SST · same speed, moving ground and still
+      wheels · 2.1 M cells.</span></p>
+  </div>
+</section>
+</main>
+<footer class="foot"><p>Data: <a href="https://openf1.org">OpenF1</a> (timing, car data, positions, weather), the F1 circuit-info service (corner positions), the <a href="https://github.com/TUMFTM/racetrack-database">TUMFTM racetrack database</a> (track widths, LGPL-3.0) and <a href="https://github.com/jolpica/jolpica-f1">Jolpica</a> (official classification). Code, models and test benches: <a href="https://github.com/raahimnawaz/parc-ferme">parc-ferme on GitHub</a>, MIT licence.</p><p>parc-ferme is an independent project and is not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.</p></footer>
+<script src="../assets/car3d.js?v=a038968c28"></script>
+<script src="../assets/cfd.js?v=4627968e9e"></script>
+</body></html>
