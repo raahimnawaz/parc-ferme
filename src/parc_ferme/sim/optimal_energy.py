@@ -4,13 +4,14 @@ import casadi as ca
 import numpy as np
 import pandas as pd
 
-from ..core.car import G
+from ..core.car import G, rules
 from . import ggv
 from .barcelona_sections import BOUNDARIES
-from .lapsim import simulate
+from .lapsim import fia_to_lap, simulate
 
-# FIA Barcelona-Catalunya Doc 31, 13 June 2026. Distances are on the official 4,657 m centreline.
-BARCELONA_LENGTH_M = 4657.
+BARCELONA = "15"  # OpenF1's circuit key
+BARCELONA_LENGTH_M = rules()["fia_map"][BARCELONA]["length_m"]
+# Distances on the FIA's circuit map, from Barcelona-Catalunya Doc 31, 13 June 2026.
 ALT1_GATES_M = ((820., 2100.), (2520., 2850.), (3480., 3750.))
 
 
@@ -29,7 +30,7 @@ class EnergyLap:
         # Include the physical gates and fixed aero changes exactly on every mesh.
         mode = np.interp(s, warm.trace.distance, warm.trace.straight_mode, period=line.length) > .5
         switch = s[mode != np.roll(mode, 1)]
-        field_gates = np.asarray(alt1_gates, float).reshape(-1, 2)/BARCELONA_LENGTH_M*distance[-1]
+        field_gates = fia_to_lap(np.reshape(alt1_gates, (-1, 2)), distance[-1], BARCELONA)
         special = np.interp(field_gates.ravel(), distance, np.r_[0., ends])
         knots = np.r_[0., np.arange(spacing_m, line.length-1., spacing_m), ends, switch, special]
         knots = np.unique(np.round(knots, 6))

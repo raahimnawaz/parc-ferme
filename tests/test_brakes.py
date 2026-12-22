@@ -92,8 +92,9 @@ def test_wing_closure_overlap_respects_the_lift_and_zone(coast_samples):
     brake[2+coast_samples:7] = 100
     brake[-1] = 100
     samples = pd.DataFrame({"t": t, "v": v, "s": s, "throttle": [100, 100, *([0]*8)], "brake": brake})
+    zones = [([9, 10], 70., corners[10]-150.)]
     fixed = windows(samples, ref, corners, Car()).iloc[0]
-    late = windows(samples, ref, corners, Car(), [[9, 10]], disc_half_distance_m=500.).iloc[0]
+    late = windows(samples, ref, corners, Car(), zones, disc_half_distance_m=500.).iloc[0]
     assert fixed.aero_approach == "outside_configured_approach"
     assert fixed.brake_work_high_mj == fixed.fixed_corner_brake_high_mj
     assert late.aero_approach == "eligible_approach"
@@ -106,12 +107,12 @@ def test_wing_closure_overlap_respects_the_lift_and_zone(coast_samples):
         assert late.brake_work_high_mj == fixed.brake_work_high_mj
     else:
         assert late.brake_work_high_mj > fixed.brake_work_high_mj
-    uncalibrated = windows(samples, ref, corners, Car(), [[9, 10]]).iloc[0]
+    uncalibrated = windows(samples, ref, corners, Car(), zones).iloc[0]
     assert uncalibrated.brake_work_high_mj == late.brake_work_high_mj
     assert pd.isna(uncalibrated.disc_heat_retained_low)
     assert 0. < late.disc_heat_retained_low < late.disc_heat_retained_high < 1.
     samples.loc[1, "s"] = np.nan
-    assert windows(samples, ref, corners, Car(), [[9, 10]]).iloc[0].aero_approach == "approach_unconfirmed"
+    assert windows(samples, ref, corners, Car(), zones).iloc[0].aero_approach == "approach_unconfirmed"
 
 
 def test_disc_cooling_uses_brake_edges_and_withholds_distance_when_speed_is_missing():

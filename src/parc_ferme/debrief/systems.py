@@ -5,9 +5,10 @@ import numpy as np
 import pandas as pd
 
 from .. import warmup
-from ..core.car import Car, G
+from ..core.car import Car, G, rules
 from ..models import brakes, discs, grip, loads
 from ..sim.barcelona import fuel
+from ..sim.lapsim import straight_zones
 from ..telemetry import corner_samples
 from . import channels
 
@@ -196,10 +197,11 @@ def braking_zones(session, view_laps, rho):
     if selected.empty:
         return pd.DataFrame()
     ref, corners, samples = corner_samples(session, green, selected, brakes.MAX_GAP_S)
+    key = str(session.meta["circuit_key"])
+    zones = straight_zones(ref, corners.to_dict(), key) if key in rules()["active_aero"]["zones"] else None
     rows = []
     for (code, n), trace in samples.groupby(["driver", "lap_number"]):
         car = Car(fuel_kg=fuel(n), rho=rho)
-        zones = car.rules["active_aero"]["zones"].get(str(session.meta["circuit_key"]))
         windows = brakes.windows(trace, ref, corners, car, zones, None)
         if not windows.empty:
             rows.append(windows.assign(driver=code, lap_number=n))

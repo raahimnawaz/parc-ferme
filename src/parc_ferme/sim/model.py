@@ -50,8 +50,7 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
     c = s.circuit.corners
     ident = T.Registration.identity()
     s_ref, _ = ident.project(ref, c.x_m.to_numpy(), c.y_m.to_numpy())
-    zones_ref = zone_mask(ref, dict(zip(c.number.astype(int), s_ref, strict=True)),
-                          rules()["active_aero"]["zones"][str(s.meta["circuit_key"])])
+    zones_ref = zone_mask(ref, dict(zip(c.number.astype(int), s_ref, strict=True)), s.meta["circuit_key"])
     width = rules()["dimensions"]["width_m"]
     fractions = {int(n): float(ref.lap_distance(x) / ref.length) for n, x in zip(c.number, s_ref, strict=True)}
     if car is None:

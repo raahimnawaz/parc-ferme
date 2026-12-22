@@ -6,7 +6,7 @@ from scipy.integrate import cumulative_trapezoid, trapezoid
 
 from .. import warmup
 from ..core.car import Car, G, air_density
-from ..sim.lapsim import zone_mask
+from ..sim.lapsim import inside, straight_zones
 from ..sim.stint import green_stint_laps
 from ..telemetry import corner_samples
 from .state import MAX_GAP_S
@@ -141,15 +141,16 @@ def closure_scenario(t, throttle, brake, connected, first, lift, eligible):
 
 
 def windows(samples, ref, corners, car, zones=(), disc_half_distance_m=None):
-    """One row per uninterrupted sampled brake-on window, including its preceding coast where observed."""
+    """One row per uninterrupted sampled brake-on window, including its preceding coast where observed. `zones` are
+    the circuit's `straight_zones` on `ref`, or None where they aren't known."""
     t, v, s, throttle, brake = (samples[k].to_numpy(float) for k in ("t", "v", "s", "throttle", "brake"))
     if disc_half_distance_m is not None and (not np.isfinite(disc_half_distance_m) or disc_half_distance_m <= 0):
         raise ValueError("disc cooling half-distance must be finite and positive")
     eligible = {}
-    for zone in zones or ():
-        end = min(corners.index) if zone == ["start_finish"] else zone[-1]
-        mask = zone_mask(ref, corners.to_dict(), [zone])
-        eligible[end] = np.interp(s, ref.s, mask.astype(float), period=ref.length) > .5
+    for between, start, end in zones or ():
+        before = min(corners.index) if between == ["start_finish"] else between[-1]
+        mask = inside(ref.s, [(start, end)])
+        eligible[before] = np.interp(s, ref.s, mask.astype(float), period=ref.length) > .5
     valid_brake = np.isin(brake, [0, 100])
     valid = np.isfinite(s) & np.isfinite(v) & (v > 0) & (throttle >= 0) & (throttle <= 100) & valid_brake
     z = np.interp(s, ref.s, ref.z, period=ref.length)
@@ -231,7 +232,8 @@ def analyse(session, driver, lap_number, fuel_kg, disc_half_distance_m=None, *, 
     if not np.isfinite(rho) or rho <= 0:
         raise ValueError("weather observations do not support an air-density estimate")
     car = Car(fuel_kg=fuel_kg, rho=rho)
-    zones = car.rules["active_aero"]["zones"].get(str(session.meta["circuit_key"]))
+    key = str(session.meta["circuit_key"])
+    zones = straight_zones(ref, corners.to_dict(), key) if key in car.rules["active_aero"]["zones"] else None
     measured = []
     for number, trace in samples.groupby("lap_number"):
         rows = windows(trace, ref, corners, car, zones, disc_half_distance_m)

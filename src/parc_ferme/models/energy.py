@@ -7,7 +7,7 @@ from scipy.integrate import trapezoid
 from .. import warmup
 from ..core.car import Car, G, air_density, rules
 from ..core.track import Registration, driven_line
-from ..sim.lapsim import zone_mask
+from ..sim.lapsim import inside, straight_zones
 from ..telemetry import placed_samples
 
 
@@ -71,8 +71,8 @@ def analyse(session, fuel_kg, *, multi_lap=False, battery_laps=None):
     s, _ = Registration.identity().project(ref, corners.x_m.to_numpy(), corners.y_m.to_numpy())
     apex = dict(zip(corners.number, s, strict=True))
     zones = np.zeros(len(ref.s), int)
-    for number, pair in enumerate(config, 1):
-        zones[zone_mask(ref, apex, [pair])] = number
+    for number, (_, start, end) in enumerate(straight_zones(ref, apex, session.meta["circuit_key"]), 1):
+        zones[inside(ref.s, [(start, end)])] = number
     wx = session.weather
     car = Car(fuel_kg=fuel_kg, rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
     selected = green if multi_lap else green.loc[green.groupby("driver_number").lap_time.idxmin()]

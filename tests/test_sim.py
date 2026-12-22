@@ -8,13 +8,14 @@ from scipy.interpolate import CubicSpline
 
 from parc_ferme.bench.fake import render
 from parc_ferme.core import track as T
-from parc_ferme.core.car import RHO_AIR, Car, G, Gearing
+from parc_ferme.core.car import RHO_AIR, Car, G, Gearing, rules
 from parc_ferme.sim import lapsim
 from parc_ferme.sim.lapsim import (
     VMAX,
     RaceLoads,
     RearAxle,
     deploy_threshold,
+    fia_to_lap,
     kernel_args,
     qss_speed,
     rear_drive_limit,
@@ -282,11 +283,43 @@ def test_straight_mode_raises_top_speed():
     assert zoned.lap_time < none.lap_time
 
 
-def test_zone_mask_wraps_through_the_line():
-    tr = circle()
-    corners = {1: 100.0, 2: 400.0, 3: 800.0}
-    m = zone_mask(tr, corners, [["start_finish"]], exit_m=10.0, entry_m=10.0)
-    assert m[int(850 / tr.ds)] and m[int(50 / tr.ds)] and not m[int(300 / tr.ds)]
+def edges(track, mask):
+    """Where a mask along the track switches on, and where it switches off [m]."""
+    before = np.roll(mask, 1)
+    return track.s[mask & ~before], track.s[~mask & before]
+
+
+def test_wings_are_half_open_past_the_fia_lines_at_barcelona():
+    """The FIA lets the flaps open 1,378, 2,263, 3,011 and 4,463 m past the control line. Our laps start 40 m past
+    it, so on a lap of 4,623 m that is 1,328, 2,206, 2,949 and 4,390 m, and at the race field's 241, 183, 215 and
+    232 km/h the flaps are half open 0.45 s later. Each zone still ends 150 m before the next corner."""
+    lap = circle(radius=4623 / (2 * np.pi), n=4000)
+    corners = {1: 804.0, 3: 1137.0, 4: 1704.0, 5: 2141.0, 7: 2495.0, 9: 2854.0, 10: 3450.0, 14: 4292.0}
+    opens, closes = edges(lap, zone_mask(lap, corners, 15))
+    assert opens == pytest.approx([1358.0, 2229.4, 2975.9, 4419.4], abs=2.0)
+    assert closes == pytest.approx([654.0, 1554.0, 2345.0, 3300.0], abs=2.0)
+    # A track whose points start elsewhere on the lap has the same zones.
+    moved = replace(lap, start_s=1000.0)
+    shifted = {n: (s + 1000.0) % lap.length for n, s in corners.items()}
+    assert (zone_mask(moved, shifted, 15) == np.roll(zone_mask(lap, corners, 15), round(1000 / lap.ds))).mean() > 0.998
+
+
+def test_fia_distances_land_where_the_car_feed_reads_the_timing_loops():
+    """The feed shows the two sector loops' own speeds 1,564 and 3,320 m along our path (medians of the clean race
+    laps). The FIA has the loops at 1,619 and 3,384 m, and its drawn control line lands 40 m before our zero."""
+    assert fia_to_lap((1619.0, 3384.0), 4623.0, 15) == pytest.approx([1564.0, 3320.0], abs=5.0)
+    assert fia_to_lap(0.0, 4623.0, 15) == pytest.approx(4583.0, abs=5.0)
+
+
+def test_a_circuit_without_the_fia_lines_opens_the_wings_past_each_corner():
+    """Spielberg's lines aren't in the rules. Its first zone runs from the last corner through the lap's start."""
+    lap = circle(radius=4300 / (2 * np.pi), n=4000)
+    corners = {1: 400.0, 3: 1400.0, 4: 2100.0, 8: 3000.0, 9: 3600.0, 10: 3900.0}
+    opens, closes = edges(lap, zone_mask(lap, corners, 19))
+    assert opens == pytest.approx([460.0, 1460.0, 3060.0, 3960.0], abs=2.0)
+    assert closes == pytest.approx([250.0, 1250.0, 1950.0, 3450.0], abs=2.0)
+    with pytest.raises(KeyError):  # callers used to pass the zones themselves, which carry no FIA lines
+        zone_mask(lap, corners, rules()["active_aero"]["zones"]["19"])
 
 
 @pytest.mark.parametrize("mirror", [False, True])

@@ -108,7 +108,7 @@ def run(seed, fitted=None):
             match.observed_s, match.observed_s_prior, atol=1e-6, rtol=0):
         raise ValueError("the frozen FP2 comparison could not be reproduced")
     laps["previous_t9_pair"] = pd.MultiIndex.from_frame(laps[LAP_KEY]).isin(pd.MultiIndex.from_frame(frozen[LAP_KEY]))
-    zones = zone_mask(ref, corners, car.rules["active_aero"]["zones"][str(session.meta["circuit_key"])])
+    zones = zone_mask(ref, corners, session.meta["circuit_key"])
     output, traces = [], []
     variants = [("public", 0.), *(("T9 only", width) for width in JOINS), ("public join control", 50.)]
     for name, width in variants:

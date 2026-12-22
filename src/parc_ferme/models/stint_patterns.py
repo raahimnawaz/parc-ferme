@@ -7,6 +7,7 @@ from ..core.car import Car, air_density
 from ..laps import LAP_KEY as LAP
 from ..laps import thirds
 from ..sim.barcelona import fuel
+from ..sim.lapsim import straight_zones
 from ..sim.stint import race_laps
 from . import brakes, corner_phases
 from .pace import CLEAR_AIR_S
@@ -24,7 +25,7 @@ def measure(session, *, fuel_cases=None):
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
     metadata = selected.set_index(LAP)
     cars = {f"fixed_{fuel}": Car(fuel_kg=fuel, rho=rho) for fuel in (5, 20, 60)}
-    zones = cars["fixed_20"].rules["active_aero"]["zones"][str(session.meta["circuit_key"])]
+    zones = straight_zones(ref, corners.to_dict(), session.meta["circuit_key"])
     parts = []
     for key, trace in samples.groupby(LAP, sort=False):
         lap = metadata.loc[key]
