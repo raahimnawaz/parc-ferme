@@ -96,9 +96,11 @@ but the pooled fit's later stops missed by more (−0.18 to −0.31 s, 3 of 15 c
 higher still (+0.55 to +1.15 s), and it took the shortest break, 4 laps, at every stop. **Known error:** the
 intervals are calibrated on synthetic races whose tyres lose pace in a straight line, so at early stops they are
 sized for errors the real races don't make. A bench that draws the bend rose 0.45 s over the first stints where
-Barcelona's rose 1.84 s, and sizing it from FP2 would make the straight-line world unphysical (0.34 s a lap for
-20 laps), so the bench stays as it is and the page carries the note. Corner phases reduced slowdown error in 15
-of 22 paired Barcelona stints (median 0.57 to 0.53 s) and 22 of 29 at Spielberg (0.52 to 0.42 s).
+Barcelona's rose 1.84 s. Sized from each meeting's FP2 long runs it rose 1.89 s, but there the straight-line
+forecasts missed the early stops by a median −0.02 s (pace alone) and +0.11 s (pooled), against +1.87 and +1.58 s
+in the race, so it failed its pre-registered race check: wear sized like the race's doesn't by itself produce the
+overshoot. The bench stays as it is and the page carries the note. Corner phases reduced slowdown error in 15 of
+22 paired Barcelona stints (median 0.57 to 0.53 s) and 22 of 29 at Spielberg (0.52 to 0.42 s).
 [Early-stop and corner-phase backtest](docs/s6-whole-stint.md#early-stops-and-the-corner-phase-comparison)
 
 **Braking.** On his lap 44 Hamilton's car shed 1.60–1.72 MJ at the wheels into Turn 10, of which friction took
