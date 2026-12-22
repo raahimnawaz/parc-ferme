@@ -5,7 +5,8 @@ from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
-from ..core.car import Car, air_density
+from ..core.car import air_density
+from ..core.record import CarRecord
 from ..core.track import Track
 from ..models.state import race_fuel
 from ..paths import REPORTS
@@ -78,32 +79,47 @@ class BarcelonaCalibration:
 
     def car(self, team, age, fuel_kg, *, tyres=True, age_weight=1.):
         """Predict on a known tyre age and assumed fuel load, using field grip for an unseen team."""
-        if not np.isfinite(age) or age < 0 or not np.isfinite(fuel_kg) or fuel_kg < 0:
-            raise ValueError("tyre age and fuel must be finite and nonnegative")
-        mech, downforce = self.teams.get(team, (0., 0.))
-        adjustment = -age_weight*self.wear_per_lap * (age-self.reference_age) if tyres else 0.
-        return Car(fuel_kg=fuel_kg, rho=self.rho, mu=self.field_mu*np.exp(mech/100 + adjustment),
-                   cla_corner=self.field_cla*np.exp(downforce/100))
+        return self._record(team, age, fuel_kg, tyres, age_weight).car
 
-    def setup(self, line, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
-              factors=RACE_FACTORS):
+    def _record(self, team, age, fuel_kg, tyres, age_weight, **lap):
+        mech, downforce = self.teams.get(team, (0., 0.))
+        return CarRecord(**{"rho": self.rho, **lap}, field_mu=self.field_mu, fuel_kg=fuel_kg, tyre_age=age,
+                         cla_corner=self.field_cla*np.exp(downforce/100), team_grip=mech/100,
+                         tyre_grip=-age_weight*self.wear_per_lap * (age-self.reference_age) if tyres else 0.)
+
+    def record(self, team, age, fuel_kg, *, tyres=True, revision="fixed", conditions=None, factors=RACE_FACTORS):
+        """The car on this lap, as the chosen revision sees it."""
         if revision not in REVISIONS:
             raise ValueError(f"unknown Barcelona lap model {revision}")
-        weight = self.path.age_weight if self.path is not None and revision != "original" else 1.
-        car = self.car(team, age, fuel_kg, tyres=tyres, age_weight=weight)
-        steps = None
-        if self.path is not None and revision in {"distance", "fixed", *CONDITIONED}:
-            line, steps = self.path.apply(line, curvature=revision != "distance")
-        model = BrakingModel(self.brake_utilisation, dc_cap=True) if braking else BrakingModel()
-        loads = None if steps is None else revised_loads(car, steps)
+        lap = {}
         if revision in CONDITIONED:
             if conditions is None or self.path is None or self.traffic_loss is None:
                 raise ValueError("race replay requires fitted traffic, a revised path and observed lap conditions")
             if not factors <= RACE_FACTORS:
                 raise ValueError(f"unknown race conditions: {factors-RACE_FACTORS}")
             if "weather" in factors:
-                rho = air_density(conditions["pressure"], conditions["air_temperature"], conditions["humidity"])
-                car = replace(car, rho=rho)
+                lap["rho"] = air_density(conditions["pressure"], conditions["air_temperature"],
+                                         conditions["humidity"])
+            lap["burn_kg"] = BURN_KG_PER_LAP if "fuel_burn" in factors else 0.
+            lap["limit_deploy"] = "limit_deploy" in factors
+        if revision == "calibrated":
+            lap["straight_drag_m2"] = self.race_drag_m2
+        weight = self.path.age_weight if self.path is not None and revision != "original" else 1.
+        return self._record(team, age, fuel_kg, tyres, weight, **lap)
+
+    def setup(self, line, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
+              factors=RACE_FACTORS):
+        record = self.record(team, age, fuel_kg, tyres=tyres, revision=revision, conditions=conditions,
+                             factors=factors)
+        return self._setup(line, record, braking, revision, conditions, factors)
+
+    def _setup(self, line, record, braking, revision, conditions, factors):
+        car, steps = record.car, None
+        if self.path is not None and revision in {"distance", "fixed", *CONDITIONED}:
+            line, steps = self.path.apply(line, curvature=revision != "distance")
+        model = BrakingModel(self.brake_utilisation, dc_cap=True) if braking else BrakingModel()
+        loads = None if steps is None else revised_loads(car, steps)
+        if revision in CONDITIONED:
             s = line.lap_distance(line.s)
             if "traffic" in factors:
                 ref = np.array(self.traffic_reference, float)
@@ -115,22 +131,22 @@ class BarcelonaCalibration:
                 k = abs(line.kappa)
                 line = replace(line, kappa=np.sign(line.kappa)*(k + np.maximum(k-offset, 0.)*(factor-1)))
             mass = np.full_like(steps, car.mass)
-            if "fuel_burn" in factors:
-                order = np.argsort(s)
-                mid_distance = np.cumsum(steps[order]) - .5*steps[order]
-                mass[order] -= min(fuel_kg, BURN_KG_PER_LAP)*mid_distance/steps.sum()
-            loads = RaceLoads(mass, limit_deploy="limit_deploy" in factors, cool_discs="cool_discs" in factors)
+            order = np.argsort(s)
+            mid_distance = np.cumsum(steps[order]) - .5*steps[order]
+            mass[order] -= min(record.fuel_kg, record.burn_kg)*mid_distance/steps.sum()
+            loads = RaceLoads(mass, limit_deploy=record.limit_deploy, cool_discs="cool_discs" in factors)
         return line, car, model, steps, loads
 
     def lap(self, line, zones, team, age, fuel_kg, *, tyres=True, braking=True, revision="fixed", conditions=None,
             factors=RACE_FACTORS):
-        line, car, model, steps, loads = self.setup(line, team, age, fuel_kg, tyres=tyres, braking=braking,
-                                                    revision=revision, conditions=conditions, factors=factors)
+        record = self.record(team, age, fuel_kg, tyres=tyres, revision=revision, conditions=conditions,
+                             factors=factors)
+        line, car, model, steps, loads = self._setup(line, record, braking, revision, conditions, factors)
         lap = simulate(line, car, zones, braking_model=model, step_m=steps, loads=loads)
         if revision == "calibrated":
-            if self.race_drag_m2 is None:
+            if record.straight_drag_m2 is None:
                 raise ValueError("run the Barcelona backtest to calibrate the race replay")
-            return powered_straights.replay(lap, line, car, self.race_drag_m2, loads.cooling_half_distance_m)
+            return powered_straights.replay(lap, line, car, record.straight_drag_m2, loads.cooling_half_distance_m)
         return lap
 
 
