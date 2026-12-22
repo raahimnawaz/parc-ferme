@@ -98,7 +98,7 @@ def narrower(grid):
 
 def solve_line(grid, car, line, previous=None, *, pace=None, corridor=None, preferred_offset=None,
                roll_model=None, work_target=None, audit=False, ice_budget_mj=None, prior_lap_s=None,
-               balance_recovery=False, initial_charge_mj=None):
+               balance_recovery=False, initial_charge_mj=None, platform=None):
     """The speed prior does not set motor availability or replace the optimisation constraints."""
     dynamic = "motor_fraction" in grid
     if dynamic and (initial_charge_mj is None or balance_recovery):
@@ -108,13 +108,13 @@ def solve_line(grid, car, line, previous=None, *, pace=None, corridor=None, pref
         if balance_recovery:
             raise ValueError("choose periodic or carried charge")
         grid = grid.assign(electric_budget_kj=funded_budget(grid.electric_budget_kj, initial_charge_mj))
-    for _ in range(2):
+    for attempt in range(4 if platform is not None else 2):
         diagnostics = {} if audit else None
         pedal = grid.replay_brake.to_numpy()[:-1] if "replay_brake" in grid else None
         x, u, dt = horizon(grid, car, None, False, previous, pace=pace, corridor=corridor, pedal=pedal,
                            preferred_offset=preferred_offset, roll_model=roll_model,
                            work_target=work_target, diagnostics=diagnostics, ice_budget_mj=ice_budget_mj,
-                           prior_lap_s=prior_lap_s, balance_recovery=balance_recovery)
+                           prior_lap_s=prior_lap_s, balance_recovery=balance_recovery, platform=platform)
         if not np.allclose(x[:, 0], x[:, -1], rtol=0, atol=1e-5) or not np.all(np.isfinite(dt) & (dt > 0)):
             raise ValueError("nonperiodic trajectory or invalid clock")
         engine = None if ice_budget_mj is None else diagnostics["ice_kw"][:-1]
@@ -137,7 +137,12 @@ def solve_line(grid, car, line, previous=None, *, pace=None, corridor=None, pref
         if tr.margin_m.min() >= -1e-5 and clearance(line, car, tr) >= -1e-5:
             return tr, (x, u)
         # Resolve on a narrower corridor instead of clipping the solved path.
-        grid, previous = narrower(grid), (x, u)
+        if platform is None or attempt == 0:
+            grid = narrower(grid)
+        else:
+            guard = max(.2, .05-clearance(line, car, tr))
+            grid = grid.assign(left=grid.left-guard, right=grid.right-guard)
+        previous = x, u
     raise ValueError("path leaves track")
 
 

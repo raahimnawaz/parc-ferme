@@ -74,7 +74,7 @@ class ControllerFailure(RuntimeError):
 def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, reusable=False,
             maximise_exit=False, state_guess=None, corridor=None, pedal=None, free_terminal_speed=False,
             pace=None, estimate=False, preferred_offset=None, roll_model=None, work_target=None, diagnostics=None,
-            ice_budget_mj=None, prior_lap_s=None, balance_recovery=False):
+            ice_budget_mj=None, prior_lap_s=None, balance_recovery=False, platform=None):
     """Plan to the corner exit with dynamic bicycle, axle force limits and rate-limited steering."""
     geo = TwoTrack()
     ds = np.diff(grid.distance)
@@ -125,6 +125,14 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
         cda, cla = car.cda_corner, car.cla_corner
     aero = .0005*car.rho*cla*v**2
     pitch = (front_x+rear_x)*geo.cg_height/geo.wheelbase
+    drag = .0005*car.rho*cda*v**2
+    inertia_t = mass_t
+    if platform is not None:
+        if initial is not None or not planned_energy or estimate:
+            raise ValueError("platform dynamics require a periodic power plan")
+        aero, pitch, drag, platform_outputs = platform.solve(
+            opt, car, geo, grid, v, course, dt, front_x+rear_x, cda, cla)
+        inertia_t = mass_t+platform.rotating_kg/1000
     roll = side*geo.cg_height/geo.track_width
     if roll_model is not None:
         if initial is not None:
@@ -163,9 +171,9 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
     front_y = lateral[0]*ca.cos(steer) + front_x*ca.sin(steer)
     opt.subject_to(side == front_y + lateral[1])
     forward = rear_x + front_x*ca.cos(steer) - lateral[0]*ca.sin(steer)
-    road = .0005*car.rho*cda*v**2 + vertical*(car.crr + row(mid.grade))
+    road = drag + vertical*(car.crr + row(mid.grade))
     # Uniform-mass bicycle yaw inertia m*lf*lr is an assumption shared by both modes.
-    change = ca.vertcat((forward*ca.cos(beta)+side*ca.sin(beta)-road)/mass_t,
+    change = ca.vertcat((forward*ca.cos(beta)+side*ca.sin(beta)-road)/inertia_t,
                         v*ca.sin(course), yaw-kappa*row(ds)/dt,
                         (-forward*ca.sin(beta)+side*ca.cos(beta))/(mass_t*v)-yaw,
                         (lf*front_y-lr*lateral[1])/(mass_t*lf*lr), rate)
@@ -394,6 +402,9 @@ def horizon(grid, car, initial, track_speed, previous=None, *, terminal=None, re
         opt.solver("ipopt", {"expand": True, "print_time": False}, options)
         sol = opt.solve()
     if diagnostics is not None:
+        if platform is not None:
+            for name, value in platform_outputs.items():
+                diagnostics[name] = np.r_[np.asarray(sol.value(value)).reshape(n), np.nan]
         if ice_budget_mj is not None:
             limit = sol.value(combustion)
             demand = np.maximum(0., sol.value(rear_x*v/car.driveline_eff))

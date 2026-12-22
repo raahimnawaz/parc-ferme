@@ -37,8 +37,14 @@ class Tyres:
     optimum_c: float = 95.
     sensitivity: float = .00005  # log grip per degree C squared
     wear_per_10c: float = 1.  # rate multiplier relative to 90 C surface temperature
+    rear_disc_mj: float | None = None
+    regen_eff: float = .85
 
     def __post_init__(self):
+        if not 0 < self.regen_eff <= 1:
+            raise ValueError("invalid recovery efficiency")
+        if self.rear_disc_mj is not None and (not np.isfinite(self.rear_disc_mj) or self.rear_disc_mj < 0):
+            raise ValueError("invalid rear disc heat")
         if self.age < 0 or self.sensitivity < 0 or self.wear_per_10c <= 0 or not np.isfinite(
             [self.age, self.log_fresh, self.wear_rate, self.air_c, self.track_c, self.optimum_c, self.sensitivity,
              self.wear_per_10c]
@@ -118,14 +124,27 @@ class Tyres:
         retain = np.exp(-exponent)
         deposited = np.maximum(0., -front_x)*v*dt/1000
         trapped = deposited*(-np.expm1(-exponent))/exponent
+        rear_disc = np.zeros(len(s))
+        rear_input = np.zeros(len(dt))
+        if self.rear_disc_mj is not None:
+            rear_disc[0] = self.rear_disc_mj
+            # Only friction heating reaches the discs. Motor losses occur in the power unit.
+            mechanical = segments("recovered_mj")/self.regen_eff
+            rear_input = np.maximum(0., -segments("rear_kn")*v*dt/1000-mechanical)
+            rear_trapped = rear_input*(-np.expm1(-exponent))/exponent
         for i, step in enumerate(dt):
             disc[i+1] = retain[i]*disc[i]+trapped[i]
             disc_kw = (deposited[i]+disc[i]-disc[i+1])*1000/step
+            if self.rear_disc_mj is not None:
+                rear_disc[i+1] = retain[i]*rear_disc[i]+rear_trapped[i]
+            rear_kw = (rear_input[i]+rear_disc[i]-rear_disc[i+1])*1000/step
             ts, tc = self.heat_rates(surface[:, i], core[:, i], slip_kw[:, i],
-                                     np.array([disc_kw, 0.]), v[i])
+                                     np.array([disc_kw, rear_kw]), v[i])
             surface[:, i+1] = surface[:, i]+step*ts
             core[:, i+1] = core[:, i]+step*tc
         output["front_disc_heat_mj"] = disc
+        if self.rear_disc_mj is not None:
+            output["rear_disc_heat_mj"] = rear_disc
         for j, axle in enumerate(("front", "rear")):
             # Accumulate only the deviation from S6. Do not count distance twice.
             rate = self.wear_per_10c**((surface[j, :-1]-90.)/10.)
