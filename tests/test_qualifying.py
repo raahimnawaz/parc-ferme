@@ -73,8 +73,9 @@ def test_field_grip_is_the_zero_crossing(tmp_path):
     assert crossing((1., 1.08), [1., 2.]) is None
     assert field_level("Monza", tmp_path / "missing.json") == 1.
     saved = tmp_path / "grip.json"
-    saved.write_text('{"circuits": {"Monza": {"level": 1.05}}}')
+    saved.write_text('{"circuits": {"Monza": {"level": 1.05}, "Mexico": {"level": null}}}')
     assert field_level("Monza", saved) == 1.05
+    assert field_level("Mexico", saved) == 1.
 
 
 def test_grip_uses_lifted_corners_on_the_fastest_lap():

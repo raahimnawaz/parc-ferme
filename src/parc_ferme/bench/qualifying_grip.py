@@ -95,8 +95,7 @@ def run(workers=6, base=DEST, out=GRIP):
         result = {name: calibrate(name, pool, base) for name in TRACKS}
     for name, row in result.items():
         print(name, row, flush=True)
-    if any(row["level"] is None for row in result.values()):
-        raise RuntimeError("FP3 corner speeds fall outside the grip grid")
+    # A circuit without a crossing keeps the relative grip alone. Its corners do not identify a level.
     Path(out).write_text(json.dumps(dict(levels=LEVELS, circuits=result), indent=1) + "\n")
     return result
 

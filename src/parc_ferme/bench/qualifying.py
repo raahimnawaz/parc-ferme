@@ -28,8 +28,8 @@ GRIP = Path(__file__).with_name("qualifying_grip.json")
 
 
 def field_level(name, path=GRIP):
-    """The circuit's field grip from FP3 corner speeds, or 1 before bench.qualifying_grip has run."""
-    return json.loads(path.read_text())["circuits"][name]["level"] if path.exists() else 1.0
+    """The circuit's field grip from FP3 corner speeds, or 1 where FP3 has not identified it."""
+    return (json.loads(path.read_text())["circuits"][name]["level"] or 1.0) if path.exists() else 1.0
 
 
 def previous_profiles(name, source):
