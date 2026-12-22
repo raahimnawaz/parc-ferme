@@ -18,7 +18,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..sim.barcelona_energy import CAPS
 from .s9_rule import (
     FIELDS_PER_ARM,
     OPTIMAL_RACE,
@@ -27,9 +26,11 @@ from .s9_rule import (
     SEEDS,
     arm_shares,
     calibrate,
+    errors_per_lap,
     field_costs,
     judge,
     label,
+    laps_used,
     layout,
     load_predictions,
     observed_fits,
@@ -39,22 +40,10 @@ from .s9_rule import (
 )
 from .s9_sessions import ENGINE_KW, FINE, NOISE_KPH, VARIANTS
 
-DESIGN, RULE = "primary", "cost gap, optimum threshold"   # chosen on simulated fields (rule_choice.json)
-SIMULATED_KPH = (.9, 3.3)   # best-fit error per lap on simulated fields, as the plan states it
+DESIGN, RULE = "primary", "cost gap, optimum threshold"   # the plan's amended rule, chosen on simulated fields
 MATCH_SEED, MATCH_FIELDS = 20261226, 3   # noise matching runs its own fields, 3 per truth arm at every scale
 MATCH_STEPS, MAX_SCALE = 8, 64.
 STAGES = ("check", "recalibrate", "verdict")
-
-
-def laps_used(where, design=DESIGN):
-    """Laps the fit scores: the design's race laps and seen drivers' qualifying laps."""
-    race = sum(len(np.unique(where["lap_r"][i])) for i in where["use_r"][design].values())
-    return race + sum(len(np.unique(where["lap_q"][i])) for i in where["use_q"].values())
-
-
-def error_per_lap(fits, laps):
-    """The best fit's summed lap error per lap, km/h, whichever race variant it is."""
-    return float(fits["cost"].min()/laps)
 
 
 def real_field(data):
@@ -65,12 +54,9 @@ def real_field(data):
     return where, costs, observed_fits(costs)[DESIGN, QUALI_MODEL]
 
 
-def simulated_errors(data, laps, noise_kph, fields_per_arm=MATCH_FIELDS, seed=MATCH_SEED):
+def simulated_errors(data, noise_kph, fields_per_arm=MATCH_FIELDS, seed=MATCH_SEED):
     """Best-fit error per lap of simulated fields at one noise size, in the chosen design and qualifying model."""
-    records = simulate(seed, data["race_rows"], data["quali_rows"], data["setup"], data["traces"],
-                       data["predictions"], fields_per_arm, noise_kph)
-    return np.array([error_per_lap(r["fits"], laps) for r in records
-                     if (r["design"], r["candidates"]) == (DESIGN, QUALI_MODEL)])
+    return errors_per_lap(simulate(seed, data, fields_per_arm, noise_kph), data, DESIGN)
 
 
 def match_noise(target, median_at, steps=MATCH_STEPS, max_scale=MAX_SCALE):
@@ -88,21 +74,19 @@ def match_noise(target, median_at, steps=MATCH_STEPS, max_scale=MAX_SCALE):
     return (low + high)/2
 
 
-def recalibrate(data, laps, target, fields_per_arm):
+def recalibrate(data, target, fields_per_arm):
     """Both noise terms scaled to match the real error per lap, then the bands re-run there and the evaluation fields
     judged with them."""
     tried = {}
 
     def median_at(scale):
-        tried[scale] = float(np.median(simulated_errors(data, laps, scale*NOISE_KPH)))
+        tried[scale] = float(np.median(simulated_errors(data, scale*NOISE_KPH)))
         print(f"noise x{scale:.4f}: simulated median {tried[scale]:.3f} km/h per lap", flush=True)
         return tried[scale]
 
     scale = match_noise(target, median_at)
-    matched = simulated_errors(data, laps, scale*NOISE_KPH)
-    simulated = {name: simulate(seed, data["race_rows"], data["quali_rows"], data["setup"], data["traces"],
-                                data["predictions"], fields_per_arm, scale*NOISE_KPH)
-                 for name, seed in SEEDS.items()}
+    matched = simulated_errors(data, scale*NOISE_KPH)
+    simulated = {name: simulate(seed, data, fields_per_arm, scale*NOISE_KPH) for name, seed in SEEDS.items()}
     bands = calibrate(simulated["bands"])
     noise = dict(target_kph=target, scale=scale, noise_kph=scale*NOISE_KPH, median_kph=float(np.median(matched)),
                  range_kph=[float(matched.min()), float(matched.max())],
@@ -141,7 +125,7 @@ def residuals(fits, costs, where, data, v, design=DESIGN):
             if cost is None:
                 continue
             _, group = np.unique(labels[index], return_inverse=True)
-            column = (variant*len(FINE) + d)*len(CAPS) + cost[:, variant, d, :, e].argmin(axis=1)[group]
+            column = (variant*len(FINE) + d)*cost.shape[3] + cost[:, variant, d, :, e].argmin(axis=1)[group]
             frames.append(rows.iloc[index][["driver", "lap", "zone", "phase", "entry_m"]].assign(
                 session=session, team=t, lap_label=labels[index], observed=rows.exit_kph.to_numpy()[index],
                 fitted=base[index, column] + ENGINE_KW[e]*slope[index, column]))
@@ -229,17 +213,18 @@ def main():
     check = stage_inputs(args.stage, args.out)
     data = load_predictions(args.setup, args.out, True, 1)
     where, costs, fits = real_field(data)
-    laps = laps_used(where)
     pd.set_option("display.width", 250)
     if args.stage == "check":
-        error = error_per_lap(fits, laps)
-        result = dict(error_per_lap_kph=error, laps=laps, simulated_kph=list(SIMULATED_KPH),
-                      recalibrate=bool(error > SIMULATED_KPH[1]))
+        laps = laps_used(where, DESIGN)
+        error = float(fits["cost"].min()/laps)
+        simulated = json.loads((args.out/"rule_choice.json").read_text())["simulated_kph"][DESIGN]
+        result = dict(error_per_lap_kph=error, laps=laps, simulated_kph=simulated,
+                      recalibrate=bool(error > simulated[1]))
         (args.out/"step2_check.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result, indent=2))
         return
     if args.stage == "recalibrate":
-        noise, bands, table = recalibrate(data, laps, check["error_per_lap_kph"], args.fields)
+        noise, bands, table = recalibrate(data, check["error_per_lap_kph"], args.fields)
         summary = rates(table)
         (args.out/"step2_noise.json").write_text(json.dumps(noise, indent=2) + "\n")
         (args.out/"step2_bands.json").write_text(

@@ -19,8 +19,9 @@ import numpy as np
 import pandas as pd
 
 from ..sim.barcelona import load_setup
-from ..sim.barcelona_energy import CAPS
 from .s9_sessions import (
+    CAPS,
+    COLUMNS,
     DESIGNS,
     ENGINE_KW,
     FINE,
@@ -33,6 +34,7 @@ from .s9_sessions import (
     RACE_KEYS,
     TRUTHS,
     VARIANTS,
+    check_recharge,
     draw_field,
     lap_costs,
     predict,
@@ -41,28 +43,25 @@ from .s9_sessions import (
 )
 
 QUALI_VARIANTS = (("optimum", 0., 0.), *(("clip", m, kw) for m in LENGTHS for kw in POWERS))
-QUALI_ALL = [("qualifying", f, m, kw, d, c) for (f, m, kw), d, c in product(QUALI_VARIANTS, FINE, CAPS)]
+QUALI_ALL = [("qualifying", f, m, kw, d, c) for (f, m, kw), d, c in product(QUALI_VARIANTS, FINE, CAPS["qualifying"])]
 CANDIDATES = {"plan": 1, "super clipping": len(QUALI_VARIANTS)}   # qualifying variants a fit may choose from
 # The owner's amendment (12-21): each team's qualifying laps run the optimum or the field's pooled clip.
 QUALI_MODEL = "super clipping"
 OPTIMAL = ("optimum", "clip")   # step 2 counts the optimum and super clipping as optimal
 OPTIMAL_RACE = np.array([family in OPTIMAL for family, _, _ in VARIANTS])
-# Qualifying truths: 150 m and 250 m/75 kW aren't on the candidate grid (250 m/125 kW has no qualifying lap at
-# 0.425 m²); "mixed" has alternate teams clip at 150 m.
+# Qualifying truths: 150 m and 250 m/75 kW aren't on the candidate grid; "mixed" has alternate teams clip at 150 m.
 QUALI_TRUTHS = (QUALI_VARIANTS[0], QUALI_CLIP, ("clip", 200., 100.), ("clip", 250., 75.), "mixed")
 NEW_QUALI_TRUTHS = QUALI_TRUTHS[2:4]   # truth laps the step 1 bank doesn't have
 ARMS = list(product(POLICIES, QUALI_TRUTHS))
 FIELDS_PER_ARM = 100
-# Earlier runs, 16 arms with the field's one pooled qualifying variant: evaluation 20261223 (40 fields per arm), then
-# 20261224 (100).
-SEEDS = {"bands": 20261222, "evaluation": 20261225}
+# Earlier models used 20261222-20261225; these fields are fresh for the one with each session's own rules.
+SEEDS = {"bands": 20261227, "evaluation": 20261228}
 RULES = ("as written", "pooled band", "cost gap", "cost gap, optimum threshold")
 MIN_TEAMS = 7
 LEVEL = .95
 # Half the allowed false rate: on 200 fresh optimum fields the rate itself carries +-1.5% sampling error.
 OPTIMUM_LEVEL = .975
 FALSE_RATE = .05
-COLUMNS = ["session", "family", "length_m", "power_kw", "drag", "cap"]
 
 
 def label(policy):
@@ -73,22 +72,23 @@ def label(policy):
         f"{family} {length:.0f} m" + (f" {power:.0f} kW" if family == "clip" else ""))
 
 
-def build_quali_bank(setup_path, out, workers):
+def build_quali_bank(setup_path, session, out, workers):
     """Qualifying laps that super-clip before the long-straight braking points, on the drag grid and caps."""
-    jobs = [(setup_path, "qualifying", f, m, kw, cap, FINE) for (f, m, kw), cap in product(QUALI_VARIANTS[1:], CAPS)]
+    jobs = [(setup_path, session, f, m, kw, cap, FINE)
+            for (f, m, kw), cap in product(QUALI_VARIANTS[1:], CAPS["qualifying"])]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(solve_bank, jobs))
     bank = pd.concat([traces for traces, _ in results if traces is not None], ignore_index=True)
-    unsolved = pd.DataFrame([row for _, missing in results for row in missing], columns=[*COLUMNS[:4], "cap", "drag",
-                                                                                         "error"])
+    check_recharge(bank)
+    unsolved = pd.DataFrame([row for _, missing in results for row in missing], columns=[*COLUMNS, "error"])
     bank.to_parquet(out/"bank_quali_clip.parquet", index=False)
     unsolved.to_csv(out/"unsolved_quali_clip.csv", index=False)
     return bank, unsolved
 
 
-def build_quali_truths(setup_path, out, workers):
+def build_quali_truths(setup_path, session, out, workers):
     """Qualifying truth laps the step 1 bank doesn't have, at each truth drag on a full store."""
-    jobs = [(setup_path, "qualifying", f, m, kw, QUALI_CAP, [drag]) for (f, m, kw), (drag, _) in
+    jobs = [(setup_path, session, f, m, kw, QUALI_CAP, [drag]) for (f, m, kw), (drag, _) in
             product(NEW_QUALI_TRUTHS, TRUTHS)]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(solve_bank, jobs))
@@ -147,7 +147,7 @@ def field_fits(race, quali, unseen):
         if t not in race:
             continue
         for v, (d, e) in enumerate(fitted[t]):
-            j = (v*len(FINE) + d)*len(CAPS) + race[t][:, v, d, :, e].mean(axis=0).argmin()
+            j = (v*len(FINE) + d)*len(CAPS["race"]) + race[t][:, v, d, :, e].mean(axis=0).argmin()
             errors[v] += np.abs(base[:, j] + ENGINE_KW[e]*slope[:, j] - observed).sum()
         count += len(observed)
     return dict(
@@ -228,6 +228,19 @@ def field_costs(y_r, y_q, where, predictions):
     return race, quali, unseen
 
 
+def laps_used(where, design):
+    """Laps the fit scores: the design's race laps and seen drivers' qualifying laps."""
+    race = sum(len(np.unique(where["lap_r"][i])) for i in where["use_r"][design].values())
+    return race + sum(len(np.unique(where["lap_q"][i])) for i in where["use_q"].values())
+
+
+def errors_per_lap(records, data, design):
+    """Each simulated field's best-fit error per lap in one design, with the owner's qualifying model, km/h."""
+    laps = laps_used(layout(data["race_rows"], data["quali_rows"]), design)
+    return np.array([r["fits"]["cost"].min()/laps for r in records
+                     if (r["design"], r["candidates"]) == (design, QUALI_MODEL)])
+
+
 def observed_fits(costs):
     """field_fits of one field's lap costs, per lap design and qualifying candidate set."""
     race, quali, unseen = costs
@@ -235,8 +248,9 @@ def observed_fits(costs):
             for design in race for name, n in CANDIDATES.items()}
 
 
-def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per_arm, noise_kph=NOISE_KPH):
-    """Fits of every simulated field, per lap design and qualifying candidate set."""
+def simulate(seed, data, fields_per_arm, noise_kph=NOISE_KPH):
+    """Fits of every simulated field, per lap design and qualifying candidate set. data is load_predictions' result."""
+    race_rows, quali_rows = data["race_rows"], data["quali_rows"]
     where = layout(race_rows, quali_rows)
     teams = where["teams"]
     windows = (race_rows, where["own_r"], where["lap_r"]), (quali_rows, where["own_q"], where["lap_q"])
@@ -244,9 +258,9 @@ def simulate(seed, race_rows, quali_rows, setup, traces, predictions, fields_per
     records = []
     for field, (policy, quali_policy) in enumerate(arm for arm in ARMS for _ in range(fields_per_arm)):
         quali_truth = quali_truths(quali_policy, teams)
-        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_truth, True, teams, windows, traces, setup,
-                                          noise_kph)
-        for (design, name), fits in observed_fits(field_costs(y_r, y_q, where, predictions)).items():
+        truth, _, (y_r, y_q) = draw_field(rng, field, policy, quali_truth, True, teams, windows, data["traces"],
+                                          data["setup"], data["sessions"], noise_kph)
+        for (design, name), fits in observed_fits(field_costs(y_r, y_q, where, data["predictions"])).items():
             records.append(dict(field=field, policy=policy, quali_policy=quali_policy, quali_truth=quali_truth,
                                 design=design, candidates=name, truth=truth, fits=fits))
         if (field + 1) % 400 == 0:
@@ -369,7 +383,7 @@ def policy_costs(bank):
     rows = []
     for drag, cap in TRUTHS:
         lap = race[(race.drag == drag) & (race.cap == cap)].groupby(["family", "length_m", "power_kw"]).dt_s.sum()
-        rows += [dict(policy=label(p), point=f"{drag} m², {cap:.0f} MJ", lost_s=lap[p] - lap[POLICIES[0]])
+        rows += [dict(policy=label(p), point=f"{drag} m², {cap:g} MJ", lost_s=lap[p] - lap[POLICIES[0]])
                  for p in POLICIES]
     return pd.DataFrame(rows).pivot(index="policy", columns="point", values="lost_s")
 
@@ -378,22 +392,22 @@ def load_predictions(setup_path, out, reuse, workers):
     """Step 1's windows and every candidate's predicted exit speeds, from the race bank, the qualifying clips (solved
     unless reused) and the qualifying truth laps (solved if missing)."""
     setup = load_setup(setup_path)
-    race_rows, quali_rows = session_windows(setup, out, True)
+    race_rows, quali_rows, sessions = session_windows(setup, out, True)
     if reuse:
         clip, clip_unsolved = pd.read_parquet(out/"bank_quali_clip.parquet"), pd.read_csv(out/"unsolved_quali_clip.csv")
     else:
-        clip, clip_unsolved = build_quali_bank(setup_path, out, workers)
+        clip, clip_unsolved = build_quali_bank(setup_path, sessions["qualifying"], out, workers)
     truth_path = out/"bank_quali_truths.parquet"
     quali_truth_laps = (pd.read_parquet(truth_path) if reuse and truth_path.exists()
-                        else build_quali_truths(setup_path, out, workers))
+                        else build_quali_truths(setup_path, sessions["qualifying"], out, workers))
     bank = pd.concat([pd.read_parquet(out/"bank.parquet"), clip, quali_truth_laps], ignore_index=True)
     unsolved = pd.concat([pd.read_csv(out/"unsolved.csv"), clip_unsolved], ignore_index=True)
     traces = {k: g for k, g in bank.groupby(COLUMNS)}
     missing = set(unsolved[COLUMNS].itertuples(index=False, name=None))
-    predictions = (*predict(race_rows, setup, traces, RACE_KEYS, missing),
-                   *predict(quali_rows, setup, traces, QUALI_ALL, missing))
-    return dict(setup=setup, race_rows=race_rows, quali_rows=quali_rows, bank=bank, clip_unsolved=clip_unsolved,
-                traces=traces, predictions=predictions)
+    predictions = (*predict(race_rows, setup, sessions, traces, RACE_KEYS, missing),
+                   *predict(quali_rows, setup, sessions, traces, QUALI_ALL, missing))
+    return dict(setup=setup, sessions=sessions, race_rows=race_rows, quali_rows=quali_rows, bank=bank,
+                clip_unsolved=clip_unsolved, traces=traces, predictions=predictions)
 
 
 def main():
@@ -409,9 +423,9 @@ def main():
     data = load_predictions(args.setup, args.out, args.reuse, args.workers)
     bank, clip_unsolved = data["bank"], data["clip_unsolved"]
     seeds = dict(SEEDS, evaluation=args.evaluation_seed)
-    simulated = {name: simulate(seed, data["race_rows"], data["quali_rows"], data["setup"], data["traces"],
-                                data["predictions"], args.fields)
-                 for name, seed in seeds.items()}
+    with ProcessPoolExecutor(len(seeds)) as pool:
+        jobs = {name: pool.submit(simulate, seed, data, args.fields) for name, seed in seeds.items()}
+        simulated = {name: job.result() for name, job in jobs.items()}
     bands = calibrate(simulated["bands"])
     table = judge(simulated["evaluation"], bands)
     summary = rates(table)
@@ -423,8 +437,10 @@ def main():
     gate(simulated["evaluation"]).to_csv(args.out/"rule_gate.csv")
     policy_costs(bank).to_csv(args.out/"policy_costs.csv")
     (args.out/"rule_bands.json").write_text(json.dumps({" | ".join(k): v for k, v in bands.items()}, indent=1) + "\n")
-    (args.out/"rule_choice.json").write_text(json.dumps(dict(choice=choice, unsolved_quali=len(clip_unsolved)),
-                                                        indent=2) + "\n")
+    errors = {d: errors_per_lap(simulated["evaluation"], data, d) for d in DESIGNS}
+    (args.out/"rule_choice.json").write_text(json.dumps(
+        dict(choice=choice, unsolved_quali=len(clip_unsolved),
+             simulated_kph={d: [float(e.min()), float(e.max())] for d, e in errors.items()}), indent=2) + "\n")
     pd.set_option("display.width", 250)
     print(summary.round(3).to_string(index=False))
     print(json.dumps(choice, indent=2))

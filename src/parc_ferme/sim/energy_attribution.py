@@ -5,17 +5,21 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 from ..core.car import G
+from ..core.ers import deploy_fraction_array
 from ..debrief.build import to_json
 from ..debrief.profiles import STRAIGHTS, matched_pairs, timing_panel
 from ..models.energy import held_out
 from ..models.energy_fit import features
+from . import ggv
 from .barcelona_energy import CAPS, DRAGS
 
 MIN_TRAIN_LAPS = 5
 
 
-def exit_speeds(rows, trace, setup, drag, *, ice_offset_kw=0., aero_factor=1.):
-    """Forward from measured entry, position and duration. No exit speed/location used as input."""
+def exit_speeds(rows, trace, setup, drag, *, ice_offset_kw=0., aero_factor=1., session=None):
+    """Forward from measured entry, position and duration. No exit speed/location used as input. session must be the
+    LapSession the trace was solved with, if any: it sets the power curve and the losses. aero_factor scales the air
+    load: drag, and with a session downforce too."""
     calibration, line, _ = setup
     car = calibration.car("", calibration.reference_age, 0.)
     path = calibration.path
@@ -30,14 +34,25 @@ def exit_speeds(rows, trace, setup, drag, *, ice_offset_kw=0., aero_factor=1.):
     grade = np.diff(z)/np.diff(knots)
     power = trace.electric_kw.to_numpy()
     zone_limit = trace.zone_limit_kw.to_numpy()*1000
-    areas = np.where(trace.straight_mode, drag, car.cda_corner)
+    overtake = session is not None and session.qualifying
+    areas = np.where(trace.straight_mode, drag, car.cda_corner if session is None else drag + session.wing_gap_m2)
+    if session is not None:
+        loss, geometry, curvature = session.losses, ggv.TwoTrack(), trace.curvature.to_numpy()
+        _, downforce_areas = car.aero(trace.straight_mode.to_numpy())
     for _ in range(16):
         ix = np.searchsorted(knots, (position+.5*dt*speed) % gate_d[-1], side="right")-1
-        dc = np.minimum(power[ix]*1000, np.minimum(zone_limit[ix], car.mguk_limit_w(speed)))
-        motor = car.driveline_eff*np.maximum(dc, 0.) + np.minimum(dc, 0.)/car.regen_eff
-        wheel_power = car.driveline_eff*(car.ice_w + 1000*ice_offset_kw) + motor
-        acc = (wheel_power/speed - .5*car.rho*areas[ix]*aero_factor*speed**2)/mass
-        acc -= G*(car.crr+grade[ix])
+        dc = np.minimum(power[ix]*1000, np.minimum(zone_limit[ix], car.mguk_w*deploy_fraction_array(speed, overtake)))
+        air = .5*car.rho*aero_factor*speed**2
+        if session is None:
+            motor = car.driveline_eff*np.maximum(dc, 0.) + np.minimum(dc, 0.)/car.regen_eff
+            wheel_power = car.driveline_eff*(car.ice_w + 1000*ice_offset_kw) + motor
+            acc = (wheel_power/speed - .5*car.rho*areas[ix]*aero_factor*speed**2)/mass
+            acc -= G*(car.crr+grade[ix])
+        else:
+            shaft = car.ice_w + 1000*ice_offset_kw + loss.motor*np.maximum(dc, 0.) + np.minimum(dc, 0.)/loss.motor
+            drive = loss.gearbox*shaft/speed   # at full throttle the engine always outweighs the recovery
+            resistance = loss.force(mass*G, air*downforce_areas[ix], mass*curvature[ix]*speed**2, drive, geometry)
+            acc = (drive - resistance - air*areas[ix] - mass*G*grade[ix])/(mass*loss.inertia)
         position += dt*(speed+.5*dt*acc)
         speed += dt*acc
     return speed*3.6

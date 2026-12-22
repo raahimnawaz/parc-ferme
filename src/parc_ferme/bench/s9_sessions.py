@@ -9,6 +9,10 @@ engine offset and air load, and the field shares one hidden race policy, sometim
 don't include. The race family is chosen pooled across the field, as step 2 must; each team then gets its own drag
 and engine. The same fit on race laps alone is the comparison, and qualifying alone calibrates the band step 2
 compares race drags against.
+
+Each session runs under its own FIA limits, with published losses and the training laps' measured speed off full
+throttle (sim/energy_session.py). Before that both ran on race rules and a car without those losses, and every team's
+fit sat on the edge of the engine and drag grids.
 """
 
 import argparse
@@ -20,27 +24,37 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..laps import LAP_KEY
 from ..models.drag_bound import DETECTION_GAP_S
+from ..models.state import MAX_GAP_S
 from ..session import Session
 from ..sim.barcelona import load_setup
 from ..sim.barcelona_backtest import split_laps
-from ..sim.barcelona_energy import CAPS, QUALI_FUEL_KG, REFERENCE_FUEL, clean_laps, observed_windows, qualifying_windows
+from ..sim.barcelona_energy import QUALI_FUEL_KG, REFERENCE_FUEL, clean_laps, observed_windows, qualifying_windows
 from ..sim.energy_attribution import exit_speeds
+from ..sim.energy_session import LapSession
 from ..sim.optimal_energy import EnergyLap
+from ..telemetry import placed_samples
 
 QUALIFYING, RACE = 11303, 11307
-FINE = np.round(np.arange(.2, 1.26, .05), 3)
-ENGINE_KW = np.arange(-35., 35.1, 5.)
+# Straight-mode drag area, m². From T14 to the line, where race cars run on the FIA's falling power curve, the field
+# needs 0.92, 0.98 or 1.06 m² with a 380, 400 or 430 kW engine (s9_backwards), and single teams 0.82 to 1.13. The rest
+# is room for the hidden air load.
+FINE = np.round(np.arange(.75, 1.26, .05), 3)
+ENGINE_KW = np.arange(-20., 30.1, 10.)   # around 400 kW: published 2026 estimates run from 380 to 430
+CAPS = {"race": (4., 5., 6., 7., 8.5), "qualifying": (3., 4., 5., 6., 7.)}   # MJ recharged, up to each session's limit
 LENGTHS = (100., 200., 300.)    # metres before each long-straight braking point
 POWERS = (50., 100., 150.)      # super-clipping floor, kW
-LONG_STRAIGHT_M = 300.
+LONG_STRAIGHT_M = 250.          # of full throttle: the runs to T1, T4 and T10
 QUALI_TYRE_AGE = 1.
-QUALI_CAP = 8.5
+QUALI_CAP = 4.5                 # recharge of simulated qualifying laps, off the menu
+PROFILE_M = 10.                 # spacing of the measured speed profile
+FULL_THROTTLE = 97.             # percent, on the median of the profile's laps
 VARIANTS = (("optimum", 0., 0.), ("speed rule", 0., 0.), *(("cut", m, 0.) for m in LENGTHS),
             *(("clip", m, kw) for m in LENGTHS for kw in POWERS))
-RACE_KEYS = [("race", f, m, kw, d, c) for (f, m, kw), d, c in product(VARIANTS, FINE, CAPS)]
-QUALI_KEYS = [("qualifying", "optimum", 0., 0., d, c) for d, c in product(FINE, CAPS)]
-TRUTHS = ((.425, 3.), (.575, 5.), (.725, 7.))   # off-grid drag area and race harvest cap
+RACE_KEYS = [("race", f, m, kw, d, c) for (f, m, kw), d, c in product(VARIANTS, FINE, CAPS["race"])]
+QUALI_KEYS = [("qualifying", "optimum", 0., 0., d, c) for d, c in product(FINE, CAPS["qualifying"])]
+TRUTHS = ((.875, 4.5), (.975, 5.5), (1.075, 6.5))   # off-grid drag area and race harvest cap
 POLICIES = (("optimum", 0., 0.), ("speed rule", 0., 0.), ("cut", 200., 0.), ("cut", 150., 0.), ("cut", 250., 0.),
             ("clip", 200., 100.), ("clip", 150., 75.), ("clip", 250., 125.))
 QUALI_CLIP = ("clip", 150., 100.)   # sensitivity only: qualifying laps that super-clip, as the first look suggests
@@ -51,13 +65,15 @@ NOISE_KPH = .6
 UNSOLVED_KPH = 1e6   # finite, so the averaging product stays exact for every other lap
 SEED = 20261221
 GATE = dict(median_m2=.05, identified=.8)
+COLUMNS = ["session", "family", "length_m", "power_kw", "drag", "cap"]   # what identifies a solved lap
 
 
 def straight_ends(solver):
-    """Braking points that end the long straights: straight-mode runs of at least LONG_STRAIGHT_M."""
-    runs = np.flatnonzero(np.diff(np.r_[0, solver.active.astype(int), 0]))
+    """Where the long straights end: the field's first lift after at least LONG_STRAIGHT_M at full throttle. The run to
+    the timing line has no braking point."""
+    runs = np.flatnonzero(np.diff(np.r_[0, solver.flat_out.astype(int), 0]))
     start, end = solver.line_knots[runs[::2]], solver.line_knots[runs[1::2]]
-    return end[end - start >= LONG_STRAIGHT_M]
+    return end[(end - start >= LONG_STRAIGHT_M) & (end < solver.line_knots[-1])]
 
 
 def before_braking(solver, length):
@@ -66,17 +82,18 @@ def before_braking(solver, length):
     return ((solver.mid[:, None] >= ends - length) & (solver.mid[:, None] < ends)).any(axis=1)
 
 
-def solve_policy(solver, session, family, length, power, drag, cap):
+def solve_policy(solver, family, length, power, drag, cap):
     mask = before_braking(solver, length) if family in ("cut", "clip") else None
     options = dict(threshold=family == "speed rule")
     if family == "cut":
         options["deploy_allowed"] = ~mask
     if family == "clip":
         options["harvest_floor_kw"] = power*mask
-    if session == "qualifying":
+    qualifying = solver.session.qualifying
+    if qualifying:
         options["start_soc_mj"] = solver.store
     stats, trace = solver.solve(drag, cap, **options)
-    if session == "race" and abs(stats["deploy_mj"] - stats["recover_mj"]) > 1e-5:
+    if not qualifying and abs(stats["deploy_mj"] - stats["recover_mj"]) > 1e-5:
         raise ValueError("race lap did not close its battery balance")
     if family == "cut" and trace.electric_kw[mask].max() > .001:
         raise ValueError("deployment escaped the cut")
@@ -90,60 +107,103 @@ def solve_bank(job):
     small energy budget, and such a policy can't be run under that cap."""
     setup_path, session, family, length, power, cap, drags = job
     calibration, line, zones = load_setup(setup_path)
-    fuel, age = ((QUALI_FUEL_KG, QUALI_TYRE_AGE) if session == "qualifying"
+    fuel, age = ((QUALI_FUEL_KG, QUALI_TYRE_AGE) if session.qualifying
                  else (REFERENCE_FUEL, calibration.reference_age))
-    solver = EnergyLap(calibration, line, zones, fuel, age)
-    label = dict(session=session, family=family, length_m=length, power_kw=power, cap=cap)
+    solver = EnergyLap(calibration, line, zones, fuel, age, session=session)
+    name = "qualifying" if session.qualifying else "race"
+    label = dict(session=name, family=family, length_m=length, power_kw=power, cap=cap)
     solved, unsolved = [], []
     for drag in drags:
         try:
-            solved.append(solve_policy(solver, session, family, length, power, drag, cap).assign(**label, drag=drag))
+            solved.append(solve_policy(solver, family, length, power, drag, cap).assign(**label, drag=drag))
         except RuntimeError as error:
             unsolved.append(dict(label, drag=drag, error=str(error).strip().splitlines()[-1]))
-    print(f"{session} {family} {length:.0f} m {power:.0f} kW {cap} MJ: {len(solved)}/{len(drags)} drags solved",
+    print(f"{name} {family} {length:.0f} m {power:.0f} kW {cap} MJ: {len(solved)}/{len(drags)} drags solved",
           flush=True)
     return pd.concat(solved, ignore_index=True) if solved else None, unsolved
 
 
-def build_bank(setup_path, out, workers):
+def check_recharge(bank, tolerance_s=.1):
+    """Raise if a lap is slower than the same policy and drag with less recharge. A larger limit can't cost time, so
+    such a lap is one where the solver stopped somewhere bad and still reported success."""
+    lap_s = bank.groupby(COLUMNS).dt_s.sum()   # sorted, so each policy runs from least to most recharge
+    rise = lap_s.groupby(level=COLUMNS[:-1]).diff()
+    if (rise > tolerance_s).any():
+        raise RuntimeError(f"laps slower with more recharge, s: {rise[rise > tolerance_s].round(2).to_dict()}")
+
+
+def build_bank(setup_path, sessions, out, workers):
     """Candidate race and qualifying policies on the drag grid, then the off-grid truth policies."""
-    jobs = [(setup_path, "race", f, m, kw, cap, FINE) for (f, m, kw), cap in product(VARIANTS, CAPS)]
-    jobs += [(setup_path, "qualifying", "optimum", 0., 0., cap, FINE) for cap in CAPS]
+    race, quali = sessions["race"], sessions["qualifying"]
+    jobs = [(setup_path, race, f, m, kw, cap, FINE) for (f, m, kw), cap in product(VARIANTS, CAPS["race"])]
+    jobs += [(setup_path, quali, "optimum", 0., 0., cap, FINE) for cap in CAPS["qualifying"]]
     truths = len(jobs)
     for drag, cap in TRUTHS:
-        jobs += [(setup_path, "race", f, m, kw, cap, [drag]) for f, m, kw in POLICIES]
-        jobs += [(setup_path, "qualifying", f, m, kw, QUALI_CAP, [drag])
+        jobs += [(setup_path, race, f, m, kw, cap, [drag]) for f, m, kw in POLICIES]
+        jobs += [(setup_path, quali, f, m, kw, QUALI_CAP, [drag])
                  for f, m, kw in (("optimum", 0., 0.), QUALI_CLIP)]
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(solve_bank, jobs))
     if any(missing for _, missing in results[truths:]):
         raise RuntimeError("a truth policy has no solved lap")
     bank = pd.concat([traces for traces, _ in results if traces is not None], ignore_index=True)
-    unsolved = pd.DataFrame([row for _, missing in results for row in missing],
-                            columns=["session", "family", "length_m", "power_kw", "cap", "drag", "error"])
+    check_recharge(bank)
+    unsolved = pd.DataFrame([row for _, missing in results for row in missing], columns=[*COLUMNS, "error"])
     bank.to_parquet(out/"bank.parquet", index=False)
     unsolved.to_csv(out/"unsolved.csv", index=False)
     return bank, unsolved
 
 
+def path_samples(session, laps, setup):
+    """Every sample of the given laps with its distance along the path (path_m)."""
+    calibration, line, _ = setup
+    ends, distance = (np.r_[0., x] for x in (calibration.path.section_ends_m,
+                                             np.cumsum(calibration.path.section_lengths_m)))
+    samples = placed_samples(session.car_data, session.location, laps, line, max_location_gap_s=MAX_GAP_S)
+    samples = samples.dropna(subset=["s"])
+    samples["path_m"] = np.interp(line.lap_distance(samples.s), ends, distance)
+    return samples
+
+
+def speed_profile(session, laps, setup):
+    """Median speed of the given laps along the path, and whether the median driver is at full throttle there."""
+    samples = path_samples(session, laps, setup)
+    at = np.arange(0., np.sum(setup[0].path.section_lengths_m), PROFILE_M)
+    laps = [lap.sort_values("path_m") for _, lap in samples.groupby(LAP_KEY)]
+    speed, throttle = (np.median([np.interp(at, lap.path_m, lap[c]) for lap in laps], axis=0)
+                       for c in ("v", "throttle"))
+    return pd.DataFrame(dict(distance_m=at, speed_kph=3.6*speed, full_throttle=throttle >= FULL_THROTTLE))
+
+
 def session_windows(setup, out, reuse):
-    """Clean-air full-throttle windows: race laps clear of Overtake with their backtest split, and qualifying push
-    laps flagged when the driver is one of the race's unseen drivers."""
-    paths = out/"windows_race.parquet", out/"windows_qualifying.parquet"
+    """Clean-air full-throttle windows and the sessions they ran in: race laps clear of Overtake with their backtest
+    split, and qualifying push laps flagged when the driver is one of the race's unseen drivers. Each session's speed
+    profile comes from its training laps alone."""
+    paths = out/"windows_race.parquet", out/"windows_qualifying.parquet", out/"speed_profiles.parquet"
     if reuse and all(p.exists() for p in paths):
-        return tuple(pd.read_parquet(p) for p in paths)
-    race = Session(RACE)
-    split = split_laps(race)
-    clean = clean_laps(race, detection_s=DETECTION_GAP_S)
-    rows = observed_windows(race, setup).merge(clean[["driver", "lap_number", "team"]], on=["driver", "lap_number"])
-    quali = qualifying_windows(Session(QUALIFYING), setup)
-    quali["unseen"] = quali.driver.isin(split.driver[split.split == "driver"])
-    for frame, path in zip((rows, quali), paths, strict=True):
-        frame.to_parquet(path, index=False)
-    return rows, quali
+        rows, quali, profiles = (pd.read_parquet(p) for p in paths)
+    else:
+        race, qualifying = Session(RACE), Session(QUALIFYING)
+        split = split_laps(race)
+        clean, push = clean_laps(race, detection_s=DETECTION_GAP_S), clean_laps(qualifying)
+        rows = observed_windows(race, setup).merge(clean[["driver", "lap_number", "team"]],
+                                                   on=["driver", "lap_number"])
+        quali = qualifying_windows(qualifying, setup, push)
+        unseen = split.driver[split.split == "driver"]
+        quali["unseen"] = quali.driver.isin(unseen)
+        train = clean.merge(rows.loc[rows.split == "train", ["driver", "lap_number"]].drop_duplicates())
+        profiles = pd.concat([speed_profile(race, train, setup).assign(session="race"),
+                              speed_profile(qualifying, push[~push.driver.isin(unseen)], setup).assign(
+                                  session="qualifying")], ignore_index=True)
+        for frame, path in zip((rows, quali, profiles), paths, strict=True):
+            frame.to_parquet(path, index=False)
+    length = float(np.sum(setup[0].path.section_lengths_m))
+    sessions = {name: LapSession(name == "qualifying", length, *(p[c].to_numpy() for c in (
+        "distance_m", "speed_kph", "full_throttle"))) for name, p in profiles.groupby("session")}
+    return rows, quali, sessions
 
 
-def predict(windows, setup, traces, keys, unsolved=frozenset()):
+def predict(windows, setup, sessions, traces, keys, unsolved=frozenset()):
     """Exit speed of every window under each keyed policy, and its slope in engine power (km/h per kW). An unsolved
     policy gets an exit speed no fit can choose."""
     base, slope = [], []
@@ -154,9 +214,9 @@ def predict(windows, setup, traces, keys, unsolved=frozenset()):
             base.append(np.full(len(windows), UNSOLVED_KPH))
             slope.append(np.zeros(len(windows)))
             continue
-        trace, drag = traces[key], key[4]
-        base.append(exit_speeds(windows, trace, setup, drag))
-        up, down = (exit_speeds(windows, trace, setup, drag, ice_offset_kw=kw) for kw in (35., -35.))
+        trace, drag, session = traces[key], key[4], sessions[key[0]]
+        base.append(exit_speeds(windows, trace, setup, drag, session=session))
+        up, down = (exit_speeds(windows, trace, setup, drag, ice_offset_kw=kw, session=session) for kw in (35., -35.))
         slope.append((up - down)/70.)
     return np.stack(base, axis=1), np.stack(slope, axis=1)
 
@@ -167,7 +227,7 @@ def lap_costs(base, slope, laps, observed, n_policies):
     _, group, n = np.unique(laps, return_inverse=True, return_counts=True)
     mean = np.zeros((len(n), len(observed)))
     mean[group, np.arange(len(observed))] = 1./n[group]
-    return (mean @ err.reshape(len(observed), -1)).reshape(len(n), n_policies, len(FINE), len(CAPS), len(ENGINE_KW))
+    return (mean @ err.reshape(len(observed), -1)).reshape(len(n), n_policies, len(FINE), -1, len(ENGINE_KW))
 
 
 def field_fit(race, quali, n_policies):
@@ -193,7 +253,8 @@ def field_fit(race, quali, n_policies):
     return v, fits
 
 
-def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces, setup, noise_kph=NOISE_KPH):
+def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces, setup, sessions,
+               noise_kph=NOISE_KPH):
     """One synthetic field: each team's drag, cap, engine and air, and the exit speeds its race and qualifying
     windows would show, then with a bias per lap and noise per window (both of size noise_kph) and rounding to whole
     km/h.
@@ -204,14 +265,14 @@ def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces
     truth, actual = {}, [np.empty(len(rows)) for rows, _, _ in windows]
     for i, team in enumerate(teams):
         drag, cap = TRUTHS[(i + offset) % len(TRUTHS)]
-        engine, air = (rng.uniform(-35., 35.), rng.uniform(.85, 1.15)) if hidden else (0., 1.)
+        engine, air = (rng.uniform(*ENGINE_KW[[0, -1]]), rng.uniform(.85, 1.15)) if hidden else (0., 1.)
         truth[team] = drag, cap, engine, air
         quali = quali_policy[team] if isinstance(quali_policy, dict) else quali_policy
         keys = ("race", *policy, drag, cap), ("qualifying", *quali, drag, QUALI_CAP)
         for (rows, own, _), values, key in zip(windows, actual, keys, strict=True):
             if len(own[team]):
                 values[own[team]] = exit_speeds(rows.iloc[own[team]], traces[key], setup, drag, ice_offset_kw=engine,
-                                                aero_factor=air)
+                                                aero_factor=air, session=sessions[key[0]])
     observed = []
     for (_, _, laps), values in zip(windows, actual, strict=True):
         names, group = np.unique(laps, return_inverse=True)
@@ -220,13 +281,12 @@ def draw_field(rng, offset, policy, quali_policy, hidden, teams, windows, traces
     return truth, actual, observed
 
 
-def audit(race_rows, quali_rows, setup, bank, unsolved):
+def audit(race_rows, quali_rows, setup, sessions, bank, unsolved):
     """Every synthetic field under both lap designs, scored for the joint, race-only and qualifying-only fits."""
-    columns = ["session", "family", "length_m", "power_kw", "drag", "cap"]
-    traces = {k: g for k, g in bank.groupby(columns)}
-    missing = set(unsolved[columns].itertuples(index=False, name=None))
-    base_r, slope_r = predict(race_rows, setup, traces, RACE_KEYS, missing)
-    base_q, slope_q = predict(quali_rows, setup, traces, QUALI_KEYS, missing)
+    traces = {k: g for k, g in bank.groupby(COLUMNS)}
+    missing = set(unsolved[COLUMNS].itertuples(index=False, name=None))
+    base_r, slope_r = predict(race_rows, setup, sessions, traces, RACE_KEYS, missing)
+    base_q, slope_q = predict(quali_rows, setup, sessions, traces, QUALI_KEYS, missing)
     lap_r = (race_rows.driver + ":" + race_rows.lap.astype(str)).to_numpy()
     lap_q = (quali_rows.driver + ":" + quali_rows.lap.astype(str)).to_numpy()
     teams = sorted(set(race_rows.team) | set(quali_rows.team))
@@ -242,7 +302,7 @@ def audit(race_rows, quali_rows, setup, bank, unsolved):
     records = []
     for case, (policy, quali_policy, hidden, sensitivity) in enumerate(cases):
         truth, (actual_r, _), (y_r, y_q) = draw_field(rng, case, policy, quali_policy, hidden, teams, windows, traces,
-                                                      setup)
+                                                      setup, sessions)
         for design, splits in DESIGNS.items():
             use_r = {t: own_r[t][np.isin(split[own_r[t]], splits)] for t in teams}
             use_q = {t: own_q[t][seen_q[own_q[t]]] for t in teams}
@@ -258,7 +318,7 @@ def audit(race_rows, quali_rows, setup, bank, unsolved):
                     unseen = own_r[team][split[own_r[team]] == "driver"]
                     error = np.nan
                     if cap is not None and len(unseen):
-                        j = (v*len(FINE) + d)*len(CAPS) + cap
+                        j = (v*len(FINE) + d)*len(CAPS["race"]) + cap
                         pred = base_r[unseen, j] + ENGINE_KW[e]*slope_r[unseen, j]
                         error = float(np.mean(np.abs(pred - actual_r[unseen])))
                     records.append(dict(
@@ -332,12 +392,12 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     setup = load_setup(args.setup)
-    race_rows, quali_rows = session_windows(setup, args.out, args.reuse)
+    race_rows, quali_rows, sessions = session_windows(setup, args.out, args.reuse)
     if args.reuse:
         bank, unsolved = pd.read_parquet(args.out/"bank.parquet"), pd.read_csv(args.out/"unsolved.csv")
     else:
-        bank, unsolved = build_bank(args.setup, args.out, args.workers)
-    trials = audit(race_rows, quali_rows, setup, bank, unsolved)
+        bank, unsolved = build_bank(args.setup, sessions, args.out, args.workers)
+    trials = audit(race_rows, quali_rows, setup, sessions, bank, unsolved)
     trials.to_csv(args.out/"trials.csv", index=False)
     summary = summarise(trials)
     summary.to_csv(args.out/"summary.csv")

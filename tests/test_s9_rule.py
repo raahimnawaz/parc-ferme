@@ -15,15 +15,26 @@ from parc_ferme.bench.s9_rule import (
     quali_truths,
     verdicts,
 )
-from parc_ferme.bench.s9_sessions import ENGINE_KW, FINE, NOISE_KPH, QUALI_CAP, QUALI_CLIP, TRUTHS, VARIANTS, lap_costs
-from parc_ferme.sim.barcelona_energy import CAPS
+from parc_ferme.bench.s9_sessions import (
+    CAPS,
+    ENGINE_KW,
+    FINE,
+    NOISE_KPH,
+    QUALI_CAP,
+    QUALI_CLIP,
+    TRUTHS,
+    VARIANTS,
+    lap_costs,
+)
+
+N_CAPS = len(CAPS["race"])   # as many as in qualifying
 
 
 def exact(rng, variant, drag, cap, engine, n_variants, laps=3, per_lap=4):
     """Random candidate exits, observed exactly as one candidate at one engine offset."""
-    base = rng.uniform(150., 330., (laps*per_lap, n_variants*len(FINE)*len(CAPS)))
+    base = rng.uniform(150., 330., (laps*per_lap, n_variants*len(FINE)*N_CAPS))
     slope = rng.uniform(.01, .05, base.shape)
-    j = (variant*len(FINE) + drag)*len(CAPS) + cap
+    j = (variant*len(FINE) + drag)*N_CAPS + cap
     observed = base[:, j] + ENGINE_KW[engine]*slope[:, j]
     return base, slope, observed, lap_costs(base, slope, np.repeat(np.arange(laps), per_lap), observed, n_variants)
 
@@ -31,30 +42,30 @@ def exact(rng, variant, drag, cap, engine, n_variants, laps=3, per_lap=4):
 def test_field_fits_pair_the_sessions_and_score_unseen_drivers():
     rng = np.random.default_rng(7)
     race_v, quali_v = 3, 4   # cut 200 m in the race, super clipping in qualifying
-    truth = {"A": (3, 1, 2), "B": (9, 0, 6)}   # drag, race cap and engine indices, shared by both sessions
+    truth = {"A": (3, 1, 2), "B": (9, 0, 5)}   # drag, race cap and engine indices, shared by both sessions
     race = {t: exact(rng, race_v, d, c, e, len(VARIANTS))[3] for t, (d, c, e) in truth.items()}
     quali = {t: exact(rng, quali_v, d, 3, e, len(QUALI_VARIANTS))[3] for t, (d, _, e) in truth.items()}
-    quali["C"] = exact(rng, quali_v, 12, 2, 4, len(QUALI_VARIANTS))[3]
+    quali["C"] = exact(rng, quali_v, 10, 2, 4, len(QUALI_VARIANTS))[3]
     base, slope, observed, _ = exact(rng, race_v, 3, 1, 2, len(VARIANTS), laps=1, per_lap=5)
     fits = field_fits(race, quali, {"A": (base, slope, observed), "C": (base, slope, observed)})
     assert fits["cost"].argmin() == race_v and fits["paired"][race_v] == quali_v
     assert all(fits["quali_choice"][t][race_v] == quali_v for t in "ABC")
-    assert [tuple(fits["fitted"][t][race_v]) for t in "AB"] == [(3, 2), (9, 6)]
+    assert [tuple(fits["fitted"][t][race_v]) for t in "AB"] == [(3, 2), (9, 5)]
     assert fits["race_drag"]["B"][race_v] == FINE[9] and "C" not in fits["race_drag"]
-    assert fits["quali_variant"] == quali_v and fits["quali_drag"]["C"] == FINE[12]
+    assert fits["quali_variant"] == quali_v and fits["quali_drag"]["C"] == FINE[10]
     assert fits["heldout"][race_v] == pytest.approx(0.) and fits["heldout"].argmin() == race_v
 
 
 def test_each_team_picks_the_optimum_or_the_fields_clip_in_qualifying():
     rng = np.random.default_rng(11)
-    truth = {"A": (0, 5, 2), "B": (4, 8, 6), "C": (4, 11, 9)}   # qualifying variant, drag and engine indices
+    truth = {"A": (0, 5, 2), "B": (4, 8, 4), "C": (4, 10, 5)}   # qualifying variant, drag and engine indices
     race = {t: exact(rng, 0, d, 1, e, len(VARIANTS))[3] for t, (_, d, e) in truth.items()}
     quali = {t: exact(rng, q, d, 3, e, len(QUALI_VARIANTS))[3] for t, (q, d, e) in truth.items()}
     quali["D"] = exact(rng, 0, 7, 3, 3, len(QUALI_VARIANTS))[3]   # qualifying laps only
     fits = field_fits(race, quali, {})
     assert fits["cost"].argmin() == 0 and fits["paired"][0] == 4
     assert [fits["quali_choice"][t][0] for t in "ABCD"] == [0, 4, 4, 0]
-    assert [tuple(fits["fitted"][t][0]) for t in "ABC"] == [(5, 2), (8, 6), (11, 9)]
+    assert [tuple(fits["fitted"][t][0]) for t in "ABC"] == [(5, 2), (8, 4), (10, 5)]
     assert fits["quali_variant"] == 4 and [fits["quali_drag"][t] for t in "AD"] == [FINE[5], FINE[7]]
     plan = field_fits(race, {t: c[:, :1] for t, c in quali.items()}, {})   # the model as first written
     assert plan["paired"][0] == 0 and all(plan["quali_choice"][t][0] == 0 for t in "ABCD")
@@ -124,29 +135,35 @@ def test_choice_takes_the_owners_qualifying_model_every_false_rate_then_the_most
 
 
 def test_draw_field_keeps_step_one_random_stream(monkeypatch):
-    monkeypatch.setattr(s9_sessions, "exit_speeds", lambda rows, trace, setup, drag, ice_offset_kw, aero_factor:
-                        np.full(len(rows), 200. + 100.*drag + ice_offset_kw))
+    rules = []
+
+    def exits(rows, trace, setup, drag, ice_offset_kw, aero_factor, session):
+        rules.append(session)
+        return np.full(len(rows), 200. + 100.*drag + ice_offset_kw)
+    monkeypatch.setattr(s9_sessions, "exit_speeds", exits)
+    sessions = dict(race="race rules", qualifying="qualifying rules")
     tables = pd.DataFrame(index=range(3)), pd.DataFrame(index=range(2))
     own = {"A": np.array([0, 1]), "B": np.array([2])}, {"A": np.array([1]), "B": np.array([0])}
     laps = np.array(["a:1", "a:2", "b:1"]), np.array(["b:5", "a:5"])
     windows = tuple(zip(tables, own, laps, strict=True))
     policy = "optimum", 0., 0.
     truth, actual, observed = s9_sessions.draw_field(np.random.default_rng(3), 1, policy, policy, True, ["A", "B"],
-                                                     windows, defaultdict(type(None)), None)
+                                                     windows, defaultdict(type(None)), None, sessions)
+    assert rules == ["race rules", "qualifying rules"]*2   # each team's laps, each under its own session
 
     class Keys(dict):
         def __missing__(self, key):
             return self.setdefault(key, None)
     keys = Keys()
     same = s9_sessions.draw_field(np.random.default_rng(3), 1, policy, quali_truths("mixed", ["A", "B"]), True,
-                                  ["A", "B"], windows, keys, None)
+                                  ["A", "B"], windows, keys, None, sessions)
     assert ("qualifying", *QUALI_CLIP, TRUTHS[2][0], QUALI_CAP) in keys   # B clips, A runs the optimum
     assert ("qualifying", *policy, TRUTHS[1][0], QUALI_CAP) in keys
     for a, b in zip((actual, observed), same[1:], strict=True):   # the draws don't depend on the policy
         np.testing.assert_array_equal(np.concatenate(a), np.concatenate(b))
     rng = np.random.default_rng(3)
     for team, point in zip("AB", TRUTHS[1:], strict=True):
-        assert truth[team] == (*point, rng.uniform(-35., 35.), rng.uniform(.85, 1.15))
+        assert truth[team] == (*point, rng.uniform(-20., 30.), rng.uniform(.85, 1.15))
     assert actual[0][2] == 200. + 100.*TRUTHS[2][0] + truth["B"][2]
     for (_, _, labels), values, seen in zip(windows, actual, observed, strict=True):
         group = np.unique(labels, return_inverse=True)[1]

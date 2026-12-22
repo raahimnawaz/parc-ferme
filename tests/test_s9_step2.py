@@ -5,7 +5,16 @@ import pandas as pd
 import pytest
 
 from parc_ferme.bench import s9_step2
-from parc_ferme.bench.s9_rule import OPTIMAL_RACE, QUALI_ALL, QUALI_MODEL, field_costs, layout, observed_fits
+from parc_ferme.bench.s9_rule import (
+    OPTIMAL_RACE,
+    QUALI_ALL,
+    QUALI_MODEL,
+    errors_per_lap,
+    field_costs,
+    laps_used,
+    layout,
+    observed_fits,
+)
 from parc_ferme.bench.s9_sessions import RACE_KEYS, VARIANTS
 
 
@@ -35,8 +44,8 @@ def field():
 
 def test_laps_used_counts_the_designs_race_laps_and_seen_qualifying_laps(field):
     where = layout(field["race_rows"], field["quali_rows"])
-    assert s9_step2.laps_used(where) == 5 + 3   # training race laps, then seen drivers' qualifying laps
-    assert s9_step2.laps_used(where, "secondary") == 6 + 3
+    assert laps_used(where, "primary") == 5 + 3   # training race laps, then seen drivers' qualifying laps
+    assert laps_used(where, "secondary") == 6 + 3
 
 
 def test_residuals_rebuild_each_variants_cost_and_the_zone_shares_sum_to_the_gap(field):
@@ -57,7 +66,8 @@ def test_real_field_fits_the_observed_speeds_with_the_owners_qualifying_model(fi
     y_r, y_q = field["race_rows"].exit_kph.to_numpy(float), field["quali_rows"].exit_kph.to_numpy(float)
     same = observed_fits(field_costs(y_r, y_q, where, field["predictions"]))[s9_step2.DESIGN, QUALI_MODEL]
     assert np.array_equal(fits["cost"], same["cost"])
-    assert s9_step2.error_per_lap(fits, 8) == pytest.approx(fits["cost"].min()/8)
+    records = [dict(design=d, candidates=c, fits=fits) for d in ("primary", "secondary") for c in ("plan", QUALI_MODEL)]
+    assert errors_per_lap(records, field, "primary") == pytest.approx([fits["cost"].min()/8])
 
 
 def test_match_noise_finds_the_scale_on_a_known_curve():
