@@ -32,7 +32,7 @@ estimate to a different circuit. The full S10 comparison remains open.
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
 | S8, S9 | Envelope and energy-optimal lap | In progress | g-g-v envelope and energy-optimal lap. The first paired tests are in and none meets its test yet; see the [roadmap](#roadmap) |
-| S10–S14 | Every circuit, weather, season car, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
+| S10–S14, S19a | Every circuit, a rough race forecast, weather, season car, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
 | S15 | Detailed lap model (MPCC) | In progress | MPCC corners at Barcelona; see the [roadmap](#roadmap) |
 | S16–S20 | Race pace, wet running, brake load index, race weekend forecast, race-morning weather | Planned | [Roadmap](#roadmap) |
 | S21 | Forward simulation | End goal | [Roadmap](#roadmap) |
@@ -135,11 +135,14 @@ is predicted from rounds 1–4 and round 5's practice and qualifying, never from
 uncertainty forward, so the final forecast carries all of it.
 
 The plan continues the S numbering, in build order since 21 December. S11, S17, S18 and S20 can run alongside.
+S19a runs early, right after S10, to show which missing part costs the forecast most. Its ranking can reorder the
+steps after it.
 
 | | Step | What it builds | It counts when |
 |---|---|---|---|
 | S9 | Energy-optimal lap, finish at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior, which waits for [a car that can supply it](#aero-cfd-map-parked) | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
 | S10 | Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Per circuit: active-aero zones, track outline, elevation and widths. Per weekend: Pirelli compounds (C-numbers) and minimum pressures, and the FIA's energy limits, engine-part use and penalties. Drops laps with car damage | Each circuit passes the track checks and the synthetic S9 test before its laps count |
+| S19a | Rough race forecast, a first pass at S19 | A simple version of every part, end to end, for the circuits S10 has added: race pace per car, tyre wear per compound from practice, fuel, each circuit's pit loss, stop choice on an empty track, then traffic and safety cars at average rates. Each part can be switched off or swapped for its real value | It runs on every circuit added so far using only data from before each race, is scored against grid order and the real stops, and ranks its parts by how much error each one causes |
 | S11 | Weather | Air and track temperature, air density, wind on each straight, rain and the drying line, cloud cover, heat, sand on track, calibrated on past weather (ERA5, from Google Earth Engine) | Each effect is checked on sessions where it varied |
 | S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 23, with drag within 0.05 m² |
 | S13 | Tyre temperature | A simplified Farroni thermal model, tested on synthetic laps first to find which of its parameters public telemetry can recover. Feeds S14 and S16 | The parameters it keeps are recovered on synthetic laps within a stated error |
