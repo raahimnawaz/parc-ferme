@@ -151,8 +151,22 @@ def test_the_second_pass_keeps_the_first_passs_lap(setup, laps):
     model = EnergyLap(*setup, FUEL, 8., session=session)
     floor = 150.*before_braking(model, 200.)
     stats, trace = model.solve(.8, 7., harvest_floor_kw=floor)
-    assert 0. <= stats["lap_s"] - stats["relaxed_s"] < .1
+    assert abs(stats["lap_s"] - stats["relaxed_s"]) < .001
     assert (trace.electric_kw[floor > 0] <= -149.99).all()
     model.drift_s = -1.   # no lap passes this guard
     with pytest.raises(RuntimeError, match="slower than its first pass"):
         model.solve(.8, 7., harvest_floor_kw=floor)
+
+
+def test_a_motor_still_cutting_its_power_is_not_set_to_charge(setup, laps):
+    """The first pass may spend and charge on the same interval. Where the FIA rate still holds the spending up, the
+    second pass has to keep that side: set to charge, this lap slowed by 0.6 s to have the power gone in time."""
+    session, *_ = laps["race"]
+    model = EnergyLap(*setup, FUEL, 8., session=session)
+    model.drift_s = 9.   # let a slower lap through, to see it
+    last = np.searchsorted(model.grid, 1925.) - 1
+    assert model.flat_out[last] and not model.flat_out[last + 1]
+    model.opt.subject_to(model.electric[last-2:last] >= .21)
+    stats, trace = model.solve(.95, 8.5)
+    assert abs(stats["lap_s"] - stats["relaxed_s"]) < .001
+    assert 0. < trace.electric_kw[last] < 60.

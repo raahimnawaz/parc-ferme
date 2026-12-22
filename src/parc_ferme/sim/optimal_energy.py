@@ -183,9 +183,10 @@ class EnergyLap:
                      else 3.6*session.measured(centre)[0])
         self.threshold = warm.deploy_below_kph
         self.active, self.flat_out, self.session, self.curvature = active, flat_out, session, curvature
+        self.cut_limited = None if session is None else limited
         self.section = np.array([name for name, _, _ in BOUNDARIES] + ["Run to finish"])[np.searchsorted(ends, mid)]
         self.cold = opt.value(opt.x, opt.initial())
-        self.drift_s = .1   # ordinary laps lose under 0.05 s to the second pass
+        self.drift_s = .01   # a sound second pass loses under 0.0001 s
         self.twin = None
         self.previous = None
         self.max_harvest = car.rules["power_unit"]["harvest_per_lap_mj"] if session is None else session.harvest_mj
@@ -245,6 +246,9 @@ class EnergyLap:
         relaxed_s = float(sol.value(ca.sum1(self.dt)))
         # Refine the relaxed solution with one physical motor direction per spatial interval.
         positive = (sol.value(self.electric) >= 0) & (floor <= 0)
+        if self.session is not None:
+            # While the cut rate still holds power up the motor can't charge yet, even where the two net out to it.
+            positive |= allowed & self.cut_limited & (sol.value(self.deploy) > 5e-4)
         opt.set_value(self.policy, allowed & positive)
         opt.set_value(self.regen_limit, self.limit*(~positive))
         opt.set_initial(opt.x, sol.value(opt.x))

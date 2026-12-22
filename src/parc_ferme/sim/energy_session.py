@@ -16,7 +16,7 @@ STRAIGHTS_M = ((1452., 1592.), (3022., 3354.), (4473., 685.))
 # line, and on where the car feed shows the sector loops' own speeds.
 PATH_START_M = 40.
 # From the line until the flaps are half open. The driver has to ask for them inside the zone (B7.1.1, C3.10.10w), taken
-# as 0.25 s, and they may take 0.4 s to move (C3.10.10o). In the race, drag settles 0.7-1 s past the lines.
+# as 0.25 s, and they may take 0.4 s to move (C3.10.10o). In the race, drag settles 0.7-1.2 s past the lines.
 WINGS_OPEN_S = .45
 
 
