@@ -1,9 +1,9 @@
 {
   "version": {
-    "commit": "5474b37",
-    "dirty": true
+    "commit": "1440a23",
+    "dirty": false
   },
-  "fingerprint": "df3ee27438f2371f332cae11822294e9ec3b3bac87f090694de321eefc9c82ef",
+  "fingerprint": "eb1c20387e8e7ca300b906847a9c276c7e23099a84576c74c5100949a527b581",
   "calibration_per_strategy": 40,
   "audit_per_strategy": 60,
   "scales": {
