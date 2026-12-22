@@ -41,7 +41,7 @@ QUALIFYING, RACE = 11303, 11307
 # needs 0.92, 0.98 or 1.06 m² with a 380, 400 or 430 kW engine (s9_backwards), and single teams 0.82 to 1.13. The rest
 # is room for the hidden air load.
 FINE = np.round(np.arange(.75, 1.26, .05), 3)
-ENGINE_KW = np.arange(-20., 30.1, 10.)   # around 400 kW: published 2026 estimates run from 380 to 430
+ENGINE_KW = np.arange(-20., 30.1, 10.)   # around the FIA's 2026 estimate of 400 kW; press reports span about this much
 CAPS = {"race": (4., 5., 6., 7., 8.5), "qualifying": (3., 4., 5., 6., 7.)}   # MJ recharged, up to each session's limit
 LENGTHS = (100., 200., 300.)    # metres before each long-straight braking point
 POWERS = (50., 100., 150.)      # super-clipping floor, kW

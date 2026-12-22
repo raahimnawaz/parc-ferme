@@ -2,8 +2,8 @@
 
 No deployment policy is fitted. At full throttle a car's speed, acceleration and slope give the force on it, and the
 published losses turn that into power at the gearbox. What the engine doesn't supply is the battery. Telemetry can't
-tell engine power from drag, so each engine power in the published range takes the drag area that puts the race cars
-on the FIA's falling power curve from T14's wing line to 150 m past the timing line, where they run on it.
+tell engine power from drag, so each engine power in the reported range takes the drag area that puts the race cars
+on the FIA's falling power curve from T14's wing line to 150 m past the timing line, where they are taken to run on it.
 
 The laps are then compared with the energy optimum that spends as much battery on the same car: where each spends it,
 and the lap time that holding the optimum to the measured split between the straights costs. Only training race laps
@@ -38,7 +38,7 @@ from .s9_sessions import FULL_THROTTLE, QUALI_TYRE_AGE, QUALIFYING, RACE, path_s
 
 STEP_M = 40.
 NOMINAL_KW = 400.                 # the car's own engine power
-ENGINES_KW = (380., 400., 430.)   # published 2026 estimates
+ENGINES_KW = (380., 400., 430.)   # the FIA's 2026 estimate, and the span of the press reports around it
 ANCHOR_M = (30., 150.)            # from this far past T14's wing line, flaps fully open, to this far past the line
 # Where the median driver is at full throttle, in path metres.
 STRETCHES = {"pit straight, first 400 m": (0., 400.), "pit straight, last 200 m": (400., 600.),
