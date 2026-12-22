@@ -32,10 +32,10 @@ estimate to a different circuit. The full S11 comparison remains open.
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S14 |
 | S8–S10 | Hybrid lap model | In progress | g-g-v envelope, energy-optimal lap and MPCC corners. The first paired tests are in and none meets its test yet; see the [roadmap](#roadmap) |
-| S11–S12 | More circuits and the car vector | Planned | [Roadmap](#roadmap) |
-| S13 | Race simulation | Planned | [Roadmap](#roadmap) |
+| S11–S12 | More circuits and the car vector | Planned | Phases 1–2 of the [roadmap](#roadmap) |
+| S13 | Race simulation | Planned | Phase 6 of the [roadmap](#roadmap) |
 | S14 | Brake load index and anomalies | Planned | [Roadmap](#roadmap) |
-| S15 | Forward simulation | End goal | [Roadmap](#roadmap) |
+| S15 | Forward simulation | End goal | Phase 6 of the [roadmap](#roadmap) |
 
 Aero CFD, vision channels from onboard video and a per-corner learned correction are side projects off the S1–S15
 path. The first two join only if they narrow an interval on the bench, the correction only if it wins on circuits it
@@ -123,31 +123,40 @@ The race-conditions replay adds corner gaps, lap-start air temperature, pressure
 
 ## Roadmap
 
-Outside work to read before each item: [references](docs/references.md).
+The end goal is a forecast of every 2026 race weekend, built from public data and scored after the race. The
+plan below takes the model from one circuit (Barcelona) to all 24. Each phase has a test written before it runs.
+A phase that misses its test ships with a known-error note. Outside work to read first: [references](docs/references.md).
+Live status: [project board](https://github.com/users/raahimnawaz/projects/3).
 
-The next stage (S8–S10) replaces the point-mass lap with a hybrid. A quasi-steady solve plans the whole lap (line, speed and
-battery use), and a model predictive contouring controller (MPCC) re-drives each corner with a dynamic car to price
-what the quasi-steady solve can't see.
+The model only ever uses data from before the weekend it predicts. The 2026 backtest follows the same rule: round 5
+is predicted from rounds 1–4 and round 5's practice and qualifying, never from later rounds. Every layer passes its
+uncertainty forward, so the final forecast carries all of it.
 
-The lap simulator tests changes to fuel, grip, drag and deployment. The goal is to use those same physics to
-predict an unseen circuit. At Barcelona, the quasi-steady-state (QSS) model sets the tyre-force limits on a
-reconstructed line with distance, curvature and elevation. The energy solver (S9) chooses speed, engine power,
-electric deployment, recovery and braking while keeping battery charge within bounds and returning it to its
-starting value. Summing each segment's distance divided by its average speed gives lap time. The reference lap
-assumes 35 kg of fuel and eight-lap-old tyres. The race replay uses an assumed 70 kg starting fuel load, fuel burn
-and age-dependent grip. Actual fuel loads, battery traces, engine maps, wing settings, tyre temperatures and
-exact tow exposure remain uncertain. [Barcelona model and assumptions](docs/barcelona-optimal-energy.md)
+| Phase | What it builds | It counts when |
+|---|---|---|
+| 0. Finish S9 at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
+| 1. Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Reads each weekend's FIA energy limits, Pirelli compounds and pressures, and engine-part use. Drops laps with car damage | Each circuit passes the track checks and the synthetic S9 test before its laps count |
+| 2. Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 24, with drag within 0.05 m² |
+| 3. Qualifying | Per driver: fuel, tyre preparation, battery charge, track evolution, tyre and brake temperature per corner, tyre pressure, kerb use, wind, wheel inertia, and each driver's line and braking | Predicts qualifying order and gaps from practice better than "same as FP3" on circuits left out |
+| 4. Detailed lap model | The MPCC car on qualifying laps at every circuit, with pitch and heave | Beats the quasi-steady model on sector speeds at circuits left out, or it stays a reference only |
+| 5. Race pace | Tyre wear driven by per-corner tyre work and temperature, graining and blistering, fuel burn, traffic and dirty air, the race battery policy, driver heat at hot races | Forecasts race stints from practice long runs, and its 80% bands hold about 80% of stints |
+| 6. Race weekend forecast | Strategy and battery use as driver choices, tyre allocation, pit loss, safety cars and red flags, reliability and penalties, starts, team orders, sprints. Thousands of simulated races, with a small statistical correction last | A backtest of all 24 weekends beats grid order and is calibrated against bookmaker odds |
+| 7. On the page | Each phase's panels go live as it lands, with known-error notes | — |
 
-```mermaid
-flowchart LR
-    A[Public telemetry] --> B[Car, tyre and energy estimates<br/>S1–S7]
-    B --> C[Car vector per team<br/>across circuits<br/>S11–S12]
-    C --> D[Hybrid lap model<br/>quasi-steady + MPCC<br/>S8–S10]
-    D --> E[Monte Carlo race<br/>S13]
-    D -. pace and tyre inputs .-> F[apex-forecast<br/>Bayesian strength model]
-    F -. driver and team strength .-> E
-    E --> G[Published forecast,<br/>scored after the race<br/>S15]
-```
+Three layers run through several phases:
+
+- **Tyre temperature.** A simplified Farroni thermal model, tested on synthetic laps first to find which of its
+  parameters public telemetry can recover. It feeds qualifying (3) and wear (5).
+- **Weather.** Air and track temperature, air density, wind on each straight, rain and the drying line, cloud
+  cover, heat, sand on track. Past weather from ERA5 calibrates it; GFS forecasts from Google Earth Engine give
+  race-morning predictions.
+- **Wet running.** Intermediate and wet tyres, grip in the wet, and the switch between tyres.
+
+Each forecast is stored with its model version and inputs, so it can be replayed and scored exactly. Forecasts
+run automatically after qualifying and on race morning.
+
+The S1–S15 steps below are the work so far and keep their numbers. Phase 0 is S9; phases 1–2 cover S11–S12;
+phases 4 and 6 cover S10 and S13; phase 6's published forecast is S15.
 
 Models and roadmap steps share one numbering, S1 to S15, in build order.
 
