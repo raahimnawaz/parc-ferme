@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from parc_ferme.bench import s9_step2
+from parc_ferme.bench import s9_power_audit, s9_step2
 from parc_ferme.bench.s9_rule import OPTIMAL_RACE, QUALI_ALL, QUALI_MODEL, field_costs, layout, observed_fits
 from parc_ferme.bench.s9_sessions import RACE_KEYS, VARIANTS
 
@@ -58,6 +58,52 @@ def test_real_field_fits_the_observed_speeds_with_the_owners_qualifying_model(fi
     same = observed_fits(field_costs(y_r, y_q, where, field["predictions"]))[s9_step2.DESIGN, QUALI_MODEL]
     assert np.array_equal(fits["cost"], same["cost"])
     assert s9_step2.error_per_lap(fits, 8) == pytest.approx(fits["cost"].min()/8)
+
+
+def test_power_audit_reproduces_fit_and_never_filters_evaluation(field):
+    _, _, baseline = s9_step2.real_field(field)
+    where, costs, fits = s9_power_audit.fit_subset(field)
+    for key in ("cost", "heldout"):
+        np.testing.assert_array_equal(fits[key], baseline[key])
+    restricted = s9_power_audit.fit_subset(field, omit=(2,), zero=True)
+    row = s9_power_audit.profile("fixed", *restricted, 0)
+    assert row["scored"] == row["final_windows"] == 3
+    assert row["floor"] == row["ceiling"] == row["median_kw"] == 0
+    field["race_rows"].loc[field["race_rows"].split != "train", "exit_kph"] += 100.
+    _, _, changed = s9_power_audit.fit_subset(field)
+    np.testing.assert_array_equal(changed["cost"], fits["cost"])
+    assert (changed["final_mae"] > fits["final_mae"]).all()
+    assert (changed["heldout"] > fits["heldout"]).all()
+
+
+def test_power_audit_bound_ties_and_separate_sessions(field):
+    field["predictions"][1][:] = 0.
+    field["predictions"][3][:] = 0.
+    for options, laps in ((dict(qualifying=False), 5), (dict(race=False), 3)):
+        result = s9_power_audit.fit_subset(field, **options)
+        row = s9_power_audit.profile("ties", *result, 0)
+        assert row["laps"] == laps
+        assert row["floor"] == row["teams"] and row["strict_floor"] == 0
+
+
+def test_power_audit_scales_only_positive_motor_on_selected_windows(field, monkeypatch):
+    trace = pd.DataFrame({"electric_kw": [-70., 0., 160.]})
+    field.update(traces={RACE_KEYS[0]: trace, QUALI_ALL[0]: trace}, setup=None)
+
+    def fake_predict(rows, setup, traces, keys):
+        np.testing.assert_array_equal(traces[keys[0]].electric_kw, [-70., 0., 80.])
+        assert (rows.zone == 2).all()
+        return np.zeros((len(rows), 1)), np.zeros((len(rows), 1))
+
+    monkeypatch.setattr(s9_power_audit, "predict", fake_predict)
+    adjusted = s9_power_audit.motor_test(field, (2,), .5)
+    np.testing.assert_array_equal(trace.electric_kw, [-70., 0., 160.])
+    for j, x in enumerate(adjusted):
+        original = field["predictions"][j]
+        mask = field["race_rows" if j < 2 else "quali_rows"].zone == 2
+        np.testing.assert_array_equal(x[~mask], original[~mask])
+        np.testing.assert_array_equal(x[:, 1:], original[:, 1:])
+        assert not x[mask, 0].any()
 
 
 def test_match_noise_finds_the_scale_on_a_known_curve():
