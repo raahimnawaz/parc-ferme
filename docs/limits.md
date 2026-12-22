@@ -174,10 +174,10 @@ calculation under its assumptions. The real feed supplies no independent frictio
 
 Aero CFD on a generic wing and steering angle from onboard video (once numbered S8 and S11) don't identify any
 team's parameters. A team's downforce comes from the whole car, floor, wings and bodywork working together, so a
-generic wing can't bound it. Both are side projects off the S1–S15 path, with no dependency either way, and the CFD
+generic wing can't bound it. Both are side projects off the S1–S21 path, with no dependency either way, and the CFD
 comes back only if it measurably narrows an interval on the bench. The path is S1–S7, then the hybrid lap model
-(S8–S10), more circuits and the car vector (S11–S12), the race simulation (S13, with apex-forecast's race model),
-the brake load index and anomalies (S14) and forward simulation (S15).
+(S8, S9, S15), more circuits and the car vector (S10, S12), the race simulation (S19, with apex-forecast's race model),
+the brake load index and anomalies (S18) and forward simulation (S21).
 
 ## The identifiability bench (built)
 
