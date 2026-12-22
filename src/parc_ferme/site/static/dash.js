@@ -586,7 +586,7 @@
         status.textContent = `${reason} Showing the study’s flow render instead.`;
         render.src = render.dataset.src;
         render.hidden = false;
-        stage.hidden = true;
+        stage.hidden = $('#cfdKey').hidden = true;
       } });
     modes.forEach(b => { b.onclick = () => {
       const flow = b.dataset.cfdView === 'flow';
@@ -600,6 +600,18 @@
       cams.forEach(x => x.classList.toggle('on', x === b));
       cfd.aim(b.dataset.cam);
     }; });
+    // The air moves, unless the visitor's system asks for less motion.
+    const play = $('#cfdPlay');
+    let blowing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const blow = () => {
+      play.textContent = blowing ? 'Ⅱ Pause' : '▶ Play';
+      cfd.blow(blowing);
+    };
+    play.onclick = () => {
+      blowing = !blowing;
+      blow();
+    };
+    blow();
   }
 
   // ---------- render ----------

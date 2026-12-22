@@ -8,6 +8,10 @@ const createCar3d = (() => {
     floor: ['-90deg 180deg', 5.6, 2.0], wheels: ['-28deg 48deg', 3.6, 3.9] };
   // A value's colour is mostly self-lit so it matches its key. The scene lights upward faces about 2.7 times over.
   const GLOW = .62, LIT = .14;
+  // The air moves by sliding a picture of streaks along its lines, this many times slower than real. STREAK and SHEET
+  // are the milliseconds of flow the picture covers each way, as in scripts/cfd_car.py. It ends at STEADY, where every
+  // line has streaks, or sits at STILL, where every line is solid.
+  const SLOWER = 40, STREAK = 18, SHEET = 200, STEADY = .9, STILL = 2;
   const pen = document.createElement('canvas').getContext('2d');
   const linear = colour => {  // any CSS colour as glTF's 0–1 linear values
     pen.fillStyle = colour;
@@ -22,6 +26,7 @@ const createCar3d = (() => {
   return (stage, { view, alt, zoom = true, status = () => {}, loaded = () => {}, turned = () => {}, failed }) => {
     const car = document.createElement('model-viewer');
     let aimed = view, painted = [{}, {}], flowing = false, parts = null, own = null, broken = false;
+    let picture = null, moving = false, seen = false, blown = 0, frame = 0;  // blown: milliseconds of flow so far
     const shown = {};
 
     function aim(key) {
@@ -48,10 +53,34 @@ const createCar3d = (() => {
         shown[name] = key;
       }
     }
-    // The air is the model's one animation: no size at its start, full size from 1 s.
+    // The air is the model's one animation: no size at its start, full size from 1 s. Each time it is shown, the wind
+    // comes in from the nose again.
     function air(on) {
       flowing = on;
+      blown = 0;
       if (parts) car.currentTime = on ? 1.5 : 0;
+      run();
+    }
+    // Start or stop the streaks. Lines whose streaks haven't started are solid.
+    function blow(on) {
+      moving = on;
+      run();
+    }
+    function slide() {
+      picture?.setOffset(blown || moving ? { u: -(blown / STREAK % 1), v: Math.min(blown / SHEET, STEADY) }
+        : { u: 0, v: STILL });
+    }
+    function run() {
+      cancelAnimationFrame(frame);
+      slide();
+      if (!flowing || !moving || !seen || !picture) return;
+      let last = null;
+      frame = requestAnimationFrame(function step(now) {
+        blown += (now - (last ?? now)) / SLOWER;
+        last = now;
+        slide();
+        frame = requestAnimationFrame(step);
+      });
     }
     function fail(reason) {
       if (broken) return;
@@ -62,7 +91,7 @@ const createCar3d = (() => {
 
     if (!document.createElement('canvas').getContext('webgl2')) {
       fail('The 3D viewer needs WebGL 2, which this browser lacks.');
-      return { element: car, aim, paint, air };
+      return { element: car, aim, paint, air, blow };
     }
     // The camera aims at the middle of the car.
     const attributes = { src: stage.dataset.src, alt, 'camera-target': '0m 0.48m -1.47m', 'camera-controls': '',
@@ -83,6 +112,11 @@ const createCar3d = (() => {
       own = Object.fromEntries(parts.map(m => [m.name, [...m.pbrMetallicRoughness.baseColorFactor]]));
       paint(...painted);
       air(flowing);
+      const wind = car.model.materials.find(m => m.name === 'air');
+      wind.ensureLoaded().then(() => {
+        picture = wind.pbrMetallicRoughness.baseColorTexture.texture.sampler;
+        run();
+      });
       status('');
       loaded();
     });
@@ -93,9 +127,13 @@ const createCar3d = (() => {
       turned();
     });
     new ResizeObserver(() => { if (aimed && stage.clientWidth) aim(aimed); }).observe(stage);
+    new IntersectionObserver(changes => {  // the air rests while it is off the screen
+      seen = changes.at(-1).isIntersecting;
+      run();
+    }).observe(stage);
     stage.append(car);
     status('Loading the 3D viewer…');
     loadViewer(stage.dataset).catch(() => fail('The 3D viewer could not be loaded.'));
-    return { element: car, aim, paint, air };
+    return { element: car, aim, paint, air, blow };
   };
 })();

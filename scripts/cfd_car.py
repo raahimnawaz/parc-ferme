@@ -35,6 +35,9 @@ RIM = .24  # m, where an 18-inch wheel meets its tyre
 # Air speed (km/h) and its colour: the study's blue to white to red, lighter so slow air shows on black, and brighter
 # again where air is faster than the car's own 330. dash.css draws the same scale as the key.
 AIR = ((0, "1f5bff"), (115, "4f9bff"), (200, "e9d9cf"), (265, "f0785a"), (330, "a01826"), (400, "ff2323"))
+# Milliseconds of flow the streak picture covers: from one streak to the next, and from its top row to its bottom one.
+# The slowest line takes 154 ms to cross. car3d.js slides the picture by the same two numbers.
+STREAK, SHEET = 18, 200
 # Colour and roughness when the model loads. The pages repaint these by name.
 MATERIALS = {"body": ("8c9196", .55), "wings": ("c6cacf", .5), "suspension": ("2f3135", .85),
              "tyre-FL": ("1f2124", .85), "tyre-FR": ("1f2124", .85), "tyre-RL": ("1f2124", .85),
@@ -150,8 +153,28 @@ def mesh_buffers(xyz: np.ndarray, normals: np.ndarray, faces: np.ndarray) -> dic
     return dict(POSITION=position, NORMAL=normal, index=remap[index]) | place
 
 
+def streaks() -> bytes:
+    """The picture that slides along the air lines: one streak, faint tail to bright head, as wide as one repeat.
+
+    Its rows say how far the wind has come: no air at the top, then streaks, then a solid line for a still view."""
+    along = (np.arange(256) + .5) / 256
+    streak = .34 + .66 * np.minimum(np.clip((along - .33) / .6, 0, 1) ** 1.3, np.clip((.96 - along) / .03, 0, 1))
+    alpha = np.outer(np.interp(np.arange(64), [1, 3], [0, 1]), streak)
+    alpha[60:] = 1
+    picture = np.full((*alpha.shape, 4), 255, np.uint8)
+    picture[..., 3] = np.round(alpha * 255)
+    png = BytesIO()
+    Image.fromarray(picture).save(png, "PNG", optimize=True)
+    return png.getvalue()
+
+
 def threads(lines: list[np.ndarray]) -> dict:
-    """Airflow lines one pixel wide, coloured by the air's speed."""
+    """Airflow lines one pixel wide, coloured by the air's speed, with each point's place on the streak picture."""
+    offset, place = np.random.default_rng(7).random(len(lines)), []  # so the streaks don't cross the scene in step
+    for line, start in zip(lines, offset, strict=True):
+        step = np.linalg.norm(np.diff(line[:, :3], axis=0), axis=1)
+        ms = np.append(0, np.cumsum(step / (line[1:, 3] + line[:-1, 3]) * 2 / SPEED * 1000))
+        place.append(np.column_stack([ms / STREAK + start, -ms / SHEET]))
     points = np.concatenate(lines)
     at, colours = zip(*AIR, strict=True)
     rgb = np.array([[int(c[k:k + 2], 16) for k in (0, 2, 4)] for c in colours], float)
@@ -160,9 +183,10 @@ def threads(lines: list[np.ndarray]) -> dict:
         colour[:, k] = np.round((np.interp(points[:, 3] * SPEED * 3.6, at, rgb[:, k]) / 255) ** 2.2 * 255)
     last = np.cumsum([len(line) for line in lines]) - 1
     start = np.delete(np.arange(len(points)), last)
-    position, place = packed(np.stack([-points[:, 1], points[:, 2], -points[:, 0]], 1))
+    position, transform = packed(np.stack([-points[:, 1], points[:, 2], -points[:, 0]], 1))
     return dict(name="air", materials=("air", "air"), mode=1, POSITION=position, COLOR_0=colour,
-                index=np.column_stack([start, start + 1]).ravel()) | place
+                TEXCOORD_0=np.concatenate(place).astype("<f4"),
+                index=np.column_stack([start, start + 1]).ravel()) | transform
 
 
 def glb(parts: list[dict]) -> bytes:
@@ -173,12 +197,15 @@ def glb(parts: list[dict]) -> bytes:
     body, views, accessors, meshes, nodes = bytearray(), [], [], [], []
     samplers, channels, names = [], [], [*MATERIALS, "air"]
 
+    def keep(raw: bytes, **more) -> int:
+        views.append(dict(buffer=0, byteOffset=len(body), byteLength=len(raw)) | more)
+        body.extend(raw + b"\0" * (-len(raw) % 4))
+        return len(views) - 1
+
     def store(data: np.ndarray, kind: str, count: int, stride: int | None = None, **more) -> int:
-        views.append(dict(buffer=0, byteOffset=len(body), byteLength=data.nbytes)
-                     | ({"byteStride": stride} if stride else {}))
-        body.extend(data.tobytes() + b"\0" * (-data.nbytes % 4))
+        view = keep(data.tobytes(), **({"byteStride": stride} if stride else {}))
         component = {"i1": 5120, "u1": 5121, "i2": 5122, "u2": 5123, "u4": 5125, "f4": 5126}[data.dtype.str[1:]]
-        accessors.append(dict(bufferView=len(views) - 1, componentType=component, count=count, type=kind) | more)
+        accessors.append(dict(bufferView=view, componentType=component, count=count, type=kind) | more)
         return len(accessors) - 1
 
     for p in parts:
@@ -190,6 +217,8 @@ def glb(parts: list[dict]) -> bytes:
             attributes["NORMAL"] = store(p["NORMAL"], "VEC3", n, 4, normalized=True)
         if "COLOR_0" in p:
             attributes["COLOR_0"] = store(p["COLOR_0"], "VEC4", n, 4, normalized=True)
+        if "TEXCOORD_0" in p:
+            attributes["TEXCOORD_0"] = store(p["TEXCOORD_0"], "VEC2", n)
         index = store(p["index"].astype(np.uint16 if n < 65536 else np.uint32), "SCALAR", p["index"].size)
         (x, y, z), s = p["centre"], p["step"]
         for side, material in zip((1, -1), p["materials"], strict=True):
@@ -208,12 +237,16 @@ def glb(parts: list[dict]) -> bytes:
     materials = [dict(name=name, doubleSided=True, pbrMetallicRoughness=dict(
         baseColorFactor=[(int(rgb[k:k + 2], 16) / 255) ** 2.2 for k in (0, 2, 4)] + [1.0],
         metallicFactor=0.0, roughnessFactor=rough)) for name, (rgb, rough) in MATERIALS.items()]
-    materials.append(dict(name="air", extensions={"KHR_materials_unlit": {}}))
+    materials.append(dict(name="air", alphaMode="BLEND", extensions={"KHR_materials_unlit": {}},
+                          pbrMetallicRoughness=dict(baseColorTexture=dict(index=0))))
+    images = [dict(bufferView=keep(streaks()), mimeType="image/png")]
     doc = dict(asset=dict(version="2.0", generator="parc-ferme scripts/cfd_car.py", copyright=CREDIT),
                extensionsUsed=["KHR_mesh_quantization", "KHR_materials_unlit"],
                extensionsRequired=["KHR_mesh_quantization"], scene=0,
                scenes=[dict(nodes=list(range(len(nodes))))],
                nodes=nodes, meshes=meshes, materials=materials, accessors=accessors, bufferViews=views,
+               images=images, textures=[dict(source=0, sampler=0)],
+               samplers=[dict(magFilter=9729, minFilter=9729, wrapS=10497, wrapT=33071)],  # repeat along, clamp down
                animations=[dict(name="air", samplers=samplers, channels=channels)],
                buffers=[dict(byteLength=len(body))])
     text = json.dumps(doc, separators=(",", ":")).encode()

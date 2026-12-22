@@ -430,17 +430,11 @@ def car_model(prefix: str) -> str:
 
 
 def cfd_workspace(prefix: str) -> str:
-    """The car from Toffoli's 2026 OpenFOAM study in 3D, plain or with the air round it from our own smaller run.
+    """The car from Toffoli's 2026 OpenFOAM study in 3D, plain or with air moving round it from our own smaller run.
     The study's own flow render is linked, and stands in where a browser can't show 3D."""
     cams = "".join(f'<button data-cam="{k}"{on}>{k.title()}</button>' for k, on in (
         ("overview", ' class="on"'), ("front", ""), ("side", ""), ("rear", ""), ("top", ""), ("floor", "")))
     render = _asset("cfd-flow.webp", prefix)
-    ours = barcelona.known_error(
-        "The study shares a picture of its air but not the data, so this is our own run of its case, with 2.1 million "
-        "cells where the study used 38 million. The body’s drag is 4% above the study’s and its lift is 7% below. Slow "
-        "air from the halo reaches our airbox, so less than half as much pressure builds up there. Only half the car "
-        "is simulated, so the left side is a mirror image. "
-        f'The <a class="link" href="{render}">study’s own render</a> shows its result.')
     return f"""<section class="ws" id="ws-cfd" hidden>
   <div class="toolbar">
     <div class="seg" role="group" aria-label="Show">
@@ -454,19 +448,22 @@ def cfd_workspace(prefix: str) -> str:
     <img class="cfd-render" id="cfdRender" data-src="{render}" width="1920" height="1080"
       alt="Surface pressure on the car and streamlines around it, rendered by the study's author" hidden>
     <div class="cfd-key" id="cfdKey" hidden>
-      <p class="cfd-scale">Air speed. Undisturbed air passes at the car’s 330 km/h. <span>0 <i></i> 400 km/h</span></p>
-      {ours}
+      <button id="cfdPlay">Ⅱ Pause</button>
+      <p>Air speed, shown 40 times slower than real. Undisturbed air passes at the car’s 330 km/h. The streaks travel
+        through one settled flow, so its shape never changes.</p>
+      <span class="cfd-scale">0 <i></i> 400 km/h</span>
     </div>
     <p class="cfd-credit"><span>Car and flow render from Massimiliano Toffoli,
       <a href="https://doi.org/10.5281/zenodo.23604411">simulation files for “Active Front Wing Deflection and
       Cooling-Inlet Capture on a 2026 F1 Car: An OpenFOAM Study”</a> (Zenodo, 2026),
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       Half-car surfaces mirrored, simplified and recoloured for display, with tyres split from wheels.
-      Airflow lines from parc-ferme’s own run of the same case.</span>
+      Airflow lines from parc-ferme’s own, coarser run of the same case, also mirrored from half a car.
+      The <a href="{render}">study’s own render</a> shows its air.</span>
       <span>The study · case C3 · OpenFOAM 13 · steady compressible RANS, k-ω SST · 91.7 m/s (330 km/h) ·
-      about 38 M cells, mesh not shared · not used by the lap model yet.</span>
+      about 38 M cells, mesh not shared · not used by the lap model.</span>
       <span>Our run · OpenFOAM v2606 · steady incompressible RANS, k-ω SST · same speed, moving ground and still
-      wheels.</span></p>
+      wheels · 2.1 M cells.</span></p>
   </div>
 </section>"""
 

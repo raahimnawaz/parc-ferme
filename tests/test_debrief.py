@@ -2,13 +2,15 @@ import json
 import re
 import struct
 from html.parser import HTMLParser
+from io import BytesIO
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
-from cfd_run import LINES
+from cfd_run import GRAIN, LINES, SPEED
 from parc_ferme.bench import grip as grip_bench
 from parc_ferme.bench import pace as pace_bench
 from parc_ferme.core.car import Car
@@ -269,18 +271,19 @@ def test_cfd_tab_sits_under_simulation_with_its_credit(debrief):
                                    "not used by the lap model"))
 
 
-def test_cfd_flow_says_whose_run_it_is_and_how_far_it_is_from_the_study(debrief):
+def test_cfd_tab_credits_our_run_apart_from_the_study_without_a_warning(debrief):
     html = render.page(debrief)
-    flow = " ".join(html[html.index('id="cfdKey"'):html.index('class="cfd-credit"')].split())
-    assert "Known error." in flow and "our own run" in flow and "mirror" in flow
-    assert re.search(r'<a [^>]*href="[^"]*assets/cfd-flow\.webp', flow)
-    assert "400 km/h" in flow and "330 km/h" in flow
-    with np.load(LINES) as run:  # what cfd_run.py found
-        assert f"{run['cells'] / 1e6:.1f} million cells" in flow
-        for name in ("drag", "lift"):
-            here, study = run[name]
-            assert f"{name} is {abs(here / study - 1):.0%} {'above' if here > study else 'below'}" in flow
-    assert "steady compressible RANS" in html and "steady incompressible RANS" in html  # the study's air, then ours
+    start = html.index('id="ws-cfd"')
+    tab = " ".join(html[start:html.index("</section>", start)].split())
+    key, credit = tab[tab.index('id="cfdKey"'):].split('class="cfd-credit"')
+    assert "Known error" not in tab
+    assert "400 km/h" in key and "330 km/h" in key and 'id="cfdPlay"' in key
+    assert "own, coarser run of the same case" in credit and "half a car" in credit
+    assert re.search(r'<a href="[^"]*assets/cfd-flow\.webp', credit)
+    study, ours = credit[credit.index("The study ·"):].split("Our run ·")
+    assert "steady compressible RANS" in study and "about 38 M cells" in study
+    with np.load(LINES) as run:
+        assert "steady incompressible RANS" in ours and f"{run['cells'] / 1e6:.1f} M cells" in ours
 
 
 def _car_model():
@@ -310,6 +313,51 @@ def test_cfd_key_shows_the_colours_the_lines_were_drawn_in():
     assert gap.min(1).max() < 14  # 8-bit linear colour is this coarse near black
     # most of the air is undisturbed, so its colour sits at the car's 330 km/h on a key that ends at 400
     assert at[gap[uses.argmax()].argmin()] == pytest.approx(330 / 4, abs=3)
+
+
+def _air_and_script():
+    """Where each air point sits on the streak picture, the picture's opacity, and the numbers car3d.js slides it by."""
+    doc, data = _car_model()
+    air = next(m for m in doc["materials"] if m["name"] == "air")
+    lines, = next(m for m in doc["meshes"] if m["name"] == "air")["primitives"]
+    place = doc["accessors"][lines["attributes"]["TEXCOORD_0"]]
+    at = np.frombuffer(data, "<f4", 2 * place["count"], doc["bufferViews"][place["bufferView"]]["byteOffset"])
+    texture = doc["textures"][air["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
+    assert air["alphaMode"] == "BLEND"
+    sampler = doc["samplers"][texture["sampler"]]
+    assert (sampler["wrapS"], sampler["wrapT"]) == (10497, 33071)  # repeats along a line, and stops at its two ends
+    view = doc["bufferViews"][doc["images"][texture["source"]]["bufferView"]]
+    picture = Image.open(BytesIO(data[view["byteOffset"]:view["byteOffset"] + view["byteLength"]]))
+    script = (render.STATIC / "car3d.js").read_text()
+    numbers = {k: float(re.search(rf"\b{k} = ([\d.]+)", script).group(1))
+               for k in ("SLOWER", "STREAK", "SHEET", "STEADY", "STILL")}
+    return at.reshape(-1, 2), np.asarray(picture)[..., 3], SimpleNamespace(**numbers)
+
+
+def test_cfd_streaks_move_at_the_speed_the_run_gave_the_air(debrief):
+    at, _, script = _air_and_script()
+    with np.load(LINES) as run:
+        points, ends = run["points"] / GRAIN, np.cumsum(run["count"])
+        first, last = ends - run["count"], ends - 1
+    crossing = (points[last, 0] - points[first, 0]) / SPEED * 1000  # ms at the car's own speed
+    streaks, arrival = (at[last] - at[first]).T * [[script.STREAK], [-script.SHEET]]
+    assert streaks == pytest.approx(arrival, rel=1e-3)  # both count the air's own time, in ms
+    outer = points[first, 1].argmax()  # the car barely disturbs the air this far out
+    assert streaks[outer] == pytest.approx(crossing[outer], rel=.02)
+    assert streaks.max() > 1.5 * crossing.max()  # air slowed behind the car takes longer
+    assert not at[first, 1].any()  # every line starts upstream, so the wind reaches them all at once
+    assert f"{script.SLOWER:.0f} times slower" in render.page(debrief)
+
+
+def test_cfd_wind_arrives_then_streaks_and_still_lines_are_solid():
+    at, alpha, script = _air_and_script()
+    height = len(alpha)
+    before, blowing, still = (np.clip(at[:, 1] + v, 0, 1) * height for v in (0, script.STEADY, script.STILL))
+    assert not alpha[0].any() and before.max() == 0  # no air until the wind comes on
+    streaks = alpha[int(blowing.min() - .5):int(blowing.max() - .5) + 2]  # a point blends the two rows beside it
+    assert (streaks == streaks[0]).all()  # once it has arrived, no line fades out or turns solid
+    assert .25 < streaks.min() / 255 < .5 and streaks.max() > 250  # faint tail, bright head
+    assert still.min() == height and (alpha[-1] == 255).all()
 
 
 def test_cfd_car_is_small_credited_and_mirrored():

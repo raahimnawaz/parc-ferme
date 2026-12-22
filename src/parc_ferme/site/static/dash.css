@@ -517,10 +517,13 @@ model-viewer { display: block; width: 100%; height: 100%; background: transparen
 .cfd-render { display: block; width: 100%; height: auto; max-height: clamp(300px, calc(100vh - 230px), 760px);
   object-fit: contain; background: var(--bg); }
 #cfdStatus:empty { display: none; }
-.cfd-key { padding: 11px 16px 13px; border-top: 1px solid var(--line); }
-.cfd-key .sum-note { margin: 10px 0 0; }
-.cfd-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin: 0; font-size: 12px; }
-.cfd-scale span { color: var(--ink); }
+.cfd-key { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 11px 16px 13px;
+  border-top: 1px solid var(--line); font-size: 12px; }
+.cfd-key p { flex: 1 1 300px; margin: 0; }
+#cfdPlay { width: 96px; height: 34px; background: none; border: 1px solid var(--line); color: var(--ink); font-size: 11px;
+  text-transform: uppercase; letter-spacing: .12em; cursor: pointer; }
+#cfdPlay:hover { background: var(--raise); }
+.cfd-scale { color: var(--ink); white-space: nowrap; }
 .cfd-scale i { display: inline-block; width: 150px; height: 5px; margin: 0 8px; vertical-align: middle;
   background: linear-gradient(90deg, #1f5bff 0%, #4f9bff 28.75%, #e9d9cf 50%, #f0785a 66.25%, #a01826 82.5%, #ff2323 100%); }
 #cfdStatus { display: flex; align-items: center; padding: 0 16px; color: var(--muted); font-size: 12px; border-right: 0; }
@@ -533,5 +536,6 @@ model-viewer { display: block; width: 100%; height: 100%; background: transparen
   #ws-cfd .seg button { flex: 1 1 0; min-width: 0; height: 40px; padding: 0 2px; font-size: 10px; letter-spacing: .04em; }
   #cfdCams { border-top: 1px solid var(--line); }
   #cfdStatus { width: 100%; min-height: 32px; border-top: 1px solid var(--line); }
+  #cfdPlay { height: 40px; }
   .cfd-stage { height: clamp(300px, 110vw, 62vh); }
 }
