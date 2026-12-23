@@ -32,7 +32,7 @@ from ..core.track import (
     smooth_closed,
 )
 from ..models.grip import lap_window
-from .lapsim import deploy_threshold, kernel_args, qss_speed, simulate
+from .lapsim import banked, deploy_threshold, kernel_args, qss_speed, simulate
 
 PENALTY_S_PER_M2 = 50.0
 STEERING_WEIGHT_S = 0.02
@@ -80,11 +80,14 @@ class OffsetLapTime:
         return self.ref.x + a * self.nx, self.ref.y + a * self.ny
 
     def speeds(self, a: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        _, step, _, _, kappa, zr, zone = smooth_closed(*self.path(a), self.ref.ds, self.smooth_m, self.z, self.zones,
-                                                       counts=self.counts)
+        carried = (self.z, self.zones) if self.ref.bank is None else (self.z, self.zones, self.ref.bank)
+        _, step, _, _, kappa, zr, zone, *bank = smooth_closed(*self.path(a), self.ref.ds, self.smooth_m, *carried,
+                                                              counts=self.counts)
         ds = np.full(len(kappa), step)
         grade = (np.roll(zr, -1) - zr) / step
-        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone), self.v_star), ds, kappa
+        lean, rise = banked(kappa, bank[0] if bank else None)
+        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone, rise=rise), self.v_star,
+                         lean=lean), ds, kappa
 
     def time_and_steering(self, a: np.ndarray) -> tuple[float, float]:
         """Lap time and integrated squared curvature rate [1/m^3] for the same path."""

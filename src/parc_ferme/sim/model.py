@@ -9,6 +9,7 @@ from .. import warmup
 from ..bench.fake import render
 from ..checks import lap_distances
 from ..core import track as T
+from ..core.banking import with_banking
 from ..core.car import Car, Gearing, rules
 from ..session import Session
 from ..telemetry import lap_trace
@@ -35,18 +36,23 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
 
 def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
                   guard: dict[int, float] | None = None, seed: int | None = None,
-                  method: str = "pattern") -> CircuitModel:
+                  method: str = "pattern", banking: bool = False) -> CircuitModel:
     """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
     with no car, the minimum-curvature line, which no car's performance shapes. `guard` maps the corners whose
     lowest speeds straightening the straight-mode zones may not move to the distance [m] from each one's marker to
     the window it is measured in (default: every corner, on its marker). `method` picks the line search: "pattern"
-    (`min_time_line`, whose order `seed` draws) or "global" (`global_line`, which draws nothing)."""
+    (`min_time_line`, whose order `seed` draws) or "global" (`global_line`, which draws nothing). `banking` puts the
+    surveyed cross-slope on the track, which every lap on it then drives over."""
     if method not in ("pattern", "global"):
         raise ValueError(f"no line search {method!r}")
+    if banking and method == "global":
+        raise ValueError("the global line search has no banking")
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
     ref, matched = T.transfer_widths(ref, T.from_centreline("centreline database", s.circuit.centreline))
+    if banking:
+        ref = with_banking(ref, s.meta["circuit_key"])
     c = s.circuit.corners
     ident = T.Registration.identity()
     s_ref, _ = ident.project(ref, c.x_m.to_numpy(), c.y_m.to_numpy())

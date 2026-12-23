@@ -33,7 +33,6 @@ the driver's foot, `hills=True` and `wing_close_s=0.4`.
 | Effect | Size [s] | Roadmap step |
 |---|---|---|
 | Turbulent air behind another car | 4% less downforce in every corner: +0.27. 24% less, the most measured on older cars: +1.74 | S16 |
-| Banking | [Measured at Barcelona](barcelona-banking.md), 1.3–5.5% by corner: −2.27 with grip held fixed, most of it already hidden in the fitted grip | S10 and S15. Other circuits need their own survey |
 | Wind | 3 m/s: 0.33 between the best and worst direction. 6 m/s: 0.66. Close to zero averaged over directions | S11 |
 | The tow behind another car | 13% less drag on the straights: −0.26 | S16 |
 | Tyre temperature and wear, and the track rubbering in | Each 1% of grip: −0.28 | S13, S14, S16 |
@@ -49,6 +48,7 @@ the driver's foot, `hills=True` and `wing_close_s=0.4`.
 | Load moving between the tyres (a two-track car) | No gain on laps kept out of the fit, after a fair refit ([paired test](barcelona-paired-draws.md#corner-speed-fit)) |
 | A traction limit at the rear axle | Too tight out of slow corners ([energy split, step 3](barcelona-energy-split.md#3-a-rear-axle-traction-limit-without-the-relocation)) |
 | Downforce and drag that change with speed or ride height | Within 0.03 s after a refit, so [parked](limits.md#the-cfd-map-tested-before-building-it-parked) |
+| Banking, surveyed at 1.3–5.5% by corner in Barcelona | −2.42 s with grip held fixed. After a refit, corner speeds kept out of the fit miss by 7.7 km/h against 6.4 without ([test](barcelona-banking.md#the-test)), so it stays off. Try again once T1's error is explained |
 | Crests and dips in the grip fit | Corner speeds miss by 8.4–8.7 km/h with them against 7.8 without (measured with the old wing openings), so they stay off |
 
 ## Can't be seen in public data

@@ -1,24 +1,26 @@
-# Barcelona's banking, measured
+# Barcelona's banking, measured and tested
 
-Every corner at Barcelona leans into the turn, by 1.3% to 5.5%. The lap model treats the track as flat. Nothing in the
-model uses these numbers yet.
+Barcelona's corners lean into the turn by 1.3% to 5.5%. The lap model can now drive over that (`banking=True` on
+`circuit_model` and `grip.analyse`), but it stays **off**: with grip refitted, it predicts corner speeds it wasn't fitted on
+less well than the flat track does.
 
-| Corner | Banking [%] | 2008–2011 survey [%] | Speed left over once grip is refitted [km/h] |
-|---|---|---|---|
-| T1 | 5.5 | 5.6 | +4.6 |
-| T2 | 3.5 | 4.1 | +2.6 |
-| T3 | 2.5 | 2.7 | −1.5 |
-| T4 | 4.6 | 5.0 | +3.6 |
-| T5 | 5.2 | 5.7 | +1.8 |
-| T6 | 1.3 | 1.5 | flat out |
-| T7 | 4.6 | 5.1 | +2.0 |
-| T8 | 2.9 | 3.2 | −1.7 |
-| T9 | 3.4 | 3.5 | +0.5 |
-| T10 | 1.6 | −0.3 | −2.6 |
-| T11 | 4.6 | 4.9 | −5.1 |
-| T12 | 4.6 | 4.9 | +2.0 |
-| T13 | 3.6 | 3.5 | +1.3 |
-| T14 | 3.6 | 4.0 | +1.0 |
+| Corner | Banking [%] | 2008–2011 survey [%] |
+|---|---|---|
+| T1 | 5.5 | 5.6 |
+| T2 | 3.5 | 4.1 |
+| T3 | 2.5 | 2.7 |
+| T4 | 4.6 | 5.0 |
+| T5 | 5.2 | 5.7 |
+| T6 | 1.3 | 1.5 |
+| T7 | 4.6 | 5.1 |
+| T8 | 2.9 | 3.2 |
+| T9 | 3.4 | 3.5 |
+| T10 | 1.6 | −0.3 |
+| T12 | 4.6 | 4.9 |
+| T13 | 3.6 | 3.5 |
+| T14 | 3.6 | 4.0 |
+
+T11 is left out: it is the slight left where the road rolls over from T10's lean to T12's, and is close to level.
 
 Banking is the mean over the part of the corner with at least half its peak curvature. The profile every 2 m is in
 [barcelona-banking.csv](barcelona-banking.csv): positive means the left side is higher.
@@ -41,13 +43,38 @@ Banking is the mean over the part of the corner with at least half its peak curv
 
 ## What it does to the lap
 
-With the line and the car held fixed, the measured banking takes **2.27 s** off the 78.1 s race lap (1% in every corner
-takes 0.60 s in the same calculation). Half a point more or less everywhere moves that by 0.30 s.
+With the line and the car held fixed, the banking takes **2.42 s** off the 78.1 s race lap (1% in every corner takes
+0.64 s). Half a point more or less everywhere moves that by about 0.33 s. 7.2% less tyre grip gives the flat lap time back, so the
+fitted grip already hides most of it.
 
-Most of this is already hidden in the fitted grip: 6.8% less tyre grip gives the flat model's lap time back. What a
-single grip number can't absorb is the difference between corners, the last column above: the flat model is too slow
-through T1 and T4 and too fast through T11, relative to a banked one. Whether that lowers the misfit against real corner speeds
-has not been tested, and the racing line was not searched again.
+## The test
 
-The calculation gives each point the curvature at which a flat road would have the same corner-speed limit. It is exact
-at the limit and approximate under braking and power.
+The flat and the banked car were each refitted to the race's training laps, then scored on nine corner speeds from six
+drivers and from final stints kept out of the fit, over eight draws of the line search. The rule was set before the first run:
+on its own line the banked car had to lower the mean error in both holdouts and win at least six of eight draws in each,
+and be no worse on a shared line.
+
+| RMS miss [km/h], mean of 8 draws | Unseen drivers | Final stints | Draws better than flat |
+|---|---|---|---|
+| Flat | 6.40 | 8.14 | |
+| Banked, on the line searched for it | 7.73 | 9.00 | 0 and 2 of 8 |
+| Banked, on the flat car's line | 6.96 | 8.54 | 0 and 0 of 8 |
+| Same average banking in every corner | 6.40 | 8.14 | no difference |
+
+**It misses.** The last row is the control: even banking is the same as more grip, so the refit absorbs it. The loss comes from
+how banking differs between corners.
+
+| Miss on unseen drivers [km/h] | T1 | T3 | T4 | T5 | T7 | T9 | T10 | T12 | T14 |
+|---|---|---|---|---|---|---|---|---|---|
+| Flat | +9.5 | −1.8 | −4.5 | −5.3 | +4.9 | −1.4 | −3.7 | −6.8 | −10.3 |
+| Banked, same line | +11.5 | −4.0 | −3.1 | −4.4 | +4.6 | −1.1 | −8.1 | −6.9 | −9.3 |
+
+Five corners get slightly better. T1, T3 and T10 get worse, and T1 and T10 carry most of the loss:
+
+- **T1** has the most banking, and the flat model was already 9.5 km/h too fast there
+  ([its own error](barcelona-t1-error.md)). Banking adds to an error it didn't cause.
+- **T10** has little banking, so the lower refitted grip slows it. Its survey is also the least certain.
+
+This doesn't say the banking is wrong. It says the model has larger errors at single corners, and that the flat track was
+hiding part of them. Corners were not dropped after seeing the scores. Run it again once T1 is explained:
+`python -m parc_ferme.bench.banking OUT`.

@@ -51,6 +51,7 @@ class Track:
     ds: float
     z: np.ndarray = field(default=None)
     start_s: float = 0.0
+    bank: np.ndarray = field(default=None)  # cross-slope, rising to the right (it helps a left turn); None is flat
 
     @property
     def length(self) -> float:
@@ -265,8 +266,9 @@ def line_from_offsets(track: Track, a: np.ndarray, name: str, smooth_m: float = 
                  ds=track.ds, smooth_m=smooth_m)
     i0 = _index(track, track.start_s)
     start = Registration.identity().project(line, track.x[[i0]], track.y[[i0]])[0][0]
-    z = None if track.z is None else np.interp(line.s / line.length, track.s / track.length, track.z, period=1.0)
-    return replace(line, z=z, start_s=float(start))
+    z, bank = (None if q is None else np.interp(line.s / line.length, track.s / track.length, q, period=1.0)
+               for q in (track.z, track.bank))
+    return replace(line, z=z, start_s=float(start), bank=bank)
 
 
 def racing_line(track: Track, car_width: float, margin: float = 0.3) -> Track:
