@@ -77,6 +77,8 @@ How sure this is:
 - On two simulated laps with known energy, sampled like the feed, spending reads within 0.3 MJ and full-throttle charging
   reads 0.1 MJ where there is none.
 - Drag of 0.50 to 0.80 m² moves the race's spending from 3.8 to 5.0 MJ. An engine 20 kW stronger or weaker moves it by 0.7.
+  The unmerged `s9-sessions` branch reads 0.98 m². At that drag the replay spends 5.8 MJ against 4.3 recovered, so the
+  balance holds only at a lower one. Which value is right is still open.
 - The MGU-K drives the rear axle. If the front brakes take 55% of the braking, race braking gives 3.0 MJ and the lap is
   0.7 short. Charging on part throttle could cover that, but speed and pedal alone can't show whether it happens.
 - In qualifying a car can start full and finish empty, so its lap doesn't have to balance.

@@ -107,9 +107,12 @@ because the rubber there is too faint to follow.
   line the model is still 9–27 m early at T1, T4, T5, T7 and T12, so the line explains only part of it.
 - **The lap is 2.3 s quicker than the unseen drivers' median.** Some of that is traffic, lifting and tyre saving, which the
   model doesn't have. How much isn't measured.
-- The battery spends 4.9 MJ and recovers 4.3 ([why](barcelona-exits.md#where-the-battery-energy-comes-from)).
+- **The battery doesn't balance, and by how much hangs on the drag assumed with the wings open.** At 0.80 m², used here, it
+  spends 4.9 MJ and recovers 4.3 ([why](barcelona-exits.md#where-the-battery-energy-comes-from)). At 0.65 m² it balances. At
+  0.98 m², the value read on the unmerged `s9-sessions` branch, it spends 5.8. The result doesn't hang on it: from 0.50 to
+  0.98 m², on the same lines, unseen drivers' slowest points miss by 7.9–8.2 km/h and their exits by 10.4–10.7.
 
-The T14, rubber and clock checks were one-off scripts and aren't part of the bench.
+The T14, rubber, clock and drag checks were one-off scripts and aren't part of the bench.
 
 **Proposed next:** give the search the even start as well, keep whichever line the model itself drives quicker, and repeat this
 test under the same rule.
