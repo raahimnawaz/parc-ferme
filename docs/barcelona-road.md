@@ -68,7 +68,7 @@ Time error on the surveyed road, in milliseconds. Negative means the model gains
 - T9 and T10 can't be separated this way: the rubber is too faint there to give a sensible path.
 
 **Tested and rejected:** a rear-axle traction limit in the search and the fit. The miss was 8.72 and 9.99 km/h against
-8.44 and 9.47 without it. What holds real cars back on the exit is still unknown.
+8.44 and 9.47 without it. The exits were [traced afterwards](barcelona-exits.md): battery power, the driver's pedal and drivetrain losses.
 
 ## Published ranges for grip and downforce
 
