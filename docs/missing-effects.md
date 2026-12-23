@@ -33,7 +33,7 @@ the driver's foot, `hills=True` and `wing_close_s=0.4`.
 | Effect | Size [s] | Roadmap step |
 |---|---|---|
 | Turbulent air behind another car | 4% less downforce in every corner: +0.27. 24% less, the most measured on older cars: +1.74 | S16 |
-| Banking | 1% in every corner: −0.63 | S10 and S15. The feed has one height per point, so it needs a survey. Catalonia's [0.5 m ground model](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Territorial-elevations/Elevation-models) (flown 2021–2023, CC BY 4.0) covers Barcelona; whether it resolves 1% of banking, 12 cm across a 12 m track, is untested |
+| Banking | [Measured at Barcelona](barcelona-banking.md), 1.3–5.5% by corner: −2.27 with grip held fixed, most of it already hidden in the fitted grip | S10 and S15. Other circuits need their own survey |
 | Wind | 3 m/s: 0.33 between the best and worst direction. 6 m/s: 0.66. Close to zero averaged over directions | S11 |
 | The tow behind another car | 13% less drag on the straights: −0.26 | S16 |
 | Tyre temperature and wear, and the track rubbering in | Each 1% of grip: −0.28 | S13, S14, S16 |
