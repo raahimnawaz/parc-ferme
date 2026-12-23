@@ -58,7 +58,7 @@ from ..core.track import (
     periodic_savgol,
 )
 from .lapsim import VMAX, VMIN, _drive_step, deploy_threshold, kernel_args, simulate
-from .raceline import STEERING_WEIGHT_S, LineResult, OffsetLapTime, fit_measure, mask_runs, straighten_zones
+from .raceline import STEERING_WEIGHT_S, LineResult, OffsetLapTime, mask_runs, station_measure, straighten_zones
 
 KNOT_M = 20.0
 OFFSETS = 48
@@ -490,7 +490,7 @@ def global_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, margi
     p = polish(ref, car, zones, car_width, margin, grid, v_star)
     if not p.solved:
         raise RuntimeError("the collocation did not converge")
-    b, solves = straighten_zones(fit_measure(ref, car, zones, corners or []), ref, p.offsets, zones, car_width,
+    b, solves = straighten_zones(station_measure(ref, car, zones, corners or []), ref, p.offsets, zones, car_width,
                                  margin)
     line = line_from_offsets(ref, b, f"{ref.name} min-time")
     return LineResult(line, b, lap_time(b), lap_time(a), p.iterations + solves, start)

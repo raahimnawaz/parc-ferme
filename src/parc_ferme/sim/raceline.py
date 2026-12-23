@@ -5,8 +5,8 @@ straight; it is scaled to 0.02 s on the starting line, so it decides nothing tha
 to stop a weave the search leaves on a straight: no single move that would remove it gains the search's 0.1 ms step,
 yet the weave can use up the grip of a slower car in straight mode. So inside each straight-mode zone the finished
 line takes the least-curvature path between the zone's ends wherever that keeps lap time within the same 0.1 ms and
-each guarded corner's lowest speed within 0.05 km/h, both measured as the car fit measures them: the built line on
-its own points, with the deployment threshold re-solved for it.
+each guarded corner's lowest speed within 0.05 km/h, both compared at the reference's own points, which stay put on
+the road (`station_measure`).
 
 The minimum-curvature line maximises the radius through every corner, which ignores that the car's acceleration
 is limited. Where a corner leads onto a straight, the faster line gives up some minimum speed for a later apex and
@@ -14,7 +14,7 @@ an earlier, straighter exit. This optimises the offset directly against the QSS 
 minimum-curvature line, so it can only match or improve on it.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.interpolate import CubicSpline
@@ -23,9 +23,12 @@ from ..core.car import Car
 from ..core.track import (
     LINE_SMOOTH_M,
     Track,
+    _window,
+    curvature,
     line_from_offsets,
     min_curvature_offsets,
     offset_bounds,
+    periodic_savgol,
     smooth_closed,
 )
 from ..models.grip import lap_window
@@ -108,15 +111,21 @@ def mask_runs(mask: np.ndarray) -> list[np.ndarray]:
     return sorted((idx[a:b] for a, b in zip(edges[::2], edges[1::2], strict=True)), key=lambda r: r[0])
 
 
-def fit_measure(ref: Track, car: Car, zones: np.ndarray, corners) -> callable:
-    """Lap time and lowest speed [m/s] near each corner of the line built from offsets `a`, as `simulate` and the car
-    fit measure them: on the line's own points, with the deployment threshold re-solved for it. `zones` is the
-    straight-mode mask on the reference's points; `corners` are lap fractions from the timing line."""
+def station_measure(ref: Track, car: Car, zones: np.ndarray, corners) -> callable:
+    """Lap time and lowest speed [m/s] near each corner of the path at offsets `a`, driven from one of the reference's
+    points to the next with the deployment threshold re-solved for it. Those points stay put on the road, so a speed
+    changes only where the car drives differently. The built line would not do: its points are spaced evenly along it,
+    so a straight a few centimetres shorter slides every later one along the road, and a corner that has not changed
+    can read 3 km/h apart. `zones` is the straight-mode mask on the reference's points; `corners` are lap fractions
+    from the timing line."""
+    w = _window(ref.ds, LINE_SMOOTH_M)
+    nx, ny = ref.normals()
+
     def measure(a: np.ndarray) -> tuple[float, np.ndarray]:
-        line = line_from_offsets(ref, a, f"{ref.name} min-time")
-        lap = simulate(line, car, np.interp(line.s / line.length, ref.s / ref.length, zones.astype(float),
-                                            period=1.0) > 0.5)
-        f = lap.trace.distance.to_numpy() / line.length
+        x, y = periodic_savgol(ref.x + a * nx, w), periodic_savgol(ref.y + a * ny, w)
+        path = replace(ref, x=x, y=y, kappa=periodic_savgol(curvature(x, y), w, 2))
+        lap = simulate(path, car, zones, step_m=np.hypot(np.roll(x, -1) - x, np.roll(y, -1) - y))
+        f = lap.trace.distance.to_numpy() / ref.length
         v = lap.trace.v_kph.to_numpy() / 3.6
         return lap.lap_time, np.array([v[lap_window(f, c)].min() for c in corners])
 
@@ -204,7 +213,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
         p, _, n = pattern_search(objective, np.zeros(basis.shape[1]), rng=rng)
         evals += n
         a = np.clip(base + basis @ p, lo, hi)
-    a, n = straighten_zones(fit_measure(ref, car, zones, corners or []), ref, a, zones, car_width, margin)
+    a, n = straighten_zones(station_measure(ref, car, zones, corners or []), ref, a, zones, car_width, margin)
     evals += n
     line = line_from_offsets(ref, a, f"{ref.name} min-time")
     return LineResult(line, a, lap_time(a), t0, evals, start)
