@@ -27,7 +27,7 @@ from .barcelona_sections import (
     section_observations,
     segment_sums,
 )
-from .lapsim import BrakingModel, simulate
+from .lapsim import BrakingModel, simulate, straight_zones
 from .model import circuit_model
 from .stint import confirmed_laps, tyre_transitions
 
@@ -90,7 +90,7 @@ def observations(session, model, laps, car):
     ref, line = model.reference, model.line
     markers, gates = gates_and_markers(model)
     samples = placed_samples(session.car_data, session.location, laps, ref, max_location_gap_s=MAX_GAP_S)
-    zones = car.rules["active_aero"]["zones"][str(session.meta["circuit_key"])]
+    zones = straight_zones(ref, markers.to_dict(), session.meta["circuit_key"])
     phases, windows = [], []
     for (d, n), trace in samples.groupby(LAP, sort=False):
         meta = {"driver_number": d, "lap_number": n}

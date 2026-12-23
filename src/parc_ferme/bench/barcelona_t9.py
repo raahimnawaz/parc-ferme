@@ -101,7 +101,7 @@ def run(seed, fitted=None):
     nodes = union[(union >= entry) & (union <= end)]
     at = {k: np.interp(nodes, *p) for k, p in coord.items()}
     curv = {k: np.interp(at[k], t.s, t.kappa) for k, t in paths.items()}
-    zone = zone_mask(ref, corners, car.rules["active_aero"]["zones"][str(session.meta["circuit_key"])])
+    zone = zone_mask(ref, corners, session.meta["circuit_key"])
     zones = np.interp(nodes+ref.start_s, ref.s, zone.astype(float), period=ref.length) >= .5
     scores, traces, checks = [], [], []
     for base, line in paths.items():

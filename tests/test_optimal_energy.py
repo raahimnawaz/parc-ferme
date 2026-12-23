@@ -34,6 +34,19 @@ def test_energy_optimum_obeys_signed_power_store_and_spatial_state_equations():
     assert (t.electric_kw <= cap+1e-3).all() and (t.electric_kw >= -350.001).all()
 
 
+def test_the_250_kw_sectors_sit_at_the_fia_distances_on_our_lap():
+    """FIA Doc 31 limits the motor to 250 kW over 820-2,100, 2,520-2,850 and 3,480-3,750 m past the control line of a
+    4,657 m lap. Ours is 4,623 m along the measured path and starts 40 m past that line."""
+    line, _ = rounded_rectangle()
+    line = replace(line, z=np.zeros_like(line.s))
+    path = BarcelonaPath([line.length], [4623.], [0.], [0.], 1.)
+    cal = BarcelonaCalibration(1.5, 4., 1.15, {}, 8., .003, 1., path)
+    model = EnergyLap(cal, line, abs(line.kappa) < .001, 35., 8., spacing_m=35.)
+    limited = np.r_[False, model.mode_limit < .3, False]
+    edges = model.grid[np.flatnonzero(limited[1:] != limited[:-1])]
+    assert edges == pytest.approx([774.0, 2044.7, 2461.6, 2789.2, 3414.6, 3682.6], abs=.1)
+
+
 def test_held_out_speeds_do_not_change_drag_or_deployment_forecast():
     laps = pd.DataFrame({"driver": ["A"]*16 + ["B"]*16, "lap": list(range(2, 18))*2})
     rng = np.random.default_rng(3)

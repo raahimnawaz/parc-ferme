@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from numba import njit
 
-from ..core.car import Car, G
+from ..core.car import Car, G, rules
 from ..core.ers import deploy_fraction
 from ..core.track import Track
 from . import ggv
@@ -23,18 +23,43 @@ BRAKE_FORCE_G = 0.1
 WING_PASSES = 4
 
 
-def zone_mask(line: Track, corner_s: dict[int, float], zones: list, exit_m: float = 60.0,
-              entry_m: float = 150.0) -> np.ndarray:
-    """Straight-mode zones as a mask along the line. Each zone runs from `exit_m` past the first corner's apex
-    to `entry_m` before the next one's; ["start_finish"] runs from the last corner to the first."""
-    s = line.s
-    mask = np.zeros(len(s), bool)
-    numbers = sorted(corner_s)
-    for z in zones:
-        a, b = (numbers[-1], numbers[0]) if z == ["start_finish"] else z
-        start, end = (corner_s[a] + exit_m) % line.length, (corner_s[b] - entry_m) % line.length
-        mask |= (s >= start) & (s < end) if start < end else (s >= start) | (s < end)
-    return mask
+def inside(x: np.ndarray, spans) -> np.ndarray:
+    """Whether each x lies in one of the (start, end) spans. A span that ends before it starts runs through the lap's
+    start."""
+    x, out = np.asarray(x, float), np.zeros(len(x), bool)
+    for start, end in spans:
+        out |= (x >= start) & (x < end) if start < end else (x >= start) | (x < end)
+    return out
+
+
+def fia_to_lap(fia_m, lap_length_m: float, circuit) -> np.ndarray:
+    """Distances on the FIA's map of an OpenF1 circuit as distances along a lap of ours `lap_length_m` long. The map
+    runs along the centreline from the control line. Our laps start a little past it."""
+    fia = rules()["fia_map"][str(circuit)]
+    return np.mod(np.asarray(fia_m, float) * lap_length_m / fia["length_m"] - fia["lap_start_m"], lap_length_m)
+
+
+def straight_zones(line: Track, corner_s: dict[int, float], circuit, exit_m: float = 60.0,
+                   entry_m: float = 150.0) -> list[tuple[list, float, float]]:
+    """The straight-mode zones of an OpenF1 circuit: the corners each runs between, and its start and end along the
+    line. A zone starts where the flaps are half open: `half_open_s` past the FIA's line, at the race field's speed
+    there. Without the FIA's lines it starts `exit_m` past the first corner's apex, which was 4 to 138 m before them
+    at Barcelona. It ends `entry_m` before the next corner's apex."""
+    aero, numbers, out = rules()["active_aero"], sorted(corner_s), []
+    lines = aero["lines"].get(str(circuit))
+    for zone in aero["zones"][str(circuit)]:
+        a, b = (numbers[-1], numbers[0]) if zone == ["start_finish"] else zone
+        start = corner_s[a] + exit_m
+        if lines:
+            at = lines[str(a)]
+            start = line.start_s + fia_to_lap(at["fia_m"], line.length, circuit) + aero["half_open_s"] * at["kph"] / 3.6
+        out.append((zone, start % line.length, (corner_s[b] - entry_m) % line.length))
+    return out
+
+
+def zone_mask(line: Track, corner_s: dict[int, float], circuit) -> np.ndarray:
+    """An OpenF1 circuit's straight-mode zones (`straight_zones`) as a mask along the line."""
+    return inside(line.s, [(start, end) for _, start, end in straight_zones(line, corner_s, circuit)])
 
 
 @dataclass(frozen=True)
