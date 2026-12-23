@@ -10,11 +10,11 @@ from parc_ferme.models.grip import FUEL_AVG_KG, sim_corner_minima
 from parc_ferme.sim.lapsim import deploy_threshold, simulate
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
-    fit_measure,
     mask_runs,
     min_time_line,
     pattern_search,
     periodic_basis,
+    station_measure,
     straighten_zones,
 )
 
@@ -107,7 +107,7 @@ def test_least_curvature_fill_moves_only_the_free_points():
 def test_straightening_a_zone_keeps_lap_time_and_removes_the_weave():
     ref, car = short_stadium(), Car()
     a, zones = wavy_top_straight(ref)
-    measure = fit_measure(ref, car, zones, [])
+    measure = station_measure(ref, car, zones, [])
     straightened, solves = straighten_zones(measure, ref, a, zones, 1.9)
     assert solves >= 2 and measure(straightened)[0] <= measure(a)[0] + 1e-4
     out = T.line_from_offsets(ref, straightened, "straightened")
@@ -129,18 +129,17 @@ def test_straightening_gives_up_the_ends_of_a_zone_where_lap_time_depends_on_the
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
 
 
-def test_fit_measure_reads_the_car_fits_lap_and_corner_minima():
-    ref, car = short_stadium(), Car()
-    ref = replace(ref, start_s=float(ref.s[np.argmin(np.where(ref.y > 0, np.abs(ref.x), np.inf))]))
-    a = T.min_curvature_offsets(ref, 1.9)
+def test_station_measure_reads_the_built_lines_lap_and_corner_minima():
+    """The finished line's points lie elsewhere on the road, but it drives the same lap. Corners are placed from the
+    timing line, here 400 m past the first station."""
+    ref, corners = bench.rounded_rectangle(width=600.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
+    ref, corners = replace(ref, start_s=400.0), {n: (f - 400.0 / ref.length) % 1.0 for n, f in corners.items()}
+    car, a = Car(), T.min_curvature_offsets(ref, 1.9)
     line = T.line_from_offsets(ref, a, "line")
     no_zones = np.zeros(len(line.s), bool)
-    apex = ref.s[np.argmax(ref.x)]
-    corners = {1: float(ref.lap_distance(apex) / ref.length),  # and a window in the braking zone before it,
-               2: float(ref.lap_distance(apex - 40.0) / ref.length)}  # where a few metres change the minimum
-    lap_time, speeds = fit_measure(ref, car, np.zeros(len(ref.s), bool), list(corners.values()))(a)
-    assert lap_time == pytest.approx(simulate(line, car, no_zones).lap_time, rel=1e-12)
-    assert np.allclose(speeds, sim_corner_minima(line, car, no_zones, corners).to_numpy(), rtol=1e-12)
+    lap_time, speeds = station_measure(ref, car, np.zeros(len(ref.s), bool), list(corners.values()))(a)
+    assert lap_time == pytest.approx(simulate(line, car, no_zones).lap_time, rel=1e-3)
+    assert np.allclose(speeds, sim_corner_minima(line, car, no_zones, corners).to_numpy(), rtol=0.01)
 
 
 def test_straightening_may_not_move_a_corner_minimum():
@@ -155,6 +154,47 @@ def test_straightening_may_not_move_a_corner_minimum():
     straightened, _ = straighten_zones(measure, ref, a, zones, 1.9)
     assert np.array_equal(straightened[ends], a[ends])
     assert np.abs(straightened[run]).max() < .1 * np.abs(a).max()
+
+
+def weaving_top_straight():
+    """A track of four corners with their lap fractions, a line along its middle that weaves up to 1 m either side of
+    it down the top straight, and that straight's points."""
+    track, corners = bench.rounded_rectangle(width=600.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
+    straight = (track.y > track.y.max() - 1) & (np.abs(track.x) < 210)
+    u = np.linspace(0, 1, straight.sum())
+    a = np.zeros(len(track.s))
+    a[straight] = np.sin(6 * np.pi * u) * np.sin(np.pi * u)
+    return track, corners, a, straight
+
+
+def test_a_weave_goes_even_though_the_straight_gets_shorter():
+    """Without its weave a straight is a few centimetres shorter, so a line rebuilt on even points has every later
+    point elsewhere on the road, and reads another lowest speed in corners that have not changed."""
+    track, corners, a, zone = weaving_top_straight()
+    car = Car(fuel_kg=FUEL_AVG_KG, mu=1.43, cla_corner=8.44)
+    measure = station_measure(track, car, zone, list(corners.values()))
+    straightened, solves = straighten_zones(measure, track, a, zone, 1.9)
+    assert solves == 2  # the whole zone at the first try
+    assert np.array_equal(straightened, T.min_curvature_offsets(track, 1.9, start=a, free=zone))
+
+
+def test_a_straight_that_slows_its_corner_is_still_refused():
+    """A zone that opens at Turn 2's apex: the least-curvature path from there turns harder at first, which slows the
+    corner though the lap gains. The corner keeps its searched line, and the straight after it still loses its weave."""
+    track, corners, a, straight = weaving_top_straight()
+    zone = (track.s >= corners[2] * track.length) & (track.s <= track.s[straight].max())
+    car = Car(fuel_kg=FUEL_AVG_KG, mu=1.43, cla_corner=8.44)
+    measure = station_measure(track, car, zone, list(corners.values()))
+    lap_time, speeds = measure(a)
+    whole_lap_time, whole = measure(T.min_curvature_offsets(track, 1.9, start=a, free=zone))
+    assert whole_lap_time < lap_time and whole[1] < speeds[1] - 5 / 3.6
+
+    straightened, _ = straighten_zones(measure, track, a, zone, 1.9)
+    turning = zone & (track.x > 250)  # the arc ends at x = 250 m
+    assert np.array_equal(straightened[turning], a[turning])
+    middle = straight & (np.abs(track.x) < 150)
+    bend, weave = (np.abs(np.diff(b[middle], 2)).max() for b in (straightened, a))
+    assert bend < 0.1 * weave
 
 
 def test_line_search_moves_continuously_with_the_car():
