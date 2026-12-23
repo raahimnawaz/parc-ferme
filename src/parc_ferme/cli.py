@@ -12,7 +12,7 @@ from .session import Session
 def ingest(args) -> int:
     meta = fetch_session(args.session_key, refresh=args.refresh)
     c = load_circuit(meta["circuit_key"], meta["year"])
-    print(f"{c.name}: {len(c.corners)} corners, centreline {c.centreline_length_m:.0f} m")
+    print(f"{c.name}: {len(c.corners)} corners, {c.length_m:.0f} m")
     return 0
 
 

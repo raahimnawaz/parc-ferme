@@ -1,0 +1,206 @@
+# The 2026 circuits as the lap model needs them. Barcelona's and Spielberg's zones are in rules_2026.toml.
+# Read from each event's FIA circuit map ("Competition notes - circuit map"), a drawing to scale, laid over the timing
+# feed's positions: docs/circuits.md.
+#
+# length_m   one lap on the FIA's map
+# zones      where straight mode is allowed on a dry track, between two corners. The flaps may open `opens_m` past the
+#            first corner's marker, where the race field's median speed is `kph`, and the zone ends `closes_m` before
+#            the next corner's marker
+# width_m    width between the white lines, for circuits the centreline database doesn't cover
+# corners    number, x and y in timing-feed metres, where MultiViewer has no markers: the FIA's numbers, each moved to
+#            the tightest point of the driven line nearby
+# positions  a race whose positions the feed lost = the session at the same circuit its driven line comes from
+
+[9]  # Austin
+length_m = 5513
+zones = [
+    {after = 20, before = 1, opens_m = 108, kph = 187, closes_m = 98},
+    {after = 11, before = 12, opens_m = 127, kph = 188, closes_m = 94},
+]
+
+[144]  # Baku
+length_m = 6003
+width_m = 13.0     # press reports before the first race. 7.6 m past the old town, T8 to T11
+zones = [
+    {after = 19, before = 1, opens_m = 68, kph = 293, closes_m = 19},
+    {after = 2, before = 3, opens_m = 112, kph = 198, closes_m = 50},
+]
+
+[4]  # Hungaroring
+length_m = 4381
+zones = [
+    {after = 14, before = 1, opens_m = 131, kph = 185, closes_m = 93},
+    {after = 1, before = 2, opens_m = 111, kph = 167, closes_m = 100},
+    {after = 3, before = 4, opens_m = 83, kph = 169, closes_m = 121},
+    {after = 11, before = 12, opens_m = 47, kph = 181, closes_m = 106},
+]
+
+[14]  # Interlagos
+length_m = 4309
+zones = [
+    {after = 14, before = 1, opens_m = 113, kph = 290, closes_m = 54},
+    {after = 3, before = 4, opens_m = 132, kph = 262, closes_m = 100},
+]
+
+[152]  # Las Vegas
+length_m = 6201
+width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
+zones = [
+    {after = 4, before = 5, opens_m = 54, kph = 250, closes_m = 39},
+    {after = 12, before = 14, opens_m = 145, kph = 214, closes_m = 82},
+    {after = 16, before = 17, opens_m = 73, kph = 216, closes_m = 157},
+]
+
+[150]  # Lusail
+length_m = 5419
+width_m = 12.0     # MotoGP's circuit page
+zones = [
+    {after = 16, before = 1, opens_m = 125, kph = 192, closes_m = 142},
+    {after = 3, before = 4, opens_m = 86, kph = 264, closes_m = 91},
+    {after = 10, before = 12, opens_m = 106, kph = 184, closes_m = 165},
+    {after = 15, before = 16, opens_m = 108, kph = 230, closes_m = 49},
+]
+
+[153]  # Madring
+name = "Madring"
+length_m = 5414
+width_m = 12.0     # the circuit's own figure for most corners; 15 m on the main straight and at T1
+zones = [
+    {after = 22, before = 1, opens_m = 116, kph = 205, closes_m = 86},
+    {after = 3, before = 4, opens_m = 46, kph = 240, closes_m = 174},
+]
+corners = [
+    [1, 123, -212], [2, 100, -258], [3, -53, -233], [4, -339, 332], [5, -294, 544],
+    [6, -297, 600], [7, -398, 886], [8, -364, 929], [9, -394, 1033], [10, -388, 1199],
+    [11, -314, 1310], [12, -230, 1540], [13, -330, 1063], [14, -212, 960], [15, -147, 728],
+    [16, 45, 694], [17, 107, 716], [18, 241, 525], [19, 436, 493], [20, 517, 171],
+    [21, 661, 191], [22, 707, -102],
+]
+
+[10]  # Melbourne
+length_m = 5278
+zones = [
+    {after = 14, before = 1, opens_m = 75, kph = 197, closes_m = 58},
+    {after = 2, before = 3, opens_m = 125, kph = 233, closes_m = 47},
+    {after = 5, before = 6, opens_m = 114, kph = 236, closes_m = 38},
+    {after = 8, before = 9, opens_m = 113, kph = 293, closes_m = 40},
+    {after = 10, before = 11, opens_m = 74, kph = 228, closes_m = 26},
+]
+
+[65]  # Mexico City
+length_m = 4304
+zones = [
+    {after = 17, before = 1, opens_m = 162, kph = 262, closes_m = 98},
+    {after = 3, before = 4, opens_m = 144, kph = 219, closes_m = 49},
+    {after = 11, before = 12, opens_m = 68, kph = 224, closes_m = 55},
+]
+
+[151]  # Miami
+length_m = 5412
+width_m = 12.0     # placeholder
+zones = [
+    {after = 19, before = 1, opens_m = 103, kph = 277, closes_m = 69},
+    {after = 8, before = 11, opens_m = 170, kph = 236, closes_m = 91},
+    {after = 16, before = 17, opens_m = 107, kph = 180, closes_m = 97},
+]
+
+[22]  # Monaco
+length_m = 3337
+width_m = 10.0     # placeholder
+positions = {11299 = 11293}  # the race's positions stop after six and a half minutes; second practice's don't
+zones = []
+
+[23]  # Montreal
+length_m = 4361
+zones = [
+    {after = 14, before = 1, opens_m = 104, kph = 202, closes_m = 26},
+    {after = 7, before = 8, opens_m = 127, kph = 218, closes_m = 69},
+    {after = 9, before = 10, opens_m = 61, kph = 205, closes_m = 82},
+    {after = 11, before = 13, opens_m = 65, kph = 220, closes_m = 79},
+]
+
+[39]  # Monza
+length_m = 5793
+zones = [
+    {after = 11, before = 1, opens_m = 249, kph = 272, closes_m = 70},
+    {after = 3, before = 4, opens_m = 198, kph = 282, closes_m = 43},
+    {after = 7, before = 8, opens_m = 168, kph = 243, closes_m = 16},
+    {after = 10, before = 11, opens_m = 136, kph = 266, closes_m = 275},
+]
+
+[12]  # Sepang
+name = "Sepang"
+length_m = 5543
+zones = [
+    {after = 15, before = 1, opens_m = 152, kph = 163, closes_m = 170},
+    {after = 3, before = 4, opens_m = 118, kph = 268, closes_m = 82},
+    {after = 8, before = 9, opens_m = 82, kph = 211, closes_m = 96},
+    {after = 14, before = 15, opens_m = 86, kph = 160, closes_m = 84},
+]
+corners = [
+    [1, -494, -80], [2, -423, -87], [3, -434, 186], [4, 24, 386], [5, 136, 90],
+    [6, 340, 139], [7, 640, -106], [8, 607, -199], [9, 124, -270], [10, 218, -363],
+    [11, 167, -546], [12, -92, -375], [13, -286, -420], [14, -396, -311], [15, 469, -137],
+]
+
+[49]  # Shanghai
+length_m = 5451
+zones = [
+    {after = 16, before = 1, opens_m = 108, kph = 221, closes_m = 92},
+    {after = 4, before = 6, opens_m = 82, kph = 232, closes_m = 100},
+    {after = 10, before = 11, opens_m = 115, kph = 228, closes_m = 65},
+    {after = 13, before = 14, opens_m = 204, kph = 271, closes_m = 78},
+]
+
+[2]  # Silverstone
+length_m = 5891
+zones = [
+    {after = 18, before = 1, opens_m = 91, kph = 235, closes_m = 224},
+    {after = 5, before = 6, opens_m = 58, kph = 241, closes_m = 136},
+    {after = 7, before = 9, opens_m = 139, kph = 199, closes_m = 194},
+    {after = 14, before = 15, opens_m = 64, kph = 251, closes_m = 73},
+]
+
+[61]  # Singapore
+length_m = 4927
+width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
+zones = [
+    {after = 19, before = 1, opens_m = 53, kph = 230, closes_m = 17},
+    {after = 5, before = 7, opens_m = 92, kph = 193, closes_m = 78},
+    {after = 9, before = 10, opens_m = 112, kph = 195, closes_m = 60},
+    {after = 13, before = 14, opens_m = 133, kph = 193, closes_m = 107},
+    {after = 15, before = 16, opens_m = 119, kph = 262, closes_m = 66},
+]
+
+[7]  # Spa
+length_m = 7004
+zones = [
+    {after = 19, before = 1, opens_m = 180, kph = 216, closes_m = 83},
+    {after = 1, before = 2, opens_m = 141, kph = 203, closes_m = 178},
+    {after = 4, before = 5, opens_m = 59, kph = 297, closes_m = 60},
+    {after = 15, before = 16, opens_m = 141, kph = 274, closes_m = 215},
+    {after = 17, before = 18, opens_m = 99, kph = 276, closes_m = 72},
+]
+
+[46]  # Suzuka
+length_m = 5807
+zones = [
+    {after = 18, before = 1, opens_m = 43, kph = 243, closes_m = 192},
+    {after = 14, before = 15, opens_m = 150, kph = 215, closes_m = 206},
+]
+
+[70]  # Yas Marina
+length_m = 5281
+zones = [
+    {after = 16, before = 1, opens_m = 106, kph = 178, closes_m = 34},
+    {after = 3, before = 5, opens_m = 125, kph = 263, closes_m = 38},
+    {after = 5, before = 6, opens_m = 112, kph = 180, closes_m = 23},
+    {after = 7, before = 9, opens_m = 169, kph = 226, closes_m = 132},
+]
+
+[55]  # Zandvoort
+length_m = 4259
+zones = [
+    {after = 14, before = 1, opens_m = 130, kph = 279, closes_m = 100},
+    {after = 10, before = 11, opens_m = 116, kph = 168, closes_m = 79},
+]

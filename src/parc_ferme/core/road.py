@@ -1,5 +1,5 @@
 """Surveyed roads: where the tarmac is, how wide, how it slopes and how high, placed under the timing feed's line.
-How each was measured: docs/barcelona-road.md. Nothing here is fitted to lap data."""
+How each was measured: docs/barcelona-road.md and docs/circuits.md. Nothing here is fitted to lap data."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -8,19 +8,22 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
+from ..paths import road_path
 from .track import Track, _window, periodic_smooth
 
 MAX_GAP_M = 20.0  # a track point farther than this from the surveyed centreline is on another layout
 PARTS = ("road", "dips", "banking")
+MEASURED = {"road": "width_m", "dips": "height_m", "banking": "right_up"}
 
 
 def survey(circuit_key) -> pd.DataFrame:
     """The surveyed road, one row per station along its centreline in timing-feed metres: x_m, y_m, the width between
-    the white lines, the cross-slope (positive rising to the right) and the height."""
-    path = Path(__file__).with_name(f"road_{circuit_key}.csv")
-    if not path.exists():
-        raise ValueError(f"no road survey for circuit {circuit_key}")
-    return pd.read_csv(path)
+    the white lines, the cross-slope (positive rising to the right) and the height, the last two only where they were
+    measured. Barcelona's comes with the package; the others are read from the data folder."""
+    for path in (Path(__file__).with_name(f"road_{circuit_key}.csv"), road_path(circuit_key)):
+        if path.exists():
+            return pd.read_csv(path)
+    raise ValueError(f"no road survey for circuit {circuit_key}")
 
 
 def on_surveyed_road(track: Track, circuit_key, parts=PARTS) -> Track:
@@ -30,6 +33,8 @@ def on_surveyed_road(track: Track, circuit_key, parts=PARTS) -> Track:
     if not set(parts) <= set(PARTS):
         raise ValueError(f"a surveyed road has {PARTS}, not {tuple(parts)}")
     table = survey(circuit_key)
+    if missing := [p for p in parts if MEASURED[p] not in table]:
+        raise ValueError(f"no {' or '.join(missing)} in the survey of circuit {circuit_key}")
     centre = table[["x_m", "y_m"]].to_numpy()
     gap, i = cKDTree(centre).query(np.c_[track.x, track.y], k=2)
     if gap[:, 0].max() > MAX_GAP_M:

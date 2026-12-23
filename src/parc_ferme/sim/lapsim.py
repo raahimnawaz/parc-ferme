@@ -45,16 +45,19 @@ def straight_zones(line: Track, corner_s: dict[int, float], circuit, exit_m: flo
     """The straight-mode zones of an OpenF1 circuit: the corners each runs between, and its start and end along the
     line. A zone starts where the flaps are half open: `half_open_s` past the FIA's line, at the race field's speed
     there. Without the FIA's lines it starts `exit_m` past the first corner's apex, which was 4 to 138 m before them
-    at Barcelona. It ends `entry_m` before the next corner's apex."""
+    at Barcelona. It ends `entry_m` before the next corner's apex, or where the FIA's zone ends if that is earlier."""
     aero, numbers, out = rules()["active_aero"], sorted(corner_s), []
     lines = aero["lines"].get(str(circuit))
     for zone in aero["zones"][str(circuit)]:
         a, b = (numbers[-1], numbers[0]) if zone == ["start_finish"] else zone
-        start = corner_s[a] + exit_m
+        start, end = corner_s[a] + exit_m, corner_s[b] - entry_m
         if lines:
             at = lines[str(a)]
-            start = line.start_s + fia_to_lap(at["fia_m"], line.length, circuit) + aero["half_open_s"] * at["kph"] / 3.6
-        out.append((zone, start % line.length, (corner_s[b] - entry_m) % line.length))
+            opens = (corner_s[a] + at["opens_m"] if "opens_m" in at else
+                     line.start_s + fia_to_lap(at["fia_m"], line.length, circuit))
+            start = opens + aero["half_open_s"] * at["kph"] / 3.6
+            end = corner_s[b] - max(entry_m, at.get("closes_m", 0.0))
+        out.append((zone, start % line.length, end % line.length))
     return out
 
 

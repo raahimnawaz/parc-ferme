@@ -9,7 +9,7 @@ from . import jolpica, warmup
 from .core import track
 from .laps import reconcile_stints
 from .session import Session
-from .telemetry import lap_trace
+from .telemetry import lap_trace, moving_fixes
 
 SECTOR_TOL_S = 0.01
 DISTANCE_TOL = 0.02
@@ -42,7 +42,8 @@ def drivers(s: Session) -> Check:
 
 def lap_count(s: Session) -> Check:
     winner = s.session_result.sort_values("position").iloc[0]
-    laps_done = int(s.laps[s.laps.driver_number == winner.driver_number].lap_number.max())
+    timed = s.laps[s.laps.lap_duration.notna()]  # some races list the slowing-down lap too, without a time
+    laps_done = int(timed[timed.driver_number == winner.driver_number].lap_number.max())
     ok = laps_done == int(winner.number_of_laps)
     return Check("lap_count", ok,
                  f"winner #{winner.driver_number}: {laps_done} laps timed, {winner.number_of_laps} classified")
@@ -113,14 +114,14 @@ def lap_distances(s: Session, t: pd.DataFrame) -> pd.Series:
     return pd.Series(out, name="distance_m")
 
 
-def lap_distance(s: Session, t: pd.DataFrame) -> Check:
-    ref = s.circuit.centreline_length_m
+def lap_distance(s: Session, t: pd.DataFrame, line: track.Track) -> Check:
+    ref = line.length
     dist = lap_distances(s, t)
     rel = (dist - ref).abs() / ref
     ok = (rel <= DISTANCE_TOL).mean() >= 0.9
     return Check("lap_distance", ok,
                  f"speed integrated over each fastest lap: median {dist.median():.0f} m, "
-                 f"range {dist.min():.0f}–{dist.max():.0f} m, vs centreline {ref:.0f} m; "
+                 f"range {dist.min():.0f}–{dist.max():.0f} m, vs {ref:.0f} m along the driven line; "
                  f"{int((rel <= DISTANCE_TOL).sum())}/{len(rel)} within {100 * DISTANCE_TOL:.0f}%",
                  value=float(dist.median()))
 
@@ -156,12 +157,13 @@ def speed_scale(s: Session) -> Check:
                  f"(tolerance {100 * SPEED_SCALE_TOL:.0f}%)", value=scale)
 
 
-def layout(s: Session, t: pd.DataFrame) -> Check:
+def layout(s: Session, line: track.Track) -> Check:
     """Share of the raced layout that the centreline database matches. The rest (sections rebuilt since the
     survey) gets its widths from the database median, and its geometry from the timing feed."""
-    loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
-    ref, _ = track.driven_line(s.circuit.name, loc, t[t.green])
-    _, share = track.transfer_widths(ref, track.from_centreline("db", s.circuit.centreline))
+    if s.circuit.centreline is None:
+        return Check("centreline_matches_layout", False, "the centreline database doesn't have this circuit; one width "
+                     "is used all round", gating=False)
+    _, share = track.transfer_widths(line, track.from_centreline("db", s.circuit.centreline))
     return Check("centreline_matches_layout", share >= LAYOUT_SHARE,
                  f"centreline database matches {100 * share:.0f}% of the raced layout; geometry comes from the "
                  f"timing feed and unmatched widths from the database median", gating=False)
@@ -197,6 +199,7 @@ def warmups(t: pd.DataFrame) -> list[Check]:
 
 def run(s: Session) -> tuple[list[Check], pd.DataFrame]:
     t = warmup.laps(s)
+    line, _ = track.driven_line(s.circuit.name, moving_fixes(s.location), t[t.green])
     checks = [drivers(s), lap_count(s), sectors(s), *stints(s), pits(s), car_data_rate(s),
-              lap_distance(s, t), speed_scale(s), layout(s, t), results(s), *warmups(t)]
+              lap_distance(s, t, line), speed_scale(s), layout(s, line), results(s), *warmups(t)]
     return checks, t

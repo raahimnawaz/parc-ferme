@@ -30,9 +30,20 @@ def air_density(pressure_hpa: float, temperature_c: float, humidity_pct: float) 
     return (100 * pressure_hpa - p_v) / (R_DRY * t) + p_v / (R_VAPOUR * t)
 
 
+def _toml(name: str) -> dict:
+    return tomllib.loads(files("parc_ferme.core").joinpath(name).read_text())
+
+
 @cache
 def rules() -> dict:
-    return tomllib.loads(files("parc_ferme.core").joinpath("rules_2026.toml").read_text())
+    """The 2026 rules, with every circuit's lap length and straight-mode zones. `circuits` holds the circuit table
+    itself, by OpenF1 key."""
+    table = _toml("rules_2026.toml") | {"circuits": _toml("circuits_2026.toml")}
+    for key, circuit in table["circuits"].items():
+        table["fia_map"][key] = {"length_m": circuit["length_m"]}
+        table["active_aero"]["zones"][key] = [[z["after"], z["before"]] for z in circuit["zones"]]
+        table["active_aero"]["lines"][key] = {str(z["after"]): z for z in circuit["zones"]}
+    return table
 
 
 @dataclass(frozen=True)

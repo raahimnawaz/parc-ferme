@@ -1,6 +1,6 @@
 """Assemble the S1 track and S2 car for an ingested session, and run the simulated lap against a real one."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -59,7 +59,11 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
-    ref, matched = T.transfer_widths(ref, T.from_centreline("centreline database", s.circuit.centreline))
+    if s.circuit.centreline is None:
+        half = np.full(len(ref.s), rules()["circuits"][str(s.circuit.key)]["width_m"] / 2)
+        ref, matched = replace(ref, width_left=half, width_right=half), 0.0
+    else:
+        ref, matched = T.transfer_widths(ref, T.from_centreline("centreline database", s.circuit.centreline))
     if surveyed:
         ref = on_surveyed_road(ref, s.meta["circuit_key"], surveyed)
     c = s.circuit.corners

@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 OUTLIER_FACTOR = 1.07
+WET_TYRES = ("INTERMEDIATE", "WET")
 LAP_KEY = ["driver_number", "lap_number"]
 TIMING_COLUMNS = {"lap_duration": "lap_time", "duration_sector_1": "s1", "duration_sector_2": "s2",
                   "duration_sector_3": "s3"}
@@ -100,6 +101,7 @@ def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
     t["neutralised"] = t.neutralised_s.gt(0)
 
     clean = (t.lap_number > 1) & ~t.pit_in & ~t.pit_out & ~t.neutralised & t.lap_time.notna()
+    clean &= ~t.compound.isin(WET_TYRES)
     median = t[clean].groupby("driver_number").lap_time.transform("median")
     t["green"] = clean & (t.lap_time < OUTLIER_FACTOR * median.reindex(t.index))
     t["green"] = t["green"].fillna(False).astype(bool)
