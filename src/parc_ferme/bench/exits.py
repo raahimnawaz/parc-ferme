@@ -4,7 +4,8 @@ The battery's power around the lap and the driver's pedal are measured on the tr
 on drivers and final stints kept out. The grip is refitted to corner minimum speeds with every case, on the lines
 `bench.road` saved, so no case searches its own line.
 
-    battery   the MGU-K gives what the training laps show at each place, instead of 350 kW wherever the car is slow
+    battery   the MGU-K spends what the training laps show at each place, instead of 350 kW wherever the car is slow,
+              and recovers up to 350 kW of electrical power, as FIA C5.2.7 allows, not 350 kW at the wheels
     pedal     the driver feeds the power in (`sim.pedal`)
     losses    gears, spinning parts and tyre losses (`sim.drivetrain`)
     axle      the rear axle's own traction limit
@@ -35,7 +36,7 @@ from ..session import Session
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
 from ..sim.drivetrain import Drivetrain, engine_w, gear_at, tyre_drag
-from ..sim.lapsim import VMAX, RaceLoads, RearAxle, road_press, simulate
+from ..sim.lapsim import VMAX, BrakingModel, RaceLoads, RearAxle, road_press, simulate
 from ..telemetry import placed_samples
 from .road import SEEDS
 from .slices import from_apex
@@ -49,31 +50,38 @@ FLAT_OUT, SLOWEST_MS = 99.0, 25.0
 GEARS = "McLaren"  # one team's gears stand for the field's
 
 
-def battery_kw(v, a, k, grade, rise, car, train):
+def battery_kw(v, a, k, grade, rise, wings, car, train):
     """MGU-K power [kW] that explains the acceleration `a` of a car at full pedal and speed `v` [m/s], on a path of
-    curvature `k`, with the combustion engine at its limit. Negative means it charges."""
+    curvature `k`, with the combustion engine at its limit and the wings open where `wings`. Negative means it
+    charges."""
     rear, out = RearAxle(), np.empty(len(v))
+    cda, cla = car.aero(np.asarray(wings))
     for i, vv in enumerate(v):
         air = 0.5 * car.rho * vv * vv
-        load = car.mass * G + air * (car.cla_corner + road_press(car.mass, rise[i], car.rho))
-        resist = air * car.cda_corner + car.mass * G * grade[i] + tyre_drag(vv, car.mass, abs(k[i]), load, train)
+        load = car.mass * G + air * (cla[i] + road_press(car.mass, rise[i], car.rho))
+        resist = air * cda[i] + car.mass * G * grade[i] + tyre_drag(vv, car.mass, abs(k[i]), load, train)
         g = gear_at(vv, train)
         force = (car.mass + train.front_kg) * a[i] + resist
-        slip = force / (train.slip * (rear.weight * car.mass * G + rear.aero * air * car.cla_corner))
+        slip = force / (train.slip * (rear.weight * car.mass * G + rear.aero * air * cla[i]))
         push = force * (1 + slip) + (train.rear_kg + train.engine_kgm2 * train.rad_per_m[g] ** 2) * a[i]
         out[i] = (push * vv / train.gearbox - engine_w(vv, g, car.ice_w, train)) / train.motor / 1e3
     return out
 
 
-def battery_map(samples, reference, car, train):
-    """Lap fractions and the share of the MGU-K's limit the field uses there at full pedal. Places without enough
-    full-pedal samples are filled from their neighbours."""
-    w = samples[(samples.throttle >= FLAT_OUT) & samples.a.notna() & samples.f.notna() & (samples.v > SLOWEST_MS)]
+def battery_map(samples, reference, wings, car, train):
+    """Lap fractions and the share of the MGU-K's limit the field uses there at full pedal, with the wings open along
+    the reference where `wings`. A sample counts only between two others at full pedal, because its acceleration spans
+    them. Places without enough samples are filled from their neighbours."""
+    flat = samples.throttle >= FLAT_OUT
+    laps = flat.groupby([samples.driver_number, samples.lap_number])
+    inside = laps.shift(1, fill_value=False) & laps.shift(-1, fill_value=False)
+    w = samples[flat & inside & samples.a.notna() & samples.f.notna() & (samples.v > SLOWEST_MS)]
     f = reference.lap_distance(reference.s) / reference.length
     order = np.argsort(f)
     k = T.periodic_smooth(reference.kappa, T._window(reference.ds, 20.0))
     k, grade, rise = (np.interp(w.f, f[order], y[order], period=1) for y in (k, reference.grade(), reference.rise()))
-    kw = pd.Series(battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, car, train))
+    wide = np.interp(w.f, f[order], wings[order].astype(float), period=1) > 0.5
+    kw = pd.Series(battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, wide, car, train))
     n = round(reference.length / BIN_M)
     found = kw.groupby((w.f.to_numpy() * n).astype(int) % n).agg(["median", "size"]).query(f"size >= {MIN_SAMPLES}")
     share = np.interp(np.arange(n), found.index, found["median"] / (car.mguk_w / 1e3), period=n)
@@ -92,8 +100,8 @@ def options(parts, line, car, reference, law, power, train):
     if "battery" in parts:
         s, _ = Registration.identity().project(reference, line.x, line.y)
         share = np.interp(reference.lap_distance(s) / reference.length, *power, period=1)
-        out |= {"v_star": VMAX, "loads": RaceLoads(np.full(len(line.s), car.mass), rear_recovery=False,
-                                                   limit_deploy=False, deploy_map=share)}
+        out |= {"v_star": VMAX, "braking_model": BrakingModel(dc_cap=True), "loads": RaceLoads(
+            np.full(len(line.s), car.mass), rear_recovery=False, limit_deploy=False, deploy_map=share)}
     return out
 
 
@@ -108,11 +116,12 @@ def draw(out: Path, seed: int):
     keys = laps.loc[laps.split.eq("train"), ["driver_number", "lap_number"]]
     law = pedal.law(pedal.exits(session.car_data, session.laps.merge(keys)))
     train = Drivetrain.team(GEARS, session.meta["date_start"])
-    power = battery_map(seen, reference, field.car, train)
     limits = field.car.rules
     open_store = limits | {"power_unit": limits["power_unit"] | {"energy_store_mj": np.inf}}
     target = fit.field.corners.set_index("corner").real_kph / 3.6
     at, _ = Registration.identity().project(line, reference.x, reference.y)
+    wings = np.interp(at, line.s, model.zones.astype(float), period=line.length) > 0.5
+    power = battery_map(seen, reference, wings, field.car, train)
     f = reference.lap_distance(reference.s) / reference.length
     order, rows = np.argsort(f), []
     for case, parts in CASES.items():
