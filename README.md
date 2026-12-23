@@ -27,7 +27,7 @@ estimate to a different circuit. The full S10 comparison remains open.
 | S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [11.5 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.5–2.0 and 0.5–2.5 points, including the uncertainty in the field car's downforce. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
-| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag |
+| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag, and most [read too low](docs/limits.md#s4-reads-drag-too-low). The field's is [0.98 m²](docs/straight-mode-drag.md) |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
@@ -52,10 +52,15 @@ leave loose. Across eight line-search draws no team's fast-corner figure moved b
 **Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.03 ± 0.17 s a lap.
 Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap.
 
-**Drag.** It can't be measured from 2026 straights at Barcelona. Full-throttle acceleration falls from 7.4 to
-2.3 m/s² between 250 and 295 km/h as teams cut deployment, and that trades off against drag one for one. Linking the
-battery from lap to lap, bounding drag above the MGU-K's 345 km/h cutoff and comparing cars with the same engine
-were each tried, and none resolved it. Teammates' estimates disagree more than those of teams sharing an engine do.
+**Drag.** With the wings open the field's drag area is 0.98 m² if the engine makes 400 kW. It is read at the moments
+when a car's battery is switched off or at the FIA's limit, where its power is known, and 20 circuits together give
+0.97 m² ([how](docs/straight-mode-drag.md)). Laps can't give the engine's power, and every 10 kW moves the answer by
+0.026 m².
+Each car's own drag isn't resolved. At Barcelona full-throttle acceleration falls from 7.4 to 2.3 m/s² between 250 and
+295 km/h as teams cut deployment, and that trades off against drag one for one. Linking the battery from lap to lap,
+bounding drag above the MGU-K's 345 km/h cutoff and comparing cars with the same engine were each tried. The per-car
+estimates that came out [read too low](docs/limits.md#s4-reads-drag-too-low), and teammates' disagree more than those of
+teams sharing an engine do.
 
 **Tyres.** Each forecast is made at the pit stop from data available by then, and predicts 20 race laps.
 

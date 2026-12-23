@@ -81,8 +81,9 @@ straight-mode drag off a simulated car that has them (0.152–0.165 m² across t
 
 ## Before the losses go on by default
 
-1. **Refit drag.** With the losses on and today's 0.80 m² of straight-mode drag, the car reaches 310 km/h against a real
-   332. About 0.54 m² brings it back, for a lap near 79.6 s before the pedal. S9's reference car already uses 0.50 m².
+1. **Switch the drag and the battery's use with them.** The losses go with [0.98 m² of straight-mode drag](straight-mode-drag.md).
+   With the default battery use the car then reaches only 296 km/h before Turn 1, against a real 333, because that lap stops
+   using the battery before the straight ends. Spending it [as real cars do](barcelona-exits.md) gives 332.
 2. **Refit grip and downforce**, then rerun the benches and the Barcelona backtests.
 3. **Share one set of losses with S9**, which has its own in `sim/energy_attribution.py`. Over this lap the two agree on
    the spinning parts to 0.01 s.

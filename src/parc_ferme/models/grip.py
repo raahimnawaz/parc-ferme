@@ -336,12 +336,13 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     parts of the surveyed road the field car is fitted and searched on, and `driving` the measured way it is driven
     (`circuit_model`); the comparison between teams doesn't use either."""
     from ..core.car import air_density
+    from ..sim.drivetrain import DRAG
     from ..sim.model import circuit_model
     from ..telemetry import placed_samples
 
     wx = s.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
-    car = Car(fuel_kg=FUEL_AVG_KG, rho=rho)
+    car = Car(fuel_kg=FUEL_AVG_KG, rho=rho, **({} if driving is None else DRAG))
     shape = circuit_model(s, None, laps, surveyed=surveyed, driving=driving)
     samples = placed_samples(s.car_data, s.location, laps[laps.green], shape.reference)
     # Windows sit on the field's apex, real and simulated alike. Corners without one stay out of the fit.

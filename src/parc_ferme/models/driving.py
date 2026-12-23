@@ -17,7 +17,7 @@ import pandas as pd
 from ..core import track as T
 from ..core.car import Car, G, air_density
 from ..core.track import Registration
-from ..sim.drivetrain import Drivetrain, engine_w, gear_at, tyre_drag
+from ..sim.drivetrain import DRAG, Drivetrain, engine_w, gear_at, tyre_drag
 from ..sim.lapsim import VMAX, BrakingModel, RaceLoads, RearAxle, road_press
 from ..sim.pedal import Pedal
 from ..telemetry import placed_samples
@@ -90,10 +90,11 @@ def battery_map(samples, reference, wings, car, train):
     k = T.periodic_smooth(reference.kappa, T._window(reference.ds, 20.0))
     k, grade, rise = (np.interp(w.f, f[order], y[order], period=1) for y in (k, reference.grade(), reference.rise()))
     wide = np.interp(w.f, f[order], wings[order].astype(float), period=1) > 0.5
-    kw = pd.Series(battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, wide, car, train))
+    power = pd.DataFrame({"v": w.v, "kw": battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, wide, car, train)})
     n = round(reference.length / BIN_M)
-    found = kw.groupby((w.f.to_numpy() * n).astype(int) % n).agg(["median", "size"]).query(f"size >= {MIN_SAMPLES}")
-    share = np.interp(np.arange(n), found.index, found["median"] / (car.mguk_w / 1e3), period=n)
+    here = power.groupby((w.f.to_numpy() * n).astype(int) % n)
+    found = here.median()[here.size() >= MIN_SAMPLES]
+    share = np.interp(np.arange(n), found.index, 1e3 * found.kw / np.maximum(car.mguk_limit_w(found.v), 1.0), period=n)
     return (np.arange(n) + 0.5) / n, share.clip(0, 1)
 
 
@@ -104,7 +105,7 @@ def measure(session, laps, surveyed=()) -> Driving:
 
     model, wx = circuit_model(session, None, laps, surveyed=surveyed), session.weather
     reference, line = model.reference, model.line
-    car = Car(fuel_kg=grip.FUEL_AVG_KG,
+    car = Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG,
               rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
     samples = placed_samples(session.car_data, session.location, laps, reference, max_location_gap_s=MAX_GAP_S)
     at, _ = Registration.identity().project(line, reference.x, reference.y)
