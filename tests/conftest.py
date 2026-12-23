@@ -4,12 +4,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from parc_ferme.bench.fake import render
+from parc_ferme.bench.fake import GEARING, render
 from parc_ferme.bench.grip import rounded_rectangle
-from parc_ferme.core.car import Car, Gearing
+from parc_ferme.core.car import Car
 from parc_ferme.sim.lapsim import simulate
 
-GEARING = Gearing((40.0, 52.0, 63.0, 72.0, 81.0, 90.0, 98.0, 106.0), 11500.0)
 INTERVALS = np.array([0.20, 0.22, 0.24, 0.26, 0.28, 0.30])
 SECTOR_ENDS = (0.3, 0.7)
 CARS = {"AAA": 1.50, "BBB": 1.48, "CCC": 1.46}

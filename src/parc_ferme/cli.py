@@ -5,7 +5,7 @@ import sys
 from . import checks, warmup
 from .circuit import load_circuit
 from .openf1 import fetch_session
-from .paths import REPORTS, SITE
+from .paths import DATA, REPORTS, SITE
 from .session import Session
 
 
@@ -277,6 +277,39 @@ def grip(args) -> int:
           f"speed rms {res.summary['speed_rms_kph']:.1f} km/h, lap {res.summary['sim_lap_s']:.2f} s "
           f"vs {res.summary['real_lap_s']:.2f} s")
     print(f"report: {out}")
+    return 0
+
+
+def with_car_data(session_keys) -> list[int]:
+    return session_keys or sorted(int(p.parent.name) for p in (DATA / "sessions").glob("*/car_data.parquet"))
+
+
+def shifts(args) -> int:
+    from .models import shifts as model
+    from .sim.drivetrain import TEAMS_FILE
+
+    keys = with_car_data(args.session_keys)
+    ratios, found = model.season(keys)
+    d = found[found.gear.between(3, 7)]
+    parts = model.split(d[d.change], model.mean_push(d[~d.change])[0])
+    print(f"{len(keys)} sessions, {len(d[d.change]):,} changes up")
+    print(model.by_team(found).round(1).to_string())
+    print(f"All teams together: engine inertia {parts.engine_kgm2:.3f} kg m^2, drive lost {1000 * parts.lost_s:.1f} ms")
+    if args.save:
+        TEAMS_FILE.write_text(model.to_toml(model.cars(ratios, found)))
+        print(TEAMS_FILE)
+    return 0
+
+
+def pedal(args) -> int:
+    from .models import pedal as model
+
+    found = model.season(with_car_data(args.session_keys))
+    if found.empty:
+        print("no dry race or qualifying session among these")
+        return 1
+    print("pedal = start + per_ms x slowest speed [m/s] + per_s x seconds since")
+    print(model.by_circuit(found).round(4).to_string())
     return 0
 
 
@@ -666,6 +699,15 @@ def main(argv=None) -> int:
     phase_test.add_argument("--bench-races", type=int, default=100, help="races per calibration and audit split")
     phase_test.add_argument("--workers", type=int, default=1, help="stops evaluated in parallel processes")
     phase_test.set_defaults(func=tyre_phase_backtest)
+
+    gears = sub.add_parser("shifts", help="measure each team's gear ratios and what its upshifts give or cost")
+    gears.add_argument("session_keys", type=int, nargs="*", help="every ingested session when none is named")
+    gears.add_argument("--save", action="store_true", help="write the table the lap model reads")
+    gears.set_defaults(func=shifts)
+
+    foot = sub.add_parser("pedal", help="measure how drivers bring the power back after a corner, by circuit")
+    foot.add_argument("session_keys", type=int, nargs="*", help="every ingested session when none is named")
+    foot.set_defaults(func=pedal)
 
     pe = sub.add_parser("energy", help="S4: conditional wheel power on each driver's fastest green lap")
     pe.add_argument("session_key", type=int)

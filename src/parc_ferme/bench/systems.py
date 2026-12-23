@@ -5,16 +5,15 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from ..core.car import G, Gearing
+from ..core.car import G
 from ..debrief import channels, systems
 from ..models import loads, state
 from ..sim.lapsim import RaceLoads, simulate
-from .fake import render
+from .fake import GEARING, render
 
 TOLERANCES = {"cornering": {"median": 3, "p95": 6}, "braking": {"median": 5, "p95": 10},
               "wheel_energy": {"median": 5, "max": 10}, "peak_heat": {"max": 10},
               "deposited": {"max": 5}, "mean_heat": {"max": 5}}
-GEARING = Gearing((40., 52., 63., 72., 81., 90., 98., 106.), 11500.)
 
 
 def _report(errors, names, hits=None):

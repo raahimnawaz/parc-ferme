@@ -1,0 +1,143 @@
+from dataclasses import replace
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from parc_ferme.bench.fake import GEARING
+from parc_ferme.core import track as T
+from parc_ferme.core.car import Car
+from parc_ferme.models import pedal as pedal_model
+from parc_ferme.models.pedal import exits, law
+from parc_ferme.sim.drivetrain import Drivetrain
+from parc_ferme.sim.lapsim import VMAX, simulate
+from parc_ferme.sim.pedal import Pedal
+
+TRAIN = Drivetrain.of(GEARING)
+GRIPPY = replace(Car(), mu=2.2)  # the tyres allow full power sooner than these drivers ask for it
+SLOW_FOOT = Pedal(start=0.05, per_ms=0.005, per_s=0.30)
+
+
+def hairpins(length=250.0, straight=1200.0, ds=2.0):
+    """Two half turns joined by straights. Each turn tightens to its middle and opens again over `length` metres."""
+    s = np.arange(0, straight + length, ds / 4)
+    bend = np.where(s < straight, 0.0, np.pi / length * (1 - np.cos(2 * np.pi * (s - straight) / length)))
+    heading = np.cumsum(np.r_[bend, bend]) * ds / 4
+    x, y = np.cumsum(np.cos(heading)) * ds / 4, np.cumsum(np.sin(heading)) * ds / 4
+    return T.build("hairpins", x[::4], y[::4], ds=ds)
+
+
+@pytest.fixture(scope="module")
+def track():
+    return hairpins()
+
+
+def drive(track, pedal=None, train=None, zones=None):
+    zones = np.zeros(len(track.s), bool) if zones is None else zones
+    return simulate(track, GRIPPY, zones, VMAX, train=train, pedal=pedal)
+
+
+def slowest_points(lap):
+    v = lap.trace.v_kph.to_numpy()
+    before, after = np.roll(v, 1), np.roll(v, -1)
+    return np.flatnonzero((v <= before) & (v < after) & (np.roll(v, 60) > v + 30))
+
+
+@pytest.mark.parametrize("train", [None, TRAIN], ids=["default car", "drivetrain"])
+def test_a_driver_who_is_flat_out_at_once_drives_the_same_lap(track, train):
+    plain, instant = drive(track, train=train), drive(track, Pedal(1.0, 0.0, 0.0), train)
+    assert np.array_equal(plain.trace.v_kph, instant.trace.v_kph)
+
+
+@pytest.mark.parametrize("train", [None, TRAIN], ids=["default car", "drivetrain"])
+def test_the_pedal_comes_in_at_the_drivers_rate_from_the_slowest_point(track, train):
+    lap = drive(track, SLOW_FOOT, train)
+    corners = slowest_points(lap)
+    assert len(corners) == 2
+    for i in corners:
+        out = lap.trace.iloc[i:i + 90]
+        since = (out.t - out.t.iloc[0]).to_numpy()
+        allowed = SLOW_FOOT.start + SLOW_FOOT.per_ms * out.v_kph.iloc[0] / 3.6 + SLOW_FOOT.per_s * since
+        pressed = out.throttle.to_numpy() / 100
+        steady = np.gradient(pressed) < 0.05  # an upshift's lost drive shows as a one-sample spike
+        assert (pressed <= np.minimum(allowed, 1) + 0.015)[steady].all()
+        foot_limits = steady & (since > 1.2) & (allowed < 1)  # before that the tyres allow less than the foot asks for
+        assert np.abs(pressed - allowed)[foot_limits].max() < 0.015
+
+
+def test_a_slower_foot_costs_time_but_no_corner_speed(track):
+    laps = [drive(track, pedal, TRAIN) for pedal in (None, SLOW_FOOT, SLOW_FOOT._replace(per_s=0.15))]
+    times = [lap.lap_time for lap in laps]
+    assert times[0] + 0.05 < times[1] < times[2] - 0.05
+    assert np.ptp([lap.trace.v_kph.min() for lap in laps]) < 1e-6
+
+
+def test_a_foot_too_slow_to_hold_the_speed_never_strands_the_car(track):
+    plain, lap = drive(track, train=TRAIN), drive(track, Pedal(0.0, 0.0, 0.1), TRAIN)
+    assert lap.trace.v_kph.min() == pytest.approx(plain.trace.v_kph.min(), abs=1e-6)
+    assert lap.lap_time < 1.5 * plain.lap_time
+
+
+def test_running_out_of_power_on_a_straight_is_not_a_lift():
+    """The wings close halfway down a long straight, so the car slows at full power with its driver still flat out."""
+    track = hairpins(straight=3000.0)
+    lap_m = track.s % (track.length / 2)
+    plain, lap = (drive(track, pedal, TRAIN, zones=lap_m < 1700) for pedal in (None, SLOW_FOOT))
+    v = plain.trace.v_kph.to_numpy()
+    fading = (np.roll(v, -1) < v) & (plain.trace.throttle > 99).to_numpy()
+    assert fading.sum() > 50
+    assert lap.trace.throttle[fading].min() > 99
+
+
+FOOT = Pedal(start=0.02, per_ms=0.010, per_s=0.30)
+LAP_S = 60.0
+
+
+def driven(samples=9000):
+    """Laps of three corners by a driver with FOOT, flat out in between, sampled and rounded as the feed does it."""
+    rng, begins = np.random.default_rng(4), pd.Timestamp("2026-06-14 13:00", tz="UTC")
+    corners = {15.0: 80.0, 35.0: 140.0, 52.0: 220.0}  # when each corner is slowest, and its speed [km/h]
+    t = np.cumsum(rng.choice([0.2, 0.24, 0.28, 0.3], samples))
+    speed, pedal = np.full(len(t), 310.0), np.ones(len(t))
+    for at, slowest in corners.items():
+        since = t % LAP_S - at
+        near = np.abs(since) < 7
+        speed[near] = np.minimum(speed, slowest + np.where(since < 0, -100 * since, 35 * since))[near]
+        pedal[(since > -3) & (since < 0)] = 0
+        pressed = FOOT.start + FOOT.per_ms * slowest / 3.6 + FOOT.per_s * since + rng.normal(0, 0.05, len(t))
+        pedal[(since >= 0) & near] = np.clip(pressed, 0, 1)[(since >= 0) & near]
+    n = int(t[-1] // LAP_S)
+    car_data = pd.DataFrame({"driver_number": 1, "date": begins + pd.to_timedelta(t, unit="s"),
+                             "speed": np.rint(speed).astype(int), "throttle": np.rint(100 * pedal).astype(int)})
+    laps = pd.DataFrame({"driver_number": 1, "date_start": begins + pd.to_timedelta(LAP_S * np.arange(n), unit="s"),
+                         "lap_duration": LAP_S})
+    return car_data, laps
+
+
+def test_the_law_is_read_back_from_a_driver_with_a_known_foot():
+    car_data, laps = driven()
+    found = exits(car_data, laps)
+    assert found.exit.nunique() > 2.5 * len(laps)
+    read = law(found)
+    for kph in (80, 140, 220):
+        assert read.start + read.per_ms * kph / 3.6 == pytest.approx(FOOT.start + FOOT.per_ms * kph / 3.6, abs=0.04)
+    assert read.per_s == pytest.approx(FOOT.per_s, abs=0.02)
+
+
+@pytest.mark.parametrize("kind, rain, used", [("Race", 0, True), ("Race", 1, False), ("Practice 1", 0, False)])
+def test_only_push_laps_of_dry_races_and_qualifying_are_measured(monkeypatch, kind, rain, used):
+    car_data, laps = driven(1500)
+    laps.loc[2, "lap_duration"] = 1.1 * LAP_S  # an in-lap, say
+    session = SimpleNamespace(meta={"session_name": kind, "circuit_short_name": "Somewhere"}, car_data=car_data,
+                              laps=laps, weather=pd.DataFrame({"rainfall": [0, rain]}))
+    monkeypatch.setattr(pedal_model, "Session", lambda key: session)
+    found = pedal_model.measure(1)
+    if not used:
+        assert found.empty
+        return
+    into = (car_data.date.iloc[found.exit.unique()] - laps.date_start[0]).dt.total_seconds() // LAP_S
+    assert 2 not in set(into) and {1, 3} <= set(into)
+    table = pedal_model.by_circuit(found)
+    assert list(table.index) == [("Race", "Somewhere")]
+    assert table.per_s.iloc[0] == law(found).per_s and table.exits.iloc[0] == found.exit.nunique()

@@ -6,15 +6,14 @@ import pandas as pd
 import pytest
 
 from parc_ferme.bench import braking_split, energy_split, speed_profiles
-from parc_ferme.bench.fake import render
+from parc_ferme.bench.fake import GEARING, render
 from parc_ferme.bench.grip import rounded_rectangle
-from parc_ferme.core.car import Car, Gearing
+from parc_ferme.core.car import Car
 from parc_ferme.models.state import MAX_GAP_S
 from parc_ferme.sim.barcelona import RACE_FACTORS, BarcelonaCalibration, BarcelonaPath
 from parc_ferme.sim.lapsim import simulate
 from parc_ferme.telemetry import placed_samples
 
-GEARING = Gearing((40.0, 52.0, 63.0, 72.0, 81.0, 90.0, 98.0, 106.0), 11500.0)
 INTERVALS = np.array([0.20, 0.22, 0.24, 0.26, 0.28, 0.30])
 START = pd.Timestamp("2026-05-31 13:00", tz="UTC")
 GRID = np.arange(300., 1500., 5.)
