@@ -10,14 +10,14 @@ The reference is a representative field car with 35 kg of fuel, tyres eight laps
 
 | Spatial grid | Energy-optimal | Speed-gated | Lap gain | Energy deployed and recovered by optimum |
 |---|---:|---:|---:|---:|
-| 24 m | 83.725 s | 84.352 s | 0.626 s | 6.51 MJ |
-| 12 m | 83.535 s | 84.200 s | 0.665 s | 6.70 MJ |
+| 24 m | 83.830 s | 84.463 s | 0.633 s | 6.44 MJ |
+| 12 m | 83.631 s | 84.260 s | 0.629 s | 6.63 MJ |
 
-The speed-gated comparator optimises charging and braking on the same mesh and limits positive electrical power to the places selected by the QSS deployment threshold. The energy-optimal version can deploy anywhere the tyre, power and store limits permit. The solve first relaxes the motor direction, then locks each interval to drive or recovery and solves again. IPOPT finds a local solution. The two meshes agree within about 0.2 s on lap time and 0.2 MJ on energy. Before S1 the gains were 0.275 s and 0.335 s; on the S1 track the speed rule deploys 4.86 MJ against the optimum's 6.51 MJ and gives up more of the lap.
+The speed-gated comparator optimises charging and braking on the same mesh and limits positive electrical power to the places selected by the QSS deployment threshold. The energy-optimal version can deploy anywhere the tyre, power and store limits permit. The solve first relaxes the motor direction, then locks each interval to drive or recovery and solves again. IPOPT finds a local solution. The two meshes agree within about 0.2 s on lap time and 0.2 MJ on energy. Before S1 the gains were 0.275 s and 0.335 s; on the S1 track the speed rule deploys 4.78 MJ against the optimum's 6.44 MJ and gives up more of the lap.
 
 ## Fuel and tyre wear
 
-The optimal lap holds mass and tyre grip constant within each scenario. On the 24 m grid the lap took 83.381 s with 15 kg of fuel and 84.055 s with 55 kg. Holding fuel at 35 kg gave 82.802 s on a two-lap set and 85.299 s on an 18-lap set. The race replay starts from an assumed 70 kg, burns 0.976 kg per lap, and can decrease mass within the lap. Its fitted field grip-loss coefficient is 0.00342 per lap in log grip before the fitted age weighting. The inverse window replay uses the fuel estimate for the actual race lap. The policy grid holds fuel and tyre age common across cars to isolate the two quantities under study. Matching also controls tyre compound, age and traffic exposure. S6 separately fits wear by compound, car and stint.
+The optimal lap holds mass and tyre grip constant within each scenario. On the 24 m grid the lap took 83.485 s with 15 kg of fuel and 84.162 s with 55 kg. Holding fuel at 35 kg gave 82.919 s on a two-lap set and 85.395 s on an 18-lap set. The race replay starts from an assumed 70 kg, burns 0.976 kg per lap, and can decrease mass within the lap. Its fitted field grip-loss coefficient is 0.00342 per lap in log grip before the fitted age weighting. The inverse window replay uses the fuel estimate for the actual race lap. The policy grid holds fuel and tyre age common across cars to isolate the two quantities under study. Matching also controls tyre compound, age and traffic exposure. S6 separately fits wear by compound, car and stint.
 
 ## Held-out predictions
 
@@ -27,13 +27,13 @@ The window replay starts at measured position and speed, integrates the local gr
 
 | Held-out exit speed, mean absolute error | 24 m grid | 12 m grid |
 |---|---:|---:|
-| Common drag and budget | 4.569 km/h | 4.462 km/h |
-| Individual drag | 4.517 km/h | 4.404 km/h |
-| Individual deployment | 4.519 km/h | 4.408 km/h |
-| Both | 4.531 km/h | 4.424 km/h |
-| Local speed history | 2.006 km/h | 2.006 km/h |
+| Common drag and budget | 4.629 km/h | 4.507 km/h |
+| Individual drag | 4.570 km/h | 4.456 km/h |
+| Individual deployment | 4.573 km/h | 4.447 km/h |
+| Both | 4.547 km/h | 4.464 km/h |
+| Local speed history | 2.004 km/h | 2.004 km/h |
 
-On 133 matched driver-laps, predicting equal straight times gave a 0.244 s mean absolute error. Fitting deployment and drag gave 0.240 s at 24 m spacing and 0.226 s at 12 m. Relative to equal times, squared error fell 1.4% on the first grid and 15.5% on the second. No car sits at the edge of the drag grid. On the 24 m grid 17 of 21 cars are fitted 1.10 m² and the 6 MJ budget; Albon, Gasly and Hülkenberg get 0.65 m² and 2 MJ, and Alonso 0.95 m² and 4 MJ. On the 12 m grid 17 cars are fitted 1.10 m²: Pérez moves up to 1.25 m² and Albon joins the majority. On the coarser grid the battery and drag terms cancel to within 0.11 s for every car: +0.93 and −0.81 s for Hülkenberg, whose measured gap is +0.09 s. The individual drag and deployment shares remain unresolved. Before S1 the two fits gave 0.247 s and 0.249 s against 0.239 s for equal times on 133 laps.
+On 133 matched driver-laps, predicting equal straight times gave a 0.244 s mean absolute error. Fitting deployment and drag gave 0.245 s at 24 m spacing and 0.239 s at 12 m. Relative to equal times, squared error fell 0.1% on the first grid and 2.2% on the second. No car sits at the edge of the drag grid. On the 24 m grid 16 of 21 cars are fitted 1.10 m² and the 6 MJ budget; Albon, Colapinto, Gasly and Hülkenberg get 0.65 m² and 2 MJ, and Alonso 0.95 m² and 4 MJ. On the 12 m grid 17 cars are fitted 1.10 m²: Colapinto joins the majority. On the coarser grid the battery and drag terms cancel to within 0.10 s for every car: +0.45 and −0.39 s for Hülkenberg, whose measured gap is +0.08 s. The individual drag and deployment shares remain unresolved. Before S1 the two fits gave 0.247 s and 0.249 s against 0.239 s for equal times on 133 laps.
 
 ## Every Barcelona entry
 
@@ -41,28 +41,28 @@ Negative means faster. The observed column is the sum of four independently time
 
 | Team | Driver | Matched laps | Measured | Battery 24 m | Drag 24 m | Remainder 24 m | Battery 12 m | Drag 12 m | Remainder 12 m |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Alpine | COL | 7 | +0.024 | -0.147 | +0.129 | +0.042 | -0.134 | +0.115 | +0.042 |
-| Alpine | GAS | 7 | +0.034 | +0.860 | -0.755 | -0.071 | +0.938 | -0.828 | -0.076 |
-| Aston Martin | ALO | 3 | +1.077 | +0.303 | -0.256 | +1.030 | +0.324 | -0.251 | +1.003 |
+| Alpine | COL | 7 | +0.024 | +0.755 | -0.664 | -0.067 | -0.146 | +0.129 | +0.041 |
+| Alpine | GAS | 7 | +0.034 | +0.833 | -0.732 | -0.067 | +0.855 | -0.753 | -0.068 |
+| Aston Martin | ALO | 3 | +1.077 | +0.276 | -0.256 | +1.057 | +0.313 | -0.248 | +1.012 |
 | Aston Martin | STR | 0 | — | — | — | — | — | — | — |
-| Audi | BOR | 8 | +0.071 | -0.077 | +0.068 | +0.080 | -0.078 | +0.038 | +0.110 |
-| Audi | HUL | 2 | +0.085 | +0.926 | -0.813 | -0.028 | +0.935 | -0.808 | -0.042 |
+| Audi | BOR | 8 | +0.071 | -0.097 | +0.085 | +0.082 | -0.077 | +0.068 | +0.080 |
+| Audi | HUL | 2 | +0.085 | +0.449 | -0.394 | +0.031 | +0.921 | -0.811 | -0.025 |
 | Cadillac | BOT | 3 | +0.432 | +0.000 | +0.000 | +0.432 | +0.000 | +0.000 | +0.432 |
-| Cadillac | PER | 10 | +0.392 | -0.093 | +0.081 | +0.403 | -0.049 | +0.274 | +0.167 |
-| Ferrari | HAM | 6 | +0.045 | +0.000 | +0.000 | +0.045 | +0.000 | -0.013 | +0.058 |
-| Ferrari | LEC | 9 | -0.126 | -0.236 | +0.207 | -0.096 | -0.205 | +0.175 | -0.096 |
-| Haas F1 Team | BEA | 7 | +0.039 | -0.283 | +0.248 | +0.074 | -0.286 | +0.246 | +0.080 |
-| Haas F1 Team | OCO | 6 | +0.002 | -0.019 | +0.017 | +0.004 | +0.000 | -0.099 | +0.101 |
-| McLaren | NOR | 7 | -0.283 | -0.217 | +0.191 | -0.257 | -0.200 | +0.140 | -0.223 |
-| McLaren | PIA | 7 | +0.025 | -0.085 | +0.075 | +0.036 | -0.067 | +0.058 | +0.034 |
-| Mercedes | ANT | 5 | -0.109 | -0.206 | +0.181 | -0.083 | +0.000 | +0.000 | -0.109 |
-| Mercedes | RUS | 7 | -0.151 | +0.000 | +0.000 | -0.151 | +0.000 | +0.000 | -0.151 |
-| Racing Bulls | LAW | 8 | -0.091 | -0.053 | +0.047 | -0.084 | -0.039 | +0.026 | -0.078 |
-| Racing Bulls | LIN | 4 | -0.201 | +0.000 | +0.000 | -0.201 | +0.000 | +0.000 | -0.201 |
-| Red Bull Racing | HAD | 11 | -0.024 | -0.095 | +0.083 | -0.012 | -0.085 | +0.066 | -0.005 |
-| Red Bull Racing | VER | 5 | -0.283 | +0.000 | +0.000 | -0.283 | +0.000 | -0.131 | -0.152 |
-| Williams | ALB | 4 | +0.144 | +0.811 | -0.712 | +0.045 | -0.117 | +0.072 | +0.189 |
-| Williams | SAI | 7 | +0.145 | +0.000 | +0.000 | +0.145 | +0.000 | -0.016 | +0.162 |
+| Cadillac | PER | 10 | +0.392 | -0.090 | +0.079 | +0.403 | -0.092 | +0.081 | +0.403 |
+| Ferrari | HAM | 6 | +0.045 | -0.087 | +0.077 | +0.056 | +0.000 | +0.000 | +0.045 |
+| Ferrari | LEC | 9 | -0.126 | -0.261 | +0.230 | -0.095 | -0.236 | +0.206 | -0.096 |
+| Haas F1 Team | BEA | 7 | +0.039 | -0.273 | +0.241 | +0.071 | -0.282 | +0.247 | +0.074 |
+| Haas F1 Team | OCO | 6 | +0.002 | -0.037 | +0.033 | +0.007 | -0.019 | +0.017 | +0.005 |
+| McLaren | NOR | 7 | -0.284 | -0.293 | +0.258 | -0.248 | -0.216 | +0.190 | -0.258 |
+| McLaren | PIA | 7 | +0.025 | -0.126 | +0.111 | +0.041 | -0.085 | +0.075 | +0.036 |
+| Mercedes | ANT | 5 | -0.109 | -0.219 | +0.193 | -0.082 | -0.205 | +0.180 | -0.084 |
+| Mercedes | RUS | 7 | -0.151 | -0.075 | +0.066 | -0.142 | +0.000 | +0.000 | -0.151 |
+| Racing Bulls | LAW | 8 | -0.091 | -0.206 | +0.181 | -0.066 | -0.053 | +0.046 | -0.085 |
+| Racing Bulls | LIN | 4 | -0.201 | -0.056 | +0.049 | -0.194 | +0.000 | +0.000 | -0.201 |
+| Red Bull Racing | HAD | 11 | -0.023 | -0.143 | +0.125 | -0.006 | -0.094 | +0.083 | -0.012 |
+| Red Bull Racing | VER | 5 | -0.283 | +0.000 | +0.000 | -0.283 | +0.000 | +0.000 | -0.283 |
+| Williams | ALB | 4 | +0.144 | +0.753 | -0.662 | +0.053 | +0.806 | -0.710 | +0.048 |
+| Williams | SAI | 7 | +0.145 | -0.108 | +0.095 | +0.158 | +0.000 | +0.000 | +0.145 |
 
 Stroll had three powered-window laps, below the five-training-lap threshold, and no strictly matched field timing. The measured times also reflect exits, weather, slipstream, engine power and vehicle differences outside the two model inputs. Barcelona alone does not distinguish all of these effects.
 
@@ -77,7 +77,7 @@ The inverse fit also saw synthetic windows generated from three drag values half
 | Speed-gated | known | 0.375 m² | 0.525 m² |
 | Speed-gated | hidden | 0.375 m² | 0.675 m² |
 
-Before S1 every case stayed within 0.075 m² with engine and air known and 0.225 m² with them hidden. Most of that shift came with the S1 track. With engine and air known every speed-gated error is positive, 10 of 30 at +0.375 m² and 10 at +0.525 m². The fit assumes the optimum, so it reads the rule's slower straights as extra drag, and the rule now gives up 0.63 s a lap to the optimum where it gave up 0.28 s before S1. That link is a reading, not a measured cause. The audit uses Hamilton’s sampled entries and durations, rounded exit speeds, lap-level noise and 120 synthetic trials. These recovery errors depend on the simulated policy and the assumed nuisance effects.
+Before S1 every case stayed within 0.075 m² with engine and air known and 0.225 m² with them hidden. Most of that shift came with the S1 track. With engine and air known every speed-gated error is positive, 8 of 30 at +0.375 m² and 12 at +0.525 m². The fit assumes the optimum, so it reads the rule's slower straights as extra drag, and the rule now gives up 0.63 s a lap to the optimum where it gave up 0.28 s before S1. That link is a reading, not a measured cause. The audit uses Hamilton’s sampled entries and durations, rounded exit speeds, lap-level noise and 120 synthetic trials. These recovery errors depend on the simulated policy and the assumed nuisance effects.
 
 ## Reproduce
 

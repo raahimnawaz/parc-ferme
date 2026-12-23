@@ -69,9 +69,9 @@ missing effect with its size in lap time.
 **Evidence at Barcelona.** With each corner's window on the field's own apex, the fitted field car misses the nine
 fitted corners' minimum speeds by 8.7 km/h rms. That is one draw: the line search stops short of the fastest line, at
 a point its sweep order sets. Over eight orders the misfit ran from 7.6 to 8.8 km/h (mean 8.3 ± 0.5). The sim was
-too fast at Turn 1 on every draw (+11 ± 3 km/h) and too slow at Turn 14 (−20 ± 1 km/h) and at Turns 5 and 12 (−4 km/h
+too fast at Turn 1 on every draw (+11 ± 2 km/h) and too slow at Turn 14 (−20 ± 1 km/h) and at Turns 5 and 12 (−4 km/h
 each, standard deviation at most 0.7), so those biases belong to the point mass and the track, not to one line.
-Turn 9 moved most with the line (+6 ± 3 km/h). On the minimum-curvature line, which no car shapes, the field car
+Turn 9 moved most with the line (+6 ± 4 km/h). On the minimum-curvature line, which no car shapes, the field car
 misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran 1.5% long), the same eight draws
 missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard deviation 4 to 10 km/h). A
 1e-5 change to the car doesn't move the line (README roadmap, S2). Straight-line braking plateaus at about 3.5 g
@@ -83,7 +83,7 @@ above 250 km/h, consistent with the wings still closing from straight mode.
   shares, cancels. A team-specific weakness, such as instability on brake release, doesn't cancel: it shows up as
   lower effective grip where it bites. So S3 reports effective cornering grip and says so.
 - What doesn't cancel is each corner's downforce share, which comes from the field car's ClA. Nine corner speeds
-  missed by 8 km/h fix that only loosely (±37% at Barcelona), so its standard error from the fit's own misses is
+  missed by 8 km/h fix that only loosely (±38% at Barcelona), so its standard error from the fit's own misses is
   carried through the shares into every team's intervals, and the identifiability bench checks that in a world with
   the same misfit.
 - Corner phases. Each corner is split into entry (brake release to turn-in), apex (minimum speed) and exit
@@ -224,11 +224,11 @@ with the commit they were measured on, and Model health shows them with what eac
 in the tests.
 
 **Grip (S3).** A synthetic 13-corner circuit whose downforce share at the limit spans 0.14–0.54 (Barcelona's fitted
-corners: 0.07–0.38 over line-search draws); 11 teams of two drivers; each driver's line differs by 1.5% in radius at
+corners: 0.07–0.37 over line-search draws); 11 teams of two drivers; each driver's line differs by 1.5% in radius at
 every corner and 0.8% from lap to lap, commitment by 0.7%; compounds, tyre wear that differs by team (25%), fuel from
 70 kg, track evolution, 6% of downforce lost within 1 s of the car ahead, and ~4 Hz samples with dropouts. A second
 world adds line error: each corner's radius 9.5% off the sim's line, the same for every car, so the fitted field car
-misses corner speeds by 8.8 km/h (median of 30 races), near Barcelona's 8.4 over eight line-search draws. The 9.5%
+misses corner speeds by 8.8 km/h (median of 30 races), near Barcelona's 8.3 over eight line-search draws. The 9.5%
 was set when Barcelona's misfit was 9.2 km/h, before S1 measured distance along the smoothed path. It is kept because
 it is the harsher test, and re-deriving it would only make the bench easier to pass. Model health quotes the worse of
 the two worlds for each quantity.
@@ -508,8 +508,8 @@ observed mean; the scenario limits allow zero through maximum flow during those 
 
 At Barcelona the model returned estimates on 1,224 of 1,234 timed car-laps. The median
 of the 1,045 supported green car-laps was 0.976 kg (0.896 kg at the 43 MJ/kg used before `e27675b`). The fitted car at 20 kg fuel gives
-0.01796 s/kg from its +1% mass test, or a 17.5 ms gain from that typical burn, all else
-equal. Five-kilogram perturbations starting at 5, 35 and 60 kg give 0.01749–0.01855 s/kg.
+0.01820 s/kg from its +1% mass test, or a 17.8 ms gain from that typical burn, all else
+equal. Five-kilogram perturbations starting at 5, 35 and 60 kg give 0.01730–0.01852 s/kg.
 The gain at lap start accumulates previous burn relative to the first timing line and
 is withheld after any missing lap estimate. It is a first-order mass-only effect.
 The pace estimator continues to fit the common race-lap trend shared by fuel and track

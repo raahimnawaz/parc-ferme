@@ -219,7 +219,7 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
    braking power and front-disc heat must match the sim's own. Each check has a tolerance the plan states before the
    run. Only cornering grip met its target.
 3. **Disc heat against replay.** Both checks now pass on the replay’s own speed and brake switch. The maximum
-   lap-mean error fell from 8.17% to 2.64% and the maximum zone-peak error fell from 12.98% to 4.68%.
+   lap-mean error fell from 8.39% to 2.54% and the maximum zone-peak error fell from 13.50% to 4.39%.
 
 A failed check doesn't hold a panel back. The panel carries a known-error note saying what failed and by how much,
 and the result is written at the panel's text.
@@ -237,15 +237,15 @@ were fixed before the run. Counts exclude unsupported points, zones or laps, rec
 
 | Source | Quantity | Scored | Missing | Observed | Target | Result |
 |---|---|---:|---:|---|---|---|
-| Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 114 | 0 | median 0.55 pp, p95 2.03 pp | ≤3 and ≤6 pp | Pass |
-| Sampled sim | Braking grip at ≤−2 g | 470 | 4 | median 4.71 pp, p95 43.19 pp | ≤5 and ≤10 pp | Miss |
-| Sampled sim | Wheel energy per brake application | 165 | 1 | median 16.33%, max 100% | ≤5% and ≤10% | Miss |
-| Sampled sim | Peak front heat per application | 151 | 15 | median 7.94%, max 14.47% | max ≤10% | Miss |
-| Sampled sim | Heat deposited per lap | 10 | 1 | median 7.07%, max 7.42% | max ≤5% | Miss |
-| Replay | Peak front heat per application | 621 | 0 | median 1.64%, max 4.68% | max ≤10% | Pass |
-| Replay | Mean front heat per lap | 44 | 0 | median 1.85%, max 2.64% | max ≤5% | Pass |
+| Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 109 | 0 | median 0.53 pp, p95 2.09 pp | ≤3 and ≤6 pp | Pass |
+| Sampled sim | Braking grip at ≤−2 g | 470 | 4 | median 4.69 pp, p95 43.20 pp | ≤5 and ≤10 pp | Miss |
+| Sampled sim | Wheel energy per brake application | 165 | 1 | median 16.78%, max 100% | ≤5% and ≤10% | Miss |
+| Sampled sim | Peak front heat per application | 151 | 15 | median 7.88%, max 14.47% | max ≤10% | Miss |
+| Sampled sim | Heat deposited per lap | 10 | 1 | median 6.97%, max 7.41% | max ≤5% | Miss |
+| Replay | Peak front heat per application | 668 | 0 | median 1.55%, max 4.39% | max ≤10% | Pass |
+| Replay | Mean front heat per lap | 44 | 0 | median 1.78%, max 2.54% | max ≤5% | Pass |
 
-The grip bands contained 78.9% of supported cornering points and 58.3% of supported hard-braking points.
+The grip bands contained 79.8% of supported cornering points and 58.3% of supported hard-braking points.
 These are sensitivity ranges. They do not guarantee a particular coverage level. Both checks use simulated
 truth. Neither measures actual wheel loads, tyre temperatures or battery state.
 
@@ -290,22 +290,22 @@ the grip calculation and the rule for suppressing a trace with unsupported braki
 
 Median absolute relative errors below use the same reference laps for all four methods. The 44 replays have a
 denser speed trace than the feed. A second check drew ten fresh sets of sample times and dropouts per team
-(seeds 11309–11318). These are 110 observations of 11 simulated laps, with 99 complete heat traces and 1,468
+(seeds 11309–11318). These are 110 observations of 11 simulated laps, with 99 complete heat traces and 1,470
 supported zone peaks. The new draws test sensitivity to sampling on the same circuit.
 
 | Method | Replay mean heat | Replay zone peak | Fresh sampled heat deposited | Fresh sampled zone peak |
 |---|---:|---:|---:|---:|
-| Original | 7.53% | 6.49% | 14.74% | 14.54% |
-| Include switch transitions | 5.46% | 4.65% | 9.63% | 9.89% |
-| Interval energy alone | 6.67% | 6.14% | 15.60% | 15.88% |
-| Both, now used | 1.85% | 1.64% | 6.88% | 7.81% |
+| Original | 7.12% | 6.49% | 14.59% | 14.62% |
+| Include switch transitions | 5.38% | 4.58% | 9.67% | 9.87% |
+| Interval energy alone | 6.23% | 5.89% | 15.52% | 15.82% |
+| Both, now used | 1.78% | 1.55% | 6.87% | 7.80% |
 
 On the original sampled benchmark, median zone work error fell from 21.21% to 15.59%, peak heat from 15.26%
 to 7.03%, and deposited heat from 13.30% to 6.21%. On the fresh draws the maximum errors for heat deposited
-and peak heat were 9.76% and 21.34%. Small reference work can make zone percentages extremely unstable.
+and peak heat were 9.72% and 21.32%. Small reference work can make zone percentages extremely unstable.
 
 For grip under hard braking, replacing only estimated longitudinal acceleration with simulation truth cut
-the 95th-percentile error from 41.97 to 2.84 percentage points across 4,712 matched points. This diagnoses
+the 95th-percentile error from 42.03 to 2.85 percentage points across 4,712 matched points. This diagnoses
 acceleration timing and magnitude as a major source of error. The public feed cannot supply that exact signal.
 
 ### Replay acceleration
@@ -331,13 +331,13 @@ at eight evenly spaced midpoints. The previous brake switch defines the braking 
 
 | Held-out sample | Readings | Telemetry MAE | Replay MAE | Linear interpolation MAE |
 |---|---:|---:|---:|---:|
-| Unseen drivers, braking | 2,373 | 5.40 | 5.71 | 2.94 |
-| Final stints, braking | 1,740 | 5.21 | 5.33 | 3.00 |
-| Braking, combined | 4,113 | 5.32 | 5.55 | 2.97 |
-| All readings, combined | 20,425 | 2.55 | 4.49 | 1.67 |
+| Unseen drivers, braking | 2,373 | 5.40 | 5.56 | 2.94 |
+| Final stints, braking | 1,740 | 5.21 | 5.29 | 3.00 |
+| Braking, combined | 4,113 | 5.32 | 5.44 | 2.97 |
+| All readings, combined | 20,425 | 2.55 | 4.52 | 1.67 |
 
 All errors are in km/h. The mean braking error is slightly above the telemetry estimate's; its 95th percentile
-fell from 17.82 to 14.77 km/h.
+fell from 17.82 to 14.83 km/h.
 Linear interpolation between the adjacent retained speeds reached 8.75 km/h. This simple baseline
 estimates missing speed well but cannot tell us how brake force varied inside the interval. The test
 uses later samples, measured lap duration and observed race conditions. It checks speed reconstruction,
@@ -362,18 +362,18 @@ average and integrate back to speed. Both endpoints agree with the observations 
 A weight of zero gives linear speed interpolation. A weight of one keeps the full shape.
 
 We fitted a single weight on 4,701 masked braking readings from 542 training laps by minimizing absolute
-speed error. We froze it at 0.334270 before scoring the two held-out splits, with the same masking and
+speed error. We froze it at 0.352384 before scoring the two held-out splits, with the same masking and
 support rules as the previous study. Neither the clock nor the fit sees the hidden speeds.
 
 | Barcelona speed error in km/h | Linear | Full shape | Fitted blend |
 |---|---:|---:|---:|
-| Braking MAE on 279 unseen-driver laps | 2.939 | 3.154 | 2.873 |
-| Braking MAE on 214 final-stint laps | 3.004 | 3.066 | 2.900 |
-| Braking MAE on all 4,113 hidden brake-on readings | 2.967 | 3.116 | 2.884 |
-| Braking 95th percentile of absolute error | 8.754 | 9.426 | 8.879 |
-| MAE on all 20,425 hidden readings | 1.673 | 2.035 | 1.655 |
+| Braking MAE on 279 unseen-driver laps | 2.939 | 3.144 | 2.873 |
+| Braking MAE on 214 final-stint laps | 3.004 | 3.034 | 2.895 |
+| Braking MAE on all 4,113 hidden brake-on readings | 2.967 | 3.098 | 2.882 |
+| Braking 95th percentile of absolute error | 8.754 | 9.286 | 8.834 |
+| MAE on all 20,425 hidden readings | 1.673 | 2.031 | 1.659 |
 
-The blend improved mean braking error on 330 of 493 laps. The full shape helped only 199. The blend
+The blend improved mean braking error on 324 of 493 laps. The full shape helped only 202. The blend
 slightly worsened the 95th percentile. These are offline reconstruction tests that use both neighbouring
 measurements and observed conditions. There are no measurements of real tyre grip or disc heat here.
 
@@ -388,25 +388,25 @@ transitions and cooling. The original telemetry method already uses linearly int
 
 | Circuit and median absolute error | Linear | Full shape | Fitted blend | Reduction vs linear |
 |---|---:|---:|---:|---:|
-| Barcelona braking grip | 4.06 pp | 1.40 pp | 2.94 pp | 27.6% |
-| Barcelona peak heat per zone | 8.00% | 3.89% | 7.10% | 11.2% |
-| Barcelona heat deposited per lap | 6.86% | 2.51% | 5.80% | 15.4% |
-| Barcelona mean stored heat | 8.58% | 4.35% | 7.57% | 11.8% |
-| Spielberg braking grip | 4.50 pp | 1.95 pp | 3.24 pp | 27.9% |
-| Spielberg peak heat per zone | 7.15% | 3.17% | 6.27% | 12.3% |
-| Spielberg heat deposited per lap | 7.31% | 3.26% | 6.48% | 11.3% |
-| Spielberg mean stored heat | 7.86% | 3.83% | 7.04% | 10.4% |
+| Barcelona braking grip | 4.08 pp | 1.41 pp | 2.89 pp | 29.0% |
+| Barcelona peak heat per zone | 7.96% | 3.86% | 7.02% | 11.9% |
+| Barcelona heat deposited per lap | 6.84% | 2.47% | 5.74% | 16.1% |
+| Barcelona mean stored heat | 8.58% | 4.31% | 7.50% | 12.6% |
+| Spielberg braking grip | 4.67 pp | 1.89 pp | 3.34 pp | 28.5% |
+| Spielberg peak heat per zone | 7.37% | 3.21% | 6.29% | 14.7% |
+| Spielberg heat deposited per lap | 6.92% | 3.10% | 5.96% | 13.8% |
+| Spielberg mean stored heat | 7.50% | 3.69% | 6.55% | 12.7% |
 
 Grip uses the midpoint of the model band on supported points where true acceleration is at most −2 g.
-We scored 4,730 points at Barcelona and 4,681 at Spielberg. With the current smoothed telemetry method,
-median errors were 3.92 and 6.32 percentage points. We scored peaks in the original synthetic braking
+We scored 4,730 points at Barcelona and 4,570 at Spielberg. With the current smoothed telemetry method,
+median errors were 3.92 and 5.41 percentage points. We scored peaks in the original synthetic braking
 zones even when the sampled switch missed the event. Barcelona had 103 complete heat traces and 1,726
-scored zones. Spielberg had 102 and 1,221. Each circuit had 110 draws. Unavailable traces stay missing.
+scored zones. Spielberg had 104 and 1,243. Each circuit had 110 draws. Unavailable traces stay missing.
 
-**Limits.** The blend’s 95th-percentile grip errors were 32.04 and 40.87 pp against a 10 pp limit.
-The worst peak heat errors were 15.08% and 30.57% against 10%. The worst errors in deposited heat
-were 8.13% and 9.77% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
-95th-percentile grip errors to 36.59 and 47.95 pp, worse than linear interpolation on both tracks.
+**Limits.** The blend’s 95th-percentile grip errors were 31.91 and 36.24 pp against a 10 pp limit.
+The worst peak heat errors were 14.80% and 23.21% against 10%. The worst errors in deposited heat
+were 8.07% and 9.78% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
+95th-percentile grip errors to 37.14 and 42.66 pp, worse than linear interpolation on both tracks.
 The heat model shares the simulator’s front share and cooling assumptions. Keep the method in Validation
 and preserve the 21 of 44 fully supported real Barcelona traces. Test brake switch timing and alignment
 on the retained observations before reconsidering it.
@@ -427,9 +427,9 @@ parc-ferme debrief 11315
 We removed three consecutive readings around a random brake-on sample in each of 110 otherwise intact
 synthetic feeds. In 98 cases the gap triggered the braking support check and was short enough to bridge.
 We scored the same original braking zone even if the switch disappeared. With the new interval method, the
-95th-percentile error in that zone’s peak rose from 9.84% intact to 13.09% after interpolation. The worst
-bridged peak missed by 19.00%, above the predeclared 10% maximum. The original method with the S5 acceleration
-bridge missed by up to 34.41%. No interpolated lap counts as complete.
+95th-percentile error in that zone’s peak rose from 9.81% intact to 13.02% after interpolation. The worst
+bridged peak missed by 18.99%, above the predeclared 10% maximum. The original method with the S5 acceleration
+bridge missed by up to 34.71%. No interpolated lap counts as complete.
 
 More races can test the method over different braking profiles and provide examples of repeated driver
 behaviour. They cannot restore a missing sample or reveal brake pressure, front bias, recovery or cooling
