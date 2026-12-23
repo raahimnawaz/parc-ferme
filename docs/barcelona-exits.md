@@ -1,8 +1,9 @@
 # Why the model is too fast out of Barcelona's corners
 
 The model floors the throttle as soon as the tyres allow, gives every exit the full 350 kW of battery, and loses too little
-power on the way to the road. Real cars do none of these. Putting all three right cuts the speed miss 100 m past the apex
-from **33.6 to 9.2 km/h** on drivers the fit never saw. The parts are all options that stay off for now.
+power on the way to the road. Real cars do none of these. On the [surveyed road](barcelona-road.md), putting all three right
+cuts the speed miss 100 m past the apex from **33.6 to 8.7 km/h** on drivers the fit never saw. The parts are all options that
+stay off for now.
 
 ## What real cars do
 
@@ -24,22 +25,23 @@ published gearbox, tyre and spin losses. Raising drag from 1.10 to 1.30 m² adds
 ## Each cause on its own
 
 Eight draws, on the lines saved by the [road test](barcelona-road.md), grip refitted to corner minimum speeds each time.
-Battery power and the pedal are measured on training laps, and speeds are scored on laps kept out.
+Battery power and the pedal ([how the foot moves](missing-effects.md#how-drivers-feed-the-power-in)) are measured on training
+laps, and speeds are scored on laps kept out.
 Run it with `python -m parc_ferme.bench.exits ROAD_OUT`.
 
 | Speed miss 100 m past the apex [km/h RMS] | Unseen drivers | Final stints |
 |---|---|---|
-| Model now | 33.6 | 30.8 |
+| Surveyed road, default driving | 33.6 | 30.8 |
 | Drivetrain losses | 28.5 | 26.5 |
-| Driver's pedal | 26.3 | 23.6 |
+| Driver's pedal | 26.2 | 23.5 |
 | Measured battery power | 25.1 | 22.3 |
 | Rear-axle traction limit | 21.4 | 18.4 |
 | Losses and battery | 19.1 | 16.6 |
 | Losses, battery and rear axle | 15.5 | 13.0 |
-| **Losses, battery and pedal** | **9.2** | **8.3** |
-| All four | 8.7 | 7.9 |
+| **Losses, battery and pedal** | **8.7** | **7.9** |
+| All four | 8.4 | 7.7 |
 
-Every case beats the model now on all 8 draws of both sets. The rear axle helps most alone, but adds only 0.5 km/h once the
+Every case beats the default driving on all 8 draws of both sets. The rear axle helps most alone, but adds only 0.3 km/h once the
 pedal is in. Both hold the power back in the same place, and limited rear grip is a likely reason drivers feed it in (not
 tested).
 
@@ -83,8 +85,10 @@ The race and qualifying totals are in [barcelona-energy-account.csv](barcelona-e
 
 ## What is left
 
-- **The energy is 0.5 MJ short** in the replay, which charges only under braking ([below](#where-the-battery-energy-comes-from)).
+- **The energy is 0.4 MJ short** in the replay, which charges only under braking ([below](#where-the-battery-energy-comes-from)).
 - **Corner minimum speeds don't change** (8.4 and 9.5 km/h). T12 and T14 there are a separate error.
-- T1, T3, T4 and T12 are still 11 to 14 km/h fast on the exit.
+- T1, T3, T4 and T12 are still 10 to 14 km/h fast on the exit.
 - Battery power is measured at this race, not predicted. Another circuit needs its own, or a rule for how teams spend it.
-- The lines were not searched again with these effects on, and one team's gears stand for the field's.
+- These lines were not searched again with the effects on. [That test came next](barcelona-whole-model.md): the exits miss by
+  10.5 and 8.6 km/h on the lines it finds, and T14 keeps the whole from passing.
+- One team's gears stand for the field's.

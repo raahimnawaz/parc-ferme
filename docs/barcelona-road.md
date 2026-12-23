@@ -25,7 +25,8 @@ car stays 0.3 m inside the white lines.
 ## The test
 
 Eight draws of the line search, each car refitted to the training laps on its own line. The rule: a lower mean miss than
-now on both holdouts, and better on at least 6 of 8 draws in each. The bench is `python -m parc_ferme.bench.road OUT`.
+now on both holdouts, and better on at least 6 of 8 draws in each. The bench is `python -m parc_ferme.bench.road OUT`
+([every draw and corner](barcelona-road.csv)).
 
 | RMS corner-speed miss [km/h] | Unseen drivers | Final stints | Tyre grip | Downforce area [m²] |
 |---|---|---|---|---|
@@ -63,12 +64,16 @@ Time error on the surveyed road, in milliseconds. Negative means the model gains
   between neighbours such as T3 and T4, so the columns can't be added into a lap.
 - **The model's slowest point is 10–29 m too early** at every corner but T3. It turns in hard, then leaves early.
 - **T14 is the line.** Real cars hold about 213 km/h for over 100 m. Held to within 0.3–1.5 m of the rubber, the model misses
-  T14 by at most 3 km/h, because the radius is 106–112 m instead of 93 m.
+  T14 by at most 6 km/h, because the radius is 106–112 m instead of 93 m. The model's own clock prefers that path too, but
+  [its search never finds it](barcelona-whole-model.md#t14-the-search-gets-stuck).
 - **T12 is not the line.** The model is still 11–15 km/h too fast on the rubber.
 - T9 and T10 can't be separated this way: the rubber is too faint there to give a sensible path.
 
 **Tested and rejected:** a rear-axle traction limit in the search and the fit. The miss was 8.72 and 9.99 km/h against
 8.44 and 9.47 without it. The exits were [traced afterwards](barcelona-exits.md): battery power, the driver's pedal and drivetrain losses.
+
+**Tested since:** the same road with those three switched on in the search as well
+([the whole model](barcelona-whole-model.md)). Exits and lap time come much closer, and T14 still fails the rule.
 
 ## Published ranges for grip and downforce
 

@@ -28,6 +28,11 @@ class CircuitModel:
     corner_fraction: dict[int, float]
     zones: np.ndarray
     stats: dict
+    driving: object = None  # `models.driving.Driving` the line was searched with, if any
+
+    def driven(self, car: Car) -> dict:
+        """What `simulate` needs to drive the line the way it was searched; nothing for the default lap."""
+        return {} if self.driving is None else self.driving.on(self.line, self.reference, car)
 
 
 def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
@@ -36,18 +41,21 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
 
 def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
                   guard: dict[int, float] | None = None, seed: int | None = None,
-                  method: str = "pattern", surveyed=()) -> CircuitModel:
+                  method: str = "pattern", surveyed=(), driving=None) -> CircuitModel:
     """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
     with no car, the minimum-curvature line, which no car's performance shapes. `guard` maps the corners whose
     lowest speeds straightening the straight-mode zones may not move to the distance [m] from each one's marker to
     the window it is measured in (default: every corner, on its marker). `method` picks the line search: "pattern"
     (`min_time_line`, whose order `seed` draws) or "global" (`global_line`, which draws nothing). `surveyed`
     names the parts of the surveyed road to drive on (`core.road.PARTS`); by default none, and the road is laid
-    around the timing feed's line."""
+    around the timing feed's line. `driving` (`models.driving`) searches for the line with the field's measured battery
+    power, pedal and losses."""
     if method not in ("pattern", "global"):
         raise ValueError(f"no line search {method!r}")
     if surveyed and method == "global":
         raise ValueError("the global line search has no surveyed road")
+    if driving is not None and method == "global":
+        raise ValueError("the global line search has no measured driving")
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
@@ -67,7 +75,7 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
         held = dict.fromkeys(fractions, 0.0) if guard is None else guard
         corners = [(fractions[n] + off / ref.length) % 1.0 for n, off in held.items()]
         best = (global_line(ref, car, zones_ref, width, corners=corners) if method == "global" else
-                min_time_line(ref, car, zones_ref, width, corners=corners, seed=seed))
+                min_time_line(ref, car, zones_ref, width, corners=corners, seed=seed, driving=driving))
         mc, line, evaluations = best.min_curvature, best.line, best.evaluations
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)
@@ -77,13 +85,15 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
         "min_curvature_line_m": mc.length,
     }
     if car is not None:
-        stats["min_curvature_lap_s"] = simulate(mc, car, _on_line(mc, ref, zones_ref)).lap_time
+        driven = {} if driving is None else driving.on(mc, ref, car)
+        stats["min_curvature_lap_s"] = simulate(mc, car, _on_line(mc, ref, zones_ref), **driven).lap_time
     stats |= {
         "racing_line_m": line.length,
         "line_search_evaluations": evaluations,
         "straight_mode_share": float(zones.mean()),
     }
-    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)), fractions, zones, stats)
+    return CircuitModel(ref, line, mc, dict(zip(c.number.astype(int), s_line, strict=True)), fractions, zones, stats,
+                        driving)
 
 
 @dataclass

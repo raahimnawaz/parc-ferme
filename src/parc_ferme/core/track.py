@@ -208,7 +208,8 @@ def offset_bounds(track: Track, car_width: float, margin: float = 0.3) -> tuple[
 
 def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, start: np.ndarray | None = None,
                           free: np.ndarray | None = None) -> np.ndarray:
-    """Offsets of the minimum-curvature path: the largest radius through every corner, ignoring the car. Given
+    """Offsets of the minimum-curvature path: the least squared curvature summed round the lap, ignoring the car. That
+    isn't the largest radius through each corner, which can turn tighter in the middle and wider at its ends. Given
     `start` and a `free` mask, only the free points move and the others keep their starting offsets. The path's
     second differences are linear in the offsets, so this is a bounded linear least-squares problem, solved exactly."""
     n = len(track.x)

@@ -77,7 +77,9 @@ class BrakingModel:
 @dataclass(frozen=True)
 class RaceLoads:
     """Segment masses and assumed front-axle fraction of the total wheel braking demand. A `deploy_map` scales the
-    MGU-K deployment limit segment by segment: 0 forbids deployment there, 1 leaves the limit as it is."""
+    MGU-K deployment limit segment by segment: 0 forbids deployment there, 1 leaves the limit as it is. A lap whose
+    charge swings past the energy store is an error unless `hold_store` is off, as for one that replays battery use
+    measured on cars that may recover more than this one."""
     mass_kg: np.ndarray
     front_share: float = .55
     cooling_half_distance_m: float = 500.
@@ -85,6 +87,7 @@ class RaceLoads:
     limit_deploy: bool = True
     cool_discs: bool = True
     deploy_map: np.ndarray | None = None
+    hold_store: bool = True
 
 
 @dataclass
@@ -220,7 +223,7 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         first, last = 1, n-2
     gear = 0
     share = 1.0  # the driver's pedal, which a lap hands on to the next pass
-    for _ in range(n_iter):
+    for sweep in range(n_iter):
         if train is not None:
             gear = drivetrain.gear_at(v[first - 1], train)
         for i in range(first, n):
@@ -236,8 +239,12 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
                 gear += 1
             reach = np.sqrt(max(v2, VMIN * VMIN))
             v[i] = min(v[i], reach, v_corner[i])
-            if pedal is not None:
-                share = press(share, v[j], v[i], v[i] < reach, ds[j], pedal)
+            if pedal is not None and sweep > 0:  # speeds only fall from pass to pass, so wait until braking is known
+                gain = (v[i] * v[i] - v[j] * v[j]) / (2.0 * ds[j])
+                asked = _drive_accel(v[j], v[j] < v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], np.inf,
+                                     rolling[j], eff, ice_w, mguk_w[j], half_rho, False, rear, None, train, gear, 0.0,
+                                     share, pull)
+                share = press(share, v[i], gain, asked, 2.0 * ds[j] / (v[j] + v[i]), pedal)
             if train is not None:
                 gear = drivetrain.gear_at(v[i], train, gear)
         for i in range(last, first - 1, -1):
@@ -468,7 +475,7 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
         net = (tr.regen_kw - tr.deploy_kw).to_numpy() * tr.t_step.to_numpy() / 1000
         soc = np.r_[0., np.cumsum(net)]
         tr["soc_mj"] = soc[:-1] - soc.min()
-        if np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
+        if loads.hold_store and np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
             raise ValueError("race replay exceeds the usable battery window")
     if loads is not None and loads.cool_discs:
         heat, cooling = disc_heat(tr.front_brake_kw.to_numpy(), tr.t_step.to_numpy(),

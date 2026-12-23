@@ -13,7 +13,7 @@ up part of each size, so they rank the effects but don't add up to the model's e
 |---|---|---|---|
 | Tyres drag the car back as they corner | +0.70 | +0.79 | Published tyre data (Limebeer, Perantoni and Rao) |
 | Rolling drag grows with downforce. Today's constant rolling drag is worth 0.15 s and is replaced | +0.66 | +0.74 | Published (TUM `laptime-simulation`) |
-| Drivers feed the power in after a corner | +0.43 | +0.44 | Measured in Barcelona's race |
+| Drivers feed the power in after a corner | +0.44 | +0.48 | Measured in Barcelona's race |
 | Wheels, tyres and brake discs have to be spun up | +0.39 | +0.38 | Estimate: they act like 44 kg of extra mass |
 | The driven tyres slip | +0.37 | +0.43 | Published tyre data, as above |
 | Crests and dips change the tyres' load | +0.23 | +0.11 | Track heights in the position feed |
@@ -23,7 +23,7 @@ up part of each size, so they rank the effects but don't add up to the model's e
 | The gearbox loses 4%, not 5% | −0.11 | −0.14 | Published (TUM) |
 | Gears, and less engine power below 10,500 rpm | +0.01 | | Measured gears, FIA power curve |
 
-All of them but the pedal, the hills and the wings: **+2.2 s**. With the pedal as well: **+2.6 s**, a lap of 80.7 s.
+All of them but the pedal, the hills and the wings: **+2.2 s**. With the pedal as well: **+2.7 s**, a lap of 80.8 s.
 
 Switches on `simulate`: `train=Drivetrain.team(name, date)` for the gears and losses, `pedal=law(measure(session))` for
 the driver's foot, `hills=True` and `wing_close_s=0.4`.
@@ -62,10 +62,10 @@ between the discs, the engine and the battery, and engine modes and wear. No cha
 
 | Speed miss [km/h rms] | Default | With pedal | With losses | With both |
 |---|---|---|---|---|
-| Part-throttle sections | 20.8 | 17.0 | 18.5 | 14.6 |
-| Full-throttle sections | 19.9 | 17.5 | 23.1 | 20.6 |
+| Part-throttle sections | 20.8 | 16.9 | 18.5 | 14.4 |
+| Full-throttle sections | 19.9 | 17.4 | 23.1 | 20.5 |
 | Braking | 19.1 | 19.6 | 16.5 | 16.6 |
-| Whole lap | 20.1 | 17.7 | 20.5 | 18.0 |
+| Whole lap | 20.1 | 17.6 | 20.5 | 17.9 |
 
 The pedal was fitted to the throttle channel, never to speed or lap time. Even with both, the model is 1.5 s quicker
 than the median driver through the part-throttle sections.
@@ -100,9 +100,15 @@ races and qualifying:
 In Barcelona's race it reads −0.105 + 0.0135 × speed + 0.206 × seconds. A driver is 27% down at the slowest point of a
 100 km/h corner, 49% at 160 km/h, and adds 21% a second.
 
+That rate holds while the car gains speed. Where a long corner keeps the speed steady, a driver keeps the pedal near the level the
+exit starts from. So the model feeds power in at the full rate once the car gains 2 m/s², at a lower rate below that, and lets
+the foot settle to the starting level within about 0.2 s when the car is held back. Both numbers were chosen on the pedal traces
+of Barcelona's training laps. On laps kept out, the modelled pedal is 4–10% closer to the real one than with a foot that jumps
+back whenever the car slows.
+
 The rate belongs to the circuit: from 13% a second in Budapest's race to 43% in Baku's. Races and qualifying agree on
 which circuits are slow (correlation 0.79 over 18 circuits). So fit it at the circuit being modelled: the season's
-average would give +0.13 s at Barcelona, not +0.43 s. Redrawing the drivers 40 times keeps it within 0.36–0.55 s (95%).
+average would give +0.14 s at Barcelona, not +0.44 s. Redrawing the drivers 40 times keeps it within 0.36–0.54 s (95%).
 
 Two simplifications: the pedal is read as a share of the power on offer, and corners that lead straight into another
 follow the same line, though it was fitted without them.

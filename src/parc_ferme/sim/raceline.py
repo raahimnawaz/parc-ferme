@@ -8,10 +8,11 @@ line takes the least-curvature path between the zone's ends wherever that keeps 
 each guarded corner's lowest speed within 0.05 km/h, both compared at the reference's own points, which stay put on
 the road (`station_measure`).
 
-The minimum-curvature line maximises the radius through every corner, which ignores that the car's acceleration
-is limited. Where a corner leads onto a straight, the faster line gives up some minimum speed for a later apex and
-an earlier, straighter exit. This optimises the offset directly against the QSS lap time, starting from the
-minimum-curvature line, so it can only match or improve on it.
+The minimum-curvature line has the least squared curvature summed round the lap, which ignores that the car's
+acceleration is limited. Where a corner leads onto a straight, the faster line gives up some minimum speed for a later
+apex and an earlier, straighter exit. This optimises the offset directly against the QSS lap time, starting from the
+minimum-curvature line, so it can only match or improve on it. It moves one control at a time, so it can stay on the
+shape it starts from where another is quicker: 0.4-0.6 s at Barcelona's T14 (docs/barcelona-whole-model.md).
 """
 
 from dataclasses import dataclass, replace
@@ -33,7 +34,7 @@ from ..core.track import (
     smooth_closed,
 )
 from ..models.grip import lap_window
-from .lapsim import banked, deploy_threshold, kernel_args, qss_speed, simulate
+from .lapsim import VMAX, banked, deploy_threshold, kernel_args, qss_speed, simulate
 
 PENALTY_S_PER_M2 = 50.0
 STEERING_WEIGHT_S = 0.02
@@ -66,14 +67,15 @@ class OffsetLapTime:
     """Lap time of the path at offsets `a` from a reference track, built exactly as `line_from_offsets` builds the
     final line (`smooth_closed`) but with the point counts of the line at offsets `start` held fixed, and with each
     segment's share of straight mode rather than a mask that flips as points move across a zone's end, so it varies
-    continuously."""
+    continuously. With `driving` (`models.driving`) the car is driven the way the field was measured to drive."""
 
     def __init__(self, ref: Track, car: Car, zones: np.ndarray, v_star: float, start: np.ndarray,
-                 smooth_m: float = LINE_SMOOTH_M):
-        self.ref, self.smooth_m, self.v_star = ref, smooth_m, v_star
+                 smooth_m: float = LINE_SMOOTH_M, driving=None):
+        self.ref, self.smooth_m, self.v_star, self.driving = ref, smooth_m, v_star, driving
         self.nx, self.ny = ref.normals()
         self.z = np.zeros(len(ref.s)) if ref.z is None else ref.z
         self.zones = zones.astype(float)
+        self.battery = None if driving is None else driving.shares(ref)
         self.car = car
         self.counts = smooth_closed(*self.path(start), ref.ds, smooth_m)[0]
 
@@ -81,18 +83,21 @@ class OffsetLapTime:
         return self.ref.x + a * self.nx, self.ref.y + a * self.ny
 
     def speeds(self, a: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        carried = (self.z, self.zones) if self.ref.bank is None else (self.z, self.zones, self.ref.bank)
-        _, step, _, _, kappa, zr, zone, *bank = smooth_closed(*self.path(a), self.ref.ds, self.smooth_m, *carried,
-                                                              counts=self.counts)
+        extra = [q for q in (self.ref.bank, self.battery) if q is not None]
+        _, step, _, _, kappa, zr, zone, *extra = smooth_closed(*self.path(a), self.ref.ds, self.smooth_m, self.z,
+                                                               self.zones, *extra, counts=self.counts)
         ds = np.full(len(kappa), step)
         grade = (np.roll(zr, -1) - zr) / step
         rise = None
         if self.ref.dips:
             smooth = periodic_smooth(zr, _window(step, 60.0))
             rise = (np.roll(smooth, -1) - 2 * smooth + np.roll(smooth, 1)) / step ** 2
-        lean, rise = banked(kappa, bank[0] if bank else None, rise)
-        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone, rise=rise), self.v_star,
-                         lean=lean), ds, kappa
+        lean, rise = banked(kappa, None if self.ref.bank is None else extra[0], rise)
+        loads = train = pedal = None
+        if self.driving is not None:
+            loads, train, pedal = self.driving.loads(self.car, extra[-1]), self.driving.train, self.driving.pedal
+        return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone, loads, rise=rise, train=train),
+                         self.v_star, train=train, pedal=pedal, lean=lean), ds, kappa
 
     def time_and_steering(self, a: np.ndarray) -> tuple[float, float]:
         """Lap time and integrated squared curvature rate [1/m^3] for the same path."""
@@ -119,7 +124,7 @@ def mask_runs(mask: np.ndarray) -> list[np.ndarray]:
     return sorted((idx[a:b] for a, b in zip(edges[::2], edges[1::2], strict=True)), key=lambda r: r[0])
 
 
-def station_measure(ref: Track, car: Car, zones: np.ndarray, corners) -> callable:
+def station_measure(ref: Track, car: Car, zones: np.ndarray, corners, driving=None) -> callable:
     """Lap time and lowest speed [m/s] near each corner of the path at offsets `a`, driven from one of the reference's
     points to the next with the deployment threshold re-solved for it. Those points stay put on the road, so a speed
     changes only where the car drives differently. The built line would not do: its points are spaced evenly along it,
@@ -128,11 +133,12 @@ def station_measure(ref: Track, car: Car, zones: np.ndarray, corners) -> callabl
     from the timing line."""
     w = _window(ref.ds, LINE_SMOOTH_M)
     nx, ny = ref.normals()
+    options = {} if driving is None else driving.options(car, driving.shares(ref))
 
     def measure(a: np.ndarray) -> tuple[float, np.ndarray]:
         x, y = periodic_savgol(ref.x + a * nx, w), periodic_savgol(ref.y + a * ny, w)
         path = replace(ref, x=x, y=y, kappa=periodic_savgol(curvature(x, y), w, 2))
-        lap = simulate(path, car, zones, step_m=np.hypot(np.roll(x, -1) - x, np.roll(y, -1) - y))
+        lap = simulate(path, car, zones, step_m=np.hypot(np.roll(x, -1) - x, np.roll(y, -1) - y), **options)
         f = lap.trace.distance.to_numpy() / ref.length
         v = lap.trace.v_kph.to_numpy() / 3.6
         return lap.lap_time, np.array([v[lap_window(f, c)].min() for c in corners])
@@ -192,20 +198,23 @@ def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweep
 
 
 def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, margin: float = 0.3,
-                  spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None) -> LineResult:
+                  spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None, driving=None) -> LineResult:
     """Start from the minimum-curvature line and refine the offsets against lap time, coarse sections first.
     `zones` is the straight-mode mask on the reference track's points; `corners`, lap fractions of the corners
     whose lowest speeds straightening the zones may not move. The search stops short of the fastest line, at a
     point that depends on the order it tries the controls in: `seed` draws that order at random, so a set of seeds
-    gives the spread of any number that depends on the line; with none it is the same fixed order every time."""
+    gives the spread of any number that depends on the line; with none it is the same fixed order every time. With
+    `driving` (`models.driving`) the line is the fastest for a car driven the way the field was measured to drive."""
     rng = None if seed is None else np.random.default_rng(seed)
     lo, hi = offset_bounds(ref, car_width, margin)
     a = min_curvature_offsets(ref, car_width, margin)
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
-    v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
-                                                    zones.astype(float), period=1.0),
-                              rise=start.rise() if ref.dips else None)
-    lap_time = OffsetLapTime(ref, car, zones, v_star, start=a)
+    v_star = VMAX  # measured driving says itself where the battery is used
+    if driving is None:
+        v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
+                                                        zones.astype(float), period=1.0),
+                                  rise=start.rise() if ref.dips else None)
+    lap_time = OffsetLapTime(ref, car, zones, v_star, start=a, driving=driving)
     t0, start_steering = lap_time.time_and_steering(a)
     steer_w = STEERING_WEIGHT_S / start_steering
     evals = 0
@@ -222,7 +231,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
         p, _, n = pattern_search(objective, np.zeros(basis.shape[1]), rng=rng)
         evals += n
         a = np.clip(base + basis @ p, lo, hi)
-    a, n = straighten_zones(station_measure(ref, car, zones, corners or []), ref, a, zones, car_width, margin)
+    a, n = straighten_zones(station_measure(ref, car, zones, corners or [], driving), ref, a, zones, car_width, margin)
     evals += n
     line = line_from_offsets(ref, a, f"{ref.name} min-time")
     return LineResult(line, a, lap_time(a), t0, evals, start)

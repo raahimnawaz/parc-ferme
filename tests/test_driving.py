@@ -1,0 +1,97 @@
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from parc_ferme.core import track as T
+from parc_ferme.core.car import Car
+from parc_ferme.models import grip
+from parc_ferme.models.driving import Driving, battery_kw
+from parc_ferme.sim.drivetrain import Drivetrain, gear_at
+from parc_ferme.sim.lapsim import VMAX, RearAxle, _drive_accel, road_press, simulate
+from parc_ferme.sim.model import CircuitModel, circuit_model
+from parc_ferme.sim.pedal import Pedal
+from parc_ferme.sim.raceline import OffsetLapTime, min_time_line, station_measure
+
+CAR, TRAIN = Car(fuel_kg=35.0), Drivetrain.team("McLaren", "2026-06-14")
+AT = (np.arange(40) + 0.5) / 40
+DRIVING = Driving(TRAIN, Pedal(-0.08, 0.013, 0.2), AT, 0.5 + 0.4 * np.sin(6 * np.pi * AT))
+
+
+@pytest.fixture(scope="module")
+def road():
+    """An oval with crests, dips and banking, and straight mode along its two flatter sides."""
+    a = np.linspace(0, 2 * np.pi, 1600, endpoint=False)
+    t = T.build("oval", 450 * np.cos(a), 160 * np.sin(a), ds=2.0)
+    f = 2 * np.pi * t.s / t.length
+    wide = np.full(len(t.s), 6.0)
+    t = replace(t, z=3 * np.sin(3 * f), bank=0.03 + 0.01 * np.sin(f), dips=True, width_left=wide, width_right=wide)
+    return t, np.abs(t.kappa) < 1 / 800
+
+
+def on(line, ref, zones):
+    return np.interp(line.s / line.length, ref.s / ref.length, zones.astype(float), period=1) > 0.5
+
+
+@pytest.mark.parametrize("wings", [False, True])
+@pytest.mark.parametrize("share", [0.0, 0.4, 1.0])
+def test_battery_power_is_read_back_from_the_acceleration_it_gave(share, wings):
+    v, k, grade, rise = np.array([45.0, 55.0, 65.0]), 1 / 600, 0.01, 0.0004
+    cda, cla = (float(x) for x in CAR.aero(wings))
+    a = [_drive_accel(x, True, CAR.mass, k, grade, cla + road_press(CAR.mass, rise, CAR.rho), cda, 3.0, 0.0, 0.0,
+                      CAR.ice_w, share * CAR.mguk_w, CAR.rho / 2, False, RearAxle().kernel(CAR), None, TRAIN,
+                      gear_at(x, TRAIN)) for x in v]
+    same = np.ones(3)
+    # The axle's load for tyre slip leaves the dip's share out, which is worth a kilowatt or two.
+    found = battery_kw(v, a, k * same, grade * same, rise * same, [wings] * 3, CAR, TRAIN)
+    assert found == pytest.approx(350 * share, abs=4)
+
+
+def test_the_battery_share_wraps_at_the_timing_line(road):
+    ref, _ = road
+    drive = replace(DRIVING, at=np.array([0.1, 0.9]), share=np.array([0.2, 0.6]))
+    assert drive.shares(ref, np.array([0.0, 0.05, 0.95]) * ref.length) == pytest.approx([0.4, 0.3, 0.5])
+
+
+def test_the_search_times_the_lap_that_is_driven(road):
+    ref, zones = road
+    a = 2.0 * np.sin(4 * np.pi * ref.s / ref.length)
+    line = T.line_from_offsets(ref, a, "line")
+    mask = on(line, ref, zones)
+    driven = simulate(line, CAR, mask, **DRIVING.on(line, ref, CAR)).lap_time
+    assert driven > simulate(line, CAR, mask).lap_time + 0.2
+    assert OffsetLapTime(ref, CAR, zones, VMAX, a, driving=DRIVING)(a) == pytest.approx(driven, abs=3e-3)
+    assert station_measure(ref, CAR, zones, [0.25], DRIVING)(a)[0] == pytest.approx(driven, abs=2e-2)
+
+
+def test_a_line_searched_for_this_driving_is_the_quicker_one_to_drive_this_way(road):
+    ref, zones = road
+    times = []
+    for driving in (DRIVING, None):
+        line = min_time_line(ref, CAR, zones, 1.9, spacings_m=(80.0, 40.0), driving=driving).line
+        times.append(simulate(line, CAR, on(line, ref, zones), **DRIVING.on(line, ref, CAR)).lap_time)
+    assert times[0] < times[1]
+
+
+def test_the_grip_fit_drives_the_way_the_laps_were_driven(road):
+    ref, zones = road
+    model = CircuitModel(ref, ref, ref, {}, {1: 0.0, 2: 0.13, 3: 0.5, 4: 0.63}, zones, {}, DRIVING)
+    truth = replace(CAR, mu=1.5, cla_corner=3.2)
+    target = grip.sim_corner_minima(ref, truth, zones, model.corner_fraction, driven=model.driven(truth))
+    found, _ = grip.fit_field_car(model, lambda car: model, CAR, target)[1].car, None
+    assert (found.mu, found.cla_corner) == pytest.approx((1.5, 3.2), rel=1e-3)
+
+
+def test_a_replay_of_measured_battery_use_may_outrun_the_store(road):
+    ref, zones = road
+    options = DRIVING.on(ref, ref, CAR)
+    charging = replace(options["loads"], deploy_map=np.zeros(len(ref.s)))
+    small = replace(CAR, rules=CAR.rules | {"power_unit": CAR.rules["power_unit"] | {"energy_store_mj": 0.1}})
+    simulate(ref, small, zones, **options | {"loads": charging})
+    with pytest.raises(ValueError, match="battery window"):
+        simulate(ref, small, zones, **options | {"loads": replace(charging, hold_store=True)})
+
+
+def test_the_global_search_refuses_measured_driving():
+    with pytest.raises(ValueError, match="no measured driving"):
+        circuit_model(None, CAR, method="global", driving=DRIVING)

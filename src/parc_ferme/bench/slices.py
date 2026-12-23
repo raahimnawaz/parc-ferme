@@ -13,14 +13,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..core.track import Registration
 from ..models.state import MAX_GAP_S
 from ..session import Session
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
-from ..sim.lapsim import simulate
 from ..telemetry import placed_samples
-from .road import SEEDS
+from .road import SEEDS, from_apex, model_lap
 
 SLICES, SLICE_M, MIN_SAMPLES = 100, 3.0, 20
 PHASES = {"approach": (-150, -60), "entry": (-60, -15), "apex": (-15, 15), "exit": (15, 60), "away": (60, 150)}
@@ -33,18 +31,6 @@ def cut(distance):
     return np.where((k >= 0) & (k < SLICES), k, -1)
 
 
-def from_apex(f, apex, length):
-    return ((np.asarray(f) - apex + 0.5) % 1.0 - 0.5) * length
-
-
-def model_speed(fit, field, reference):
-    """The case's lap speed [km/h] at each reference point, read where the line passes it."""
-    line = fit.model.line
-    trace = simulate(line, field.car, fit.model.zones).trace.sort_values("s")
-    s, _ = Registration.identity().project(line, reference.x, reference.y)
-    return np.interp(s, trace.s, trace.v_kph, period=line.length)
-
-
 def breakdown(out: Path, cases):
     draws = {c: [pickle.loads((out / f"{c}-{q}.pkl").read_bytes()) for q in SEEDS] for c in cases}
     first = draws[cases[0]][0][0]
@@ -53,7 +39,7 @@ def breakdown(out: Path, cases):
     laps = split_laps(session)
     samples = placed_samples(session.car_data, session.location, laps[~laps.split.eq("train")], reference,
                              max_location_gap_s=MAX_GAP_S)
-    speed = {c: np.mean([model_speed(*d, reference) for d in draws[c]], axis=0) for c in cases}
+    speed = {c: np.mean([model_lap(fit, field.car, reference)[1] for fit, field in draws[c]], axis=0) for c in cases}
     f = reference.lap_distance(reference.s) / reference.length
     rows = []
     for corner, apex in first.reference_windows.items():
