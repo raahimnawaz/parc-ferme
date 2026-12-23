@@ -1,12 +1,13 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
 from parc_ferme.models import grip
-from parc_ferme.models.driving import Driving, battery_kw
+from parc_ferme.models.driving import BIN_M, MIN_SAMPLES, Driving, battery_kw, battery_map
 from parc_ferme.sim.drivetrain import Drivetrain, gear_at
 from parc_ferme.sim.lapsim import VMAX, RearAxle, _drive_accel, road_press, simulate
 from parc_ferme.sim.model import CircuitModel, circuit_model
@@ -45,6 +46,23 @@ def test_battery_power_is_read_back_from_the_acceleration_it_gave(share, wings):
     # The axle's load for tyre slip leaves the dip's share out, which is worth a kilowatt or two.
     found = battery_kw(v, a, k * same, grade * same, rise * same, [wings] * 3, CAR, TRAIN)
     assert found == pytest.approx(350 * share, abs=4)
+
+
+def test_battery_use_is_a_share_of_the_limit_at_the_speed_it_was_read_at():
+    """The FIA's limit falls above 290 km/h, and the lap applies it again to the share it is given."""
+    round_ = np.linspace(0, 2 * np.pi, 800, endpoint=False)
+    ring = T.build("ring", 600 * np.cos(round_), 600 * np.sin(round_), ds=5.0)
+    cda, cla = (float(x) for x in CAR.aero(False))
+    n, laps = round(ring.length / BIN_M), MIN_SAMPLES + 5
+    slow, fast = 60.0, 88.0  # 216 and 317 km/h
+    a = {v: _drive_accel(v, True, CAR.mass, 1 / 600, 0.0, cla, cda, 3.0, 0.0, 0.0, CAR.ice_w, 0.6 * CAR.mguk_w,
+                         CAR.rho / 2, False, RearAxle().kernel(CAR), None, TRAIN, gear_at(v, TRAIN))
+         for v in (slow, fast)}
+    lap = pd.DataFrame({"f": (np.arange(n) + 0.5) / n, "v": np.where(np.arange(n) < n // 2, slow, fast)})
+    lap = lap.assign(a=lap.v.map(a), throttle=100, driver_number=1)
+    samples = pd.concat([lap.assign(lap_number=i) for i in range(laps)], ignore_index=True)
+    at, share = battery_map(samples, ring, np.zeros(len(ring.s), bool), CAR, TRAIN)
+    assert len(at) == n and share == pytest.approx(0.6, abs=0.02)
 
 
 def test_the_battery_share_wraps_at_the_timing_line(road):

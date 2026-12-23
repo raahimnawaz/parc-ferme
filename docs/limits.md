@@ -417,6 +417,24 @@ the representative drag. The fit, split and exclusions are in `energy_fit.json`.
 Widths are from `ff959d1`, after the deployment curve and fuel heating value were taken from
 the FIA text (they were 0.532 m² and 229.0 kW with the press-reported linear taper to 355 km/h).
 
+### S4 reads drag too low
+
+The field's drag area has since been read at [0.98 m²](straight-mode-drag.md), from places where the battery's power is known.
+Only 4 of S4's 21 intervals reach it, and S4 leaves out the drivetrain losses, so the value to compare with is higher still,
+about [1.14 m²](missing-effects.md#what-real-laps-say-so-far).
+
+S4 gives every lap the FIA's normal battery limit. A car that was close behind another at the Detection Line may use Overtake,
+which allows 350 kW up to 337 km/h, where the normal limit is down to 115 kW. S4 takes the extra speed for low drag. On the
+backtests' training laps:
+
+| | Top of the drag range, median of 15 cars [m²] | Ranges that hold 0.98 |
+|---|---|---|
+| Every lap on the normal limit, as S4 has it | 0.83 | 3 of 15 |
+| Laps under 1.5 s behind a car on the Overtake limit | 1.20 | 13 of 15 |
+
+Those close laps are 40% of all laps, but set 89% of the tightest bounds. This was a one-off check, on ranges before
+calibration. S4 hasn't been refitted, so its published intervals and the zone powers that go with them are still the low ones.
+
 ### Drag upper bound above the MGU-K cutoff (measured: not binding at Barcelona)
 
 From 345 km/h the MGU-K may not propel the car (FIA C5.2.8 i), or from 355 km/h with Overtake

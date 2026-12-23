@@ -11,18 +11,19 @@ One corner decides that. At T14 the line search gets stuck on a line about half 
 The rule was set before the run: over eight draws of the line search, a lower mean miss than now on both sets of laps kept
 out of the fit, and better on at least 6 of 8 draws in each. The miss is the RMS error of the slowest speed at nine corners.
 Grip and downforce are refitted to the training laps in every case. The road comes from surveys, and the driving from the
-training laps' pedal and acceleration, not from corner speeds or lap times.
+training laps' pedal and acceleration, not from corner speeds or lap times. The two cases with it use the
+[drag area read with its losses](straight-mode-drag.md), 0.98 m² with the wings open.
 
 | | Now | Real road | Measured driving | Both |
 |---|---|---|---|---|
-| Slowest-point miss, unseen drivers [km/h] | **6.40** | 8.44 | 8.45 | 8.15 |
-| Slowest-point miss, final stints [km/h] | **8.14** | 9.47 | 9.82 | 9.39 |
-| Draws better than now, of 8 | | 0 and 1 | 2 and 2 | 1 and 1 |
-| Miss 100 m past the apex, unseen drivers [km/h] | 29.4 | 33.6 | **9.3** | 10.5 |
-| Miss 100 m past the apex, final stints [km/h] | 26.8 | 30.8 | **8.2** | 8.6 |
-| Lap [s]. The unseen drivers' median is 83.6 | 77.6 | 78.1 | 80.8 | 81.2 |
-| Tyre grip ([published](barcelona-road.md#published-ranges-for-grip-and-downforce) 1.45–1.80) | 1.81 | 1.62 | 1.77 | 1.56 |
-| Downforce area [m²] (published 3.2–4.3) | 2.47 | 3.52 | 2.60 | 3.87 |
+| Slowest-point miss, unseen drivers [km/h] | **6.40** | 8.44 | 8.19 | 8.31 |
+| Slowest-point miss, final stints [km/h] | **8.14** | 9.47 | 9.63 | 9.64 |
+| Draws better than now, of 8 | | 0 and 1 | 0 and 0 | 0 and 0 |
+| Miss 100 m past the apex, unseen drivers [km/h] | 29.4 | 33.6 | **9.1** | 12.0 |
+| Miss 100 m past the apex, final stints [km/h] | 26.8 | 30.8 | **7.7** | 10.0 |
+| Lap [s]. The unseen drivers' median is 83.6 | 77.6 | 78.1 | 80.6 | 80.6 |
+| Tyre grip ([published](barcelona-road.md#published-ranges-for-grip-and-downforce) 1.45–1.80) | 1.81 | 1.62 | 1.75 | 1.59 |
+| Downforce area [m²] (published 3.2–4.3) | 2.47 | 3.52 | 2.72 | 3.78 |
 
 Run it with `python -m parc_ferme.bench.road OUT` ([every draw and corner](barcelona-road.csv)).
 
@@ -30,10 +31,10 @@ Run it with `python -m parc_ferme.bench.road OUT` ([every draw and corner](barce
 |---|---|---|---|---|---|---|---|---|---|
 | Now | +9.5 | −1.8 | −4.5 | −5.3 | +4.9 | −1.4 | −3.7 | −6.8 | −10.3 |
 | Real road | −3.1 | +2.9 | +4.1 | −1.4 | +1.4 | +2.7 | −5.6 | +9.0 | −21.7 |
-| Both | −1.9 | +5.8 | +4.3 | +0.8 | −2.4 | −0.7 | −3.3 | +6.8 | −21.0 |
+| Both | −3.0 | +7.2 | +3.2 | +2.1 | −1.0 | −1.7 | −1.7 | +5.8 | −21.7 |
 
-On the other eight corners the two together miss by 4.4 km/h on each set, against 5.6 and 6.9 now, and are better on 7 and 8
-of 8 draws. That describes the result; it is not a pass, because T14 was left out after it failed.
+On the other eight corners the two together miss by 4.3 and 4.6 km/h, against 5.6 and 6.9 now, and are better on all 8 draws
+of both sets. That describes the result; it is not a pass, because T14 was left out after it failed.
 
 ![Real and modelled speed through nine corners](barcelona-whole-model.png)
 
@@ -82,7 +83,7 @@ At the other six corners where the rubber is clear, it gains the model 0.14 s at
 ## T12: not the line
 
 On the rubber line the model is still 10–15 km/h too fast at T12. Real cars stay at 107–114 km/h from 24 m before the
-apex to 24 m after it. The model is slowest 22 m before the apex, and from 30 to 90 m after it is about 18 km/h quicker. The
+apex to 24 m after it. The model is slowest 22 m before the apex, and from 30 to 90 m after it is about 21 km/h quicker. The
 cause isn't known.
 
 ## Held near the rubber all the way round
@@ -101,18 +102,19 @@ because the rubber there is too faint to follow.
 
 - **T14's line**, as above. The same search draws every published line, so other circuits may have a corner like it. That
   hasn't been checked.
-- **T12** is 7 km/h too fast at its slowest point and 18 too fast 100 m past the apex.
-- **The model's slowest point comes 18–30 m too early** at eight of the nine corners. It isn't a timing fault in the data:
+- **T12** is 6 km/h too fast at its slowest point and 21 too fast 100 m past the apex.
+- **The model's slowest point comes 18–36 m too early** at eight of the nine corners. It isn't a timing fault in the data:
   the feed's position and speed clocks agree to 0.04 s (median of 1,035 laps, −0.06 to +0.16 s by driver). On the rubber
   line the model is still 9–27 m early at T1, T4, T5, T7 and T12, so the line explains only part of it.
-- **The lap is 2.3 s quicker than the unseen drivers' median.** Some of that is traffic, lifting and tyre saving, which the
+- **The lap is 3.0 s quicker than the unseen drivers' median.** Some of that is traffic, lifting and tyre saving, which the
   model doesn't have. How much isn't measured.
-- **The battery doesn't balance, and by how much hangs on the drag assumed with the wings open.** At 0.80 m², used here, it
-  spends 4.9 MJ and recovers 4.3 ([why](barcelona-exits.md#where-the-battery-energy-comes-from)). At 0.65 m² it balances. At
-  0.98 m², the value read on the unmerged `s9-sessions` branch, it spends 5.8. The result doesn't hang on it: from 0.50 to
-  0.98 m², on the same lines, unseen drivers' slowest points miss by 7.9–8.2 km/h and their exits by 10.4–10.7.
+- **The battery doesn't balance.** The lap spends 6.9 MJ and recovers 4.2, because it charges only under braking and real cars
+  must also charge on part throttle ([why](barcelona-exits.md#where-the-battery-energy-comes-from)). The scores don't hang on
+  the drag: from 0.65 to 0.98 m², on the same lines, unseen drivers' slowest points miss by 8.0–8.2 km/h and their exits by
+  10.4–10.6.
 
-The T14, rubber, clock and drag checks were one-off scripts and aren't part of the bench.
+The T14, rubber, clock and drag checks were one-off scripts and aren't part of the bench. The T14 and rubber ones were run with
+0.80 m² of drag, on lines where T14 missed by −21.0 km/h.
 
 **Proposed next:** give the search the even start as well, keep whichever line the model itself drives quicker, and repeat this
 test under the same rule.

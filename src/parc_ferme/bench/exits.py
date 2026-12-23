@@ -19,6 +19,7 @@ The measured battery power is replayed without asking whether the model recovers
 import pickle
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,7 @@ from ..models.state import MAX_GAP_S
 from ..session import Session
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
+from ..sim.drivetrain import DRAG
 from ..sim.lapsim import RearAxle, simulate
 from ..telemetry import placed_samples
 from .road import AFTER_M, SEEDS, exit_speeds
@@ -62,8 +64,9 @@ def draw(out: Path, seed: int):
     at, _ = Registration.identity().project(line, reference.x, reference.y)
     rows = []
     for case, parts in CASES.items():
-        driven = options(parts, driving, line, reference, field.car)
-        best = grip.fit_car(line, model.zones, field.car, fit.line_windows, target, driven=driven)
+        car = replace(field.car, **DRAG) if "losses" in parts else field.car
+        driven = options(parts, driving, line, reference, car)
+        best = grip.fit_car(line, model.zones, car, fit.line_windows, target, driven=driven)
         lap = simulate(line, best.car, model.zones, **driven)
         trace = lap.trace.sort_values("s")
         speed = np.interp(at, trace.s, trace.v_kph, period=line.length)
