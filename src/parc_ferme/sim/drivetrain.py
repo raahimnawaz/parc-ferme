@@ -29,10 +29,12 @@ KEEP = 0.97  # a car changes down once it has fallen to this share of the speed 
 
 
 class Drivetrain(NamedTuple):
-    """One car's gears, rotating parts and losses. The gears, the drive lost and the engine's inertia are measured
-    from telemetry (`models/shifts.py`). The wheels' spin is an estimate. The rest are published values: `rolling`
-    and `gearbox` from TUM's laptime-simulation, `motor` from FIA C5.2.21, and `slip` and `corner` from the tyre
-    data of Limebeer, Perantoni and Rao (2014)."""
+    """One car's gears, rotating parts and losses.
+
+    The gears and what an upshift gives the car are measured from telemetry (`models/shifts.py`). That push fits an
+    engine inertia anywhere from 0.04 to 0.10, each with its own `lost_s`, so change the two together. The wheels'
+    spin is an estimate. The rest are published values: `rolling` and `gearbox` from TUM's laptime-simulation,
+    `motor` from FIA C5.2.21, and `slip` and `corner` from the tyre data of Limebeer, Perantoni and Rao."""
 
     rad_per_m: np.ndarray  # engine turn per metre of road in each gear
     upshift_ms: np.ndarray  # road speed of the upshift out of each gear, inf for the top one
@@ -93,7 +95,8 @@ def crank_w(v, g, deploy, ice_w, mguk_w, train):
 @njit(cache=True)
 def upshift_energy(g, crank, train):
     """Energy [J] the change up from gear g gives the car: the spin the engine gives up by slowing, less the drive lost
-    while the gears change. The lost drive counts as spent, not saved."""
+    while the gears change. The lost drive counts as spent, not saved, and is charged at full power even where the
+    driver asks for less."""
     spin = 0.5 * train.engine_kgm2 * (train.rad_per_m[g] ** 2 - train.rad_per_m[g + 1] ** 2) * train.upshift_ms[g] ** 2
     return spin - train.lost_s * train.gearbox * crank
 
@@ -106,8 +109,10 @@ def tyre_drag(v, m, k, load, train):
 
 
 @njit(cache=True)
-def powered_accel(v, g, shift, deploy, m, k, grade, cla, cda, f_long, ice_w, mguk_w, half_rho, rear, train):
-    """Acceleration [m/s^2] in gear g under power, or at the grip `f_long` that cornering leaves where that is less."""
+def powered_accel(v, g, shift, deploy, m, k, grade, cla, cda, f_long, ice_w, mguk_w, half_rho, rear, train,
+                  share=1.0):
+    """Acceleration [m/s^2] in gear g on a `share` of the power, or at the grip `f_long` that cornering leaves where
+    that is less."""
     air = half_rho * v * v
     load = m * G + air * cla
     road = air * cda + m * G * grade
@@ -116,7 +121,7 @@ def powered_accel(v, g, shift, deploy, m, k, grade, cla, cda, f_long, ice_w, mgu
     spin = (train.rear_kg + train.engine_kgm2 * train.rad_per_m[g] ** 2) / moving
     stiff = train.slip * (rear[0] * m * G + rear[1] * air * cla)
     # Put a = (f - resist) / moving into the balance of push: f^2 / stiff + (1 + spin) f = push + spin * resist.
-    ask = train.gearbox * crank_w(v, g, deploy, ice_w, mguk_w, train) / v + shift + spin * resist
+    ask = train.gearbox * share * crank_w(v, g, deploy, ice_w, mguk_w, train) / v + shift + spin * resist
     f = 2 * ask / (1 + spin + np.sqrt((1 + spin) ** 2 + 4 * ask / stiff))
     return min(f - resist, f_long - road) / moving
 

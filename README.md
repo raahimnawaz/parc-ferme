@@ -116,7 +116,8 @@ the track's distance ran 1.5% long on these laps and 4.9% on the backtest's trai
 the misfit was 9.2 ± 0.8 km/h, ClA 2.5–3.8 m², and Turns 3, 9 and 14 changed sign with the line. A 1e-5 change to the
 car doesn't move the line (S2 in the roadmap). S8 and S15 go after the misfit.
 
-The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
+[What the lap model leaves out](docs/missing-effects.md) lists every effect known to be missing, with its size in lap
+time. The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
 [the whole-stint forecasts](docs/s6-whole-stint.md) and [the Barcelona braking notes](docs/s7-barcelona/README.md).
 
 Barcelona’s revised path combines tyre age and braking with measured section distances and corner speeds, and since 17 December it recovers braking energy only through the rear axle, as the MGU-K does. On 493 held-out green laps, its mean absolute error was 0.93 s for unseen drivers and 0.83 s for final stints (0.93–1.00 s and 0.76–0.83 s over eight line-search draws, against 1.22–1.39 s and 0.68–0.73 s when it also recovered through the front axle, and 0.83–1.37 s and 0.69–0.99 s before S1 measured distance along the smoothed path). No term in it is fitted to the lap clock. It runs 0.33–0.51 s fast on the unseen drivers (1.04–1.30 s with front-axle recovery) and 0.26–0.44 s slow on final stints. The limit doesn't fix the heavy-braking sections: the path fit loosens T5 and T8 to win back the exit time, which returns those sections to 0.14 s fast ([step 8](docs/investigation-2026-12.md#step-8-the-rear-axle-recovery-limit-applied)). Before S1, how fast it ran depended on the draw: the field car, fitted on a training-lap track whose distance ran 4.9% long, took 3.3–5.3 m² of ClA, and the draws with more downforce came closer. With S1 every draw lands within 0.18 s of the others; the closer draws had rested on that error. [Why the error rose, and when the path became fast](docs/s6-s7-barcelona/lap-time-budget.md#re-measured-on-the-s1-track). [Hamilton lap 44 and the field comparison](docs/s6-s7-barcelona/lap-time-budget.md)
@@ -303,6 +304,8 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme check 11307      # data checks + warm-up analyses, written to reports/11307/
 .venv/bin/parc-ferme sim 11307        # nominal 2026 car on the minimum-time line vs Hamilton's best lap
 .venv/bin/parc-ferme grip 11307       # S3: grip per team, the fitted field car, driven distance per section
+.venv/bin/parc-ferme shifts           # each team's gears and what its upshifts give or cost (--save stores them)
+.venv/bin/parc-ferme pedal            # how drivers bring the power back after a corner, by circuit
 .venv/bin/parc-ferme energy 11307     # S4 diagnostic: conditional wheel power over straight-line windows
 .venv/bin/parc-ferme energy 11307 --fit  # linked battery histories, paired intervals and block-held-out speeds
 .venv/bin/parc-ferme bench --energy-only # calibrate and audit the S4 fits on the same blind cars

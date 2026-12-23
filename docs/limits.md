@@ -63,7 +63,8 @@ than teams sharing an engine do. Across families, drag and engine power can't be
 ## 2. The quasi-steady point-mass sim
 
 It ignores load transfer, yaw inertia, the differential, and aero sensitivity to pitch, roll and ride height,
-including the switch between straight and corner mode.
+including the switch between straight and corner mode. [What the lap model leaves out](missing-effects.md) lists every
+missing effect with its size in lap time.
 
 **Evidence at Barcelona.** With each corner's window on the field's own apex, the fitted field car misses the nine
 fitted corners' minimum speeds by 8.0 km/h rms. That is one draw: the line search stops short of the fastest line, at

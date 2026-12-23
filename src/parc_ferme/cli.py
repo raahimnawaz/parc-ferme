@@ -280,11 +280,15 @@ def grip(args) -> int:
     return 0
 
 
+def with_car_data(session_keys) -> list[int]:
+    return session_keys or sorted(int(p.parent.name) for p in (DATA / "sessions").glob("*/car_data.parquet"))
+
+
 def shifts(args) -> int:
     from .models import shifts as model
     from .sim.drivetrain import TEAMS_FILE
 
-    keys = args.session_keys or sorted(int(p.parent.name) for p in (DATA / "sessions").glob("*/car_data.parquet"))
+    keys = with_car_data(args.session_keys)
     ratios, found = model.season(keys)
     d = found[found.gear.between(3, 7)]
     parts = model.split(d[d.change], model.mean_push(d[~d.change])[0])
@@ -294,6 +298,18 @@ def shifts(args) -> int:
     if args.save:
         TEAMS_FILE.write_text(model.to_toml(model.cars(ratios, found)))
         print(TEAMS_FILE)
+    return 0
+
+
+def pedal(args) -> int:
+    from .models import pedal as model
+
+    found = model.season(with_car_data(args.session_keys))
+    if found.empty:
+        print("no dry race or qualifying session among these")
+        return 1
+    print("pedal = start + per_ms x slowest speed [m/s] + per_s x seconds since")
+    print(model.by_circuit(found).round(4).to_string())
     return 0
 
 
@@ -688,6 +704,10 @@ def main(argv=None) -> int:
     gears.add_argument("session_keys", type=int, nargs="*", help="every ingested session when none is named")
     gears.add_argument("--save", action="store_true", help="write the table the lap model reads")
     gears.set_defaults(func=shifts)
+
+    foot = sub.add_parser("pedal", help="measure how drivers bring the power back after a corner, by circuit")
+    foot.add_argument("session_keys", type=int, nargs="*", help="every ingested session when none is named")
+    foot.set_defaults(func=pedal)
 
     pe = sub.add_parser("energy", help="S4: conditional wheel power on each driver's fastest green lap")
     pe.add_argument("session_key", type=int)
