@@ -29,6 +29,8 @@ What limits this result:
 
 - The combination was chosen after seeing T14 fail, so these held-out laps are no longer untouched. Another circuit is the clean test.
 - Without the last grip refit, the three together only tie the model now (6.70 against 6.69 km/h, 4 of 8 draws).
+- On unseen drivers nearly all the gain is T1 itself: without it the miss goes from 5.80 to 5.69 km/h. On final stints the other corners gain too, 8.14 to 6.79.
+- Banking's own share is not established. Added to the moved road and dips, it wins 3 of 8 draws on unseen drivers and 6 of 8 on final stints.
 - T14 is still 11.5 km/h too slow, and T7 and T12 miss by about 6.
 - Nothing is changed in the model yet. The same code places the road at every circuit, but the size of the error elsewhere is not measured. The width database could supply the centre there, though its fit to the feed is up to 39 m out where Barcelona was rebuilt, so that fit has to be fixed first.
 

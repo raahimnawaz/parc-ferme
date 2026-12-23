@@ -48,7 +48,7 @@ the driver's foot, `hills=True` and `wing_close_s=0.4`.
 | Load moving between the tyres (a two-track car) | No gain on laps kept out of the fit, after a fair refit ([paired test](barcelona-paired-draws.md#corner-speed-fit)) |
 | A traction limit at the rear axle | Too tight out of slow corners ([energy split, step 3](barcelona-energy-split.md#3-a-rear-axle-traction-limit-without-the-relocation)) |
 | Downforce and drag that change with speed or ride height | Within 0.03 s after a refit, so [parked](limits.md#the-cfd-map-tested-before-building-it-parked) |
-| Banking, surveyed at 1.3–5.5% by corner in Barcelona | −2.42 s with grip held fixed. After a refit, corner speeds kept out of the fit miss by 7.7 km/h against 6.4 without ([test](barcelona-banking.md#the-test)), so it stays off. Both this and the row below were tested on a road [laid in the wrong place](barcelona-t1-error.md), and both help once it is moved |
+| Banking, surveyed at 1.3–5.5% by corner in Barcelona | −2.42 s with grip held fixed. After a refit, corner speeds kept out of the fit miss by 7.7 km/h against 6.4 without ([test](barcelona-banking.md#the-test)), so it stays off. Both this and the row below were tested on a road [laid in the wrong place](barcelona-t1-error.md), and neither hurts once it is moved. Dips clearly help there; banking's own gain is not established |
 | Crests and dips in the grip fit | Corner speeds miss by 8.4–8.7 km/h with them against 7.8 without (measured with the old wing openings), so they stay off |
 
 ## Can't be seen in public data
