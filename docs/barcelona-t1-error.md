@@ -1,5 +1,41 @@
 # Why the Barcelona hybrid carries too much speed through T1–T2
 
+**Cause, found 2026-12-23: the model's road is in the wrong place.** The rest of this page predates that and compares paths without knowing which one stays on the track.
+
+`track.transfer_widths` lays the road's full width around the timing feed's line, as if that line were the road's centre. It isn't. Against the [surveyed centre](barcelona-banking.md) the feed runs outside, inside, outside through the corners, up to 7.3 m from the centre of a road about 11 m wide. The line search then cuts each corner a second time. At T1's apex the model's line is 8.3 m from the true centre, so it is off the track and its corner is too wide.
+
+Checks that don't use corner speeds:
+
+| | Model now | Road in its surveyed place | Feed line |
+|---|---|---|---|
+| Lap with the car over the true track edge | 37% | 4% | 6% |
+| Line shorter than the measured driven distance, seven sections | 77 m | 38 m | 13 m |
+
+**Moving the road is not enough alone.** It takes T1 from +9.5 to −4.3 km/h, but T14 becomes 25 km/h too slow. The too-wide line had been hiding two missing effects. T14 sits in a dip that presses the car down, T3 and T9 go over crests, and most corners are banked. With all three, over eight draws and with grip refitted on each scored line:
+
+| RMS corner-speed miss [km/h] | Unseen drivers | Final stints | Draws better than now |
+|---|---|---|---|
+| Model now | 6.40 | 8.14 | |
+| Road moved | 10.03 | 10.73 | 0 and 0 of 8 |
+| Road moved, dips | 5.56 | 6.82 | 7 and 8 of 8 |
+| Road moved, dips and banking | **5.40** | **6.48** | 7 and 8 of 8 |
+
+| Miss on unseen drivers [km/h] | T1 | T3 | T4 | T5 | T7 | T9 | T10 | T12 | T14 |
+|---|---|---|---|---|---|---|---|---|---|
+| Model now | +9.5 | −1.8 | −4.5 | −5.3 | +4.9 | −1.4 | −3.7 | −6.8 | −10.3 |
+| All three | −0.4 | −0.5 | +3.8 | −4.3 | −5.9 | +0.1 | −2.8 | +6.5 | −11.5 |
+
+What limits this result:
+
+- The combination was chosen after seeing T14 fail, so these held-out laps are no longer untouched. Another circuit is the clean test.
+- Without the last grip refit, the three together only tie the model now (6.70 against 6.69 km/h, 4 of 8 draws).
+- T14 is still 11.5 km/h too slow, and T7 and T12 miss by about 6.
+- Nothing is changed in the model yet. The same code places the road at every circuit, but the size of the error elsewhere is not measured. The width database could supply the centre there, though its fit to the feed is up to 39 m out where Barcelona was rebuilt, so that fit has to be fixed first.
+
+[Every draw and corner](barcelona-road-position.csv)
+
+## Earlier investigation
+
 On the 315 previously scored braking laps, the hybrid and QSS are near the same speed roughly 55 m before the apex. By 35 m before it the free-path hybrid is about 10 km/h faster than QSS on unseen drivers. A controlled change to where the hybrid can drive reproduces most of its extra apex speed. Both solvers also brake late on approach. Moving that brake mark has a different effect from changing the path through the turn.
 
 The braking comparisons use 189 unseen-driver laps and 126 reserved final-stint laps, each on the same three training-derived lines. Every controller receives that lap's measured speed before braking. Figures are means across the three draws, with equal weight per lap within each holdout. This is a follow-up on the existing holdouts. The 431-lap T2 clock check below retains the larger timing cohort from the original study. [Original experiment and lap selection](barcelona-paired-draws.md)
