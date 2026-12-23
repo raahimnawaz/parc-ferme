@@ -67,11 +67,11 @@ including the switch between straight and corner mode. [What the lap model leave
 missing effect with its size in lap time.
 
 **Evidence at Barcelona.** With each corner's window on the field's own apex, the fitted field car misses the nine
-fitted corners' minimum speeds by 8.0 km/h rms. That is one draw: the line search stops short of the fastest line, at
-a point its sweep order sets. Over eight orders the misfit ran from 8.0 to 9.1 km/h (mean 8.4 ± 0.4). The sim was
-too fast at Turn 1 on every draw (+12 ± 2 km/h) and too slow at Turn 14 (−21 ± 1 km/h) and at Turns 5 and 12 (−3 and
-−4 km/h, standard deviation at most 1.6), so those biases belong to the point mass and the track, not to one line.
-Turn 9 moved most with the line (+4 ± 3 km/h). On the minimum-curvature line, which no car shapes, the field car
+fitted corners' minimum speeds by 8.7 km/h rms. That is one draw: the line search stops short of the fastest line, at
+a point its sweep order sets. Over eight orders the misfit ran from 7.6 to 8.8 km/h (mean 8.3 ± 0.5). The sim was
+too fast at Turn 1 on every draw (+11 ± 3 km/h) and too slow at Turn 14 (−20 ± 1 km/h) and at Turns 5 and 12 (−4 km/h
+each, standard deviation at most 0.7), so those biases belong to the point mass and the track, not to one line.
+Turn 9 moved most with the line (+6 ± 3 km/h). On the minimum-curvature line, which no car shapes, the field car
 misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran 1.5% long), the same eight draws
 missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard deviation 4 to 10 km/h). A
 1e-5 change to the car doesn't move the line (README roadmap, S2). Straight-line braking plateaus at about 3.5 g
@@ -296,7 +296,7 @@ can change the interpretation of the drag term.
 
 Windows span at least 1.5 s inside a configured straight-mode zone, at continuous full
 throttle or coast with the brake off. A pedal change, zone change or sample gap over
-0.55 s breaks a window. The 213 Barcelona windows were all at full throttle. Short lifts
+0.55 s breaks a window. The 181 Barcelona windows were all at full throttle. Short lifts
 and coasting outside these zones therefore contribute no harvest measurement here.
 The CSV is a diagnostic for the joint fit. Its coefficients do not identify combustion
 power, electric power or battery charge individually. Synthetic forward-dynamics tests

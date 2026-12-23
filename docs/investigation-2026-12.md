@@ -508,3 +508,14 @@ With the readout fixed, braking alone's shape is calibrated with confounders, an
 - The exits, which no step has fitted.
 
 **Proposal, not applied.** Test team grip from braking in the replay: swap S3's team μ for braking alone's and score the held-out laps. Then fit braking only where the drivers reach their plateau, above 175 km/h, add trail braking to the bench's world, and run the shape fit again. Until it passes, treat T7's 1.33 as what the section times need, not as the drivers' line. I'd act on the team-grip test first, because it's one change to the replay and the corner error already ranks with the grip gap across the teams.
+
+## 22 December: the wings open at the FIA's lines
+
+The lap model used to open Barcelona's wings 60 m past each corner. They now open at the FIA's lines, half-way through
+the flaps' travel: at 1358, 2229, 2976 and 4419 m on our lap, from 1198, 2202, 2915 and 4353 m. The optimum's 250 kW
+sectors moved 40 m earlier. Results dated before this used the old openings.
+
+Averaged over eight line searches, held-out lap-time errors don't change (0.97 s for unseen drivers, 0.80 s for final
+stints). The approach to Turn 4 improves (0.15 to 0.09 s fast). Final-stint corner speeds get worse (8.0 to 8.9 km/h),
+because the search settles on other lines: with the old lines kept, no corner's lowest speed moves. The synthetic drag
+test's largest miss grows from 0.375 to 0.525 m². Spielberg has no FIA lines entered yet and keeps the 60 m rule.
