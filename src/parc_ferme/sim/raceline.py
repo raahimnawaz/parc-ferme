@@ -29,6 +29,7 @@ from ..core.track import (
     min_curvature_offsets,
     offset_bounds,
     periodic_savgol,
+    periodic_smooth,
     smooth_closed,
 )
 from ..models.grip import lap_window
@@ -85,7 +86,11 @@ class OffsetLapTime:
                                                               counts=self.counts)
         ds = np.full(len(kappa), step)
         grade = (np.roll(zr, -1) - zr) / step
-        lean, rise = banked(kappa, bank[0] if bank else None)
+        rise = None
+        if self.ref.dips:
+            smooth = periodic_smooth(zr, _window(step, 60.0))
+            rise = (np.roll(smooth, -1) - 2 * smooth + np.roll(smooth, 1)) / step ** 2
+        lean, rise = banked(kappa, bank[0] if bank else None, rise)
         return qss_speed(np.abs(kappa), grade, ds, *kernel_args(self.car, zone, rise=rise), self.v_star,
                          lean=lean), ds, kappa
 
@@ -198,7 +203,8 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
     a = min_curvature_offsets(ref, car_width, margin)
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
     v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
-                                                    zones.astype(float), period=1.0))
+                                                    zones.astype(float), period=1.0),
+                              rise=start.rise() if ref.dips else None)
     lap_time = OffsetLapTime(ref, car, zones, v_star, start=a)
     t0, start_steering = lap_time.time_and_steering(a)
     steer_w = STEERING_WEIGHT_S / start_steering

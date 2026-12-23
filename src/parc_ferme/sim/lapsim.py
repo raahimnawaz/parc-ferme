@@ -444,10 +444,11 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
     """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one. With `axle`,
     the rear axle's grip also limits the drive force. With `wing_close_s`, the wings take that long to close out of
     straight mode instead of closing at once. With `train`, gears, spinning parts and tyre losses replace the fixed
-    driveline efficiency and rolling resistance. With `hills`, crests and dips change the tyres' load. With `pedal`,
+    driveline efficiency and rolling resistance. With `hills`, or on a track
+    that says it has `dips`, crests and dips change the tyres' load. With `pedal`,
     the driver feeds the power in after each corner instead of asking for all of it at once."""
     ds, grade = _path_steps(line, step_m)
-    rise = line.rise() * (line.ds / ds) ** 2 if hills else None
+    rise = line.rise() * (line.ds / ds) ** 2 if hills or line.dips else None
     if v_star is None:
         v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
                                   budget_mj=budget_mj, axle=axle, wing_close_s=wing_close_s, two_track=two_track,

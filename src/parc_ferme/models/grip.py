@@ -324,12 +324,13 @@ class GripAnalysis:
 
 
 def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None,
-            method: str = "pattern", banking: bool = False) -> GripAnalysis:
+            method: str = "pattern", surveyed=()) -> GripAnalysis:
     """S3 for an ingested session. `laps` is the lap table (warmup.laps); with a gap_ahead column, the team
     comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air. `method` picks
     the line search (`circuit_model`); `seed` draws the pattern search's order (`min_time_line`), and each draw stops
-    on another line, which the field car and its misfit move with. `banking` fits and searches on the surveyed
-    cross-slope (`circuit_model`); the comparison between teams doesn't use it."""
+    on another line, which the field car and its misfit move with. `surveyed` names the
+    parts of the surveyed road the field car is fitted and searched on (`circuit_model`); the comparison between teams
+    doesn't use it."""
     from ..core.car import air_density
     from ..sim.model import circuit_model
     from ..telemetry import placed_samples
@@ -337,7 +338,7 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     wx = s.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
     car = Car(fuel_kg=FUEL_AVG_KG, rho=rho)
-    shape = circuit_model(s, None, laps, banking=banking)
+    shape = circuit_model(s, None, laps, surveyed=surveyed)
     samples = placed_samples(s.car_data, s.location, laps[laps.green], shape.reference)
     # Windows sit on the field's apex, real and simulated alike. Corners without one stay out of the fit.
     ref_len = shape.reference.length
@@ -355,7 +356,7 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
         return {n: ((m.line.lap_distance(m.corner_s[n]) + apex[n]) / m.line.length) % 1.0 for n in v_ref.index}
 
     def search(c):
-        return circuit_model(s, c, laps, guard=guard, seed=seed, method=method, banking=banking)
+        return circuit_model(s, c, laps, guard=guard, seed=seed, method=method, surveyed=surveyed)
 
     model, field = fit_field_car(shape, search, car, v_ref, apexes)
     w, rel = team_grip(minima, v_ref, field, rho)

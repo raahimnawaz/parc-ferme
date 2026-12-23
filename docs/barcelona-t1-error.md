@@ -25,6 +25,8 @@ Checks that don't use corner speeds:
 | Model now | +9.5 | −1.8 | −4.5 | −5.3 | +4.9 | −1.4 | −3.7 | −6.8 | −10.3 |
 | All three | −0.4 | −0.5 | +3.8 | −4.3 | −5.9 | +0.1 | −2.8 | +6.5 | −11.5 |
 
+**Later the same day, on white lines measured from an aerial photo, this gain did not hold:** 8.44 and 9.47 km/h ([test and slice breakdown](barcelona-road.md)). The road centre used here was about 1 m off. The cause of T1's error stands: it goes from +9.5 to −3.1 km/h.
+
 What limits this result:
 
 - The combination was chosen after seeing T14 fail, so these held-out laps are no longer untouched. Another circuit is the clean test.
@@ -32,7 +34,7 @@ What limits this result:
 - On unseen drivers nearly all the gain is T1 itself: without it the miss goes from 5.80 to 5.69 km/h. On final stints the other corners gain too, 8.14 to 6.79.
 - Banking's own share is not established. Added to the moved road and dips, it wins 3 of 8 draws on unseen drivers and 6 of 8 on final stints.
 - T14 is still 11.5 km/h too slow, and T7 and T12 miss by about 6.
-- Nothing is changed in the model yet. The same code places the road at every circuit, but the size of the error elsewhere is not measured. The width database could supply the centre there, though its fit to the feed is up to 39 m out where Barcelona was rebuilt, so that fit has to be fixed first.
+- The model can now use the measured road, off by default. The same code places the road at every circuit, but the size of the error elsewhere is not measured. The width database could supply the centre there, though its fit to the feed is up to 39 m out where Barcelona was rebuilt, so that fit has to be fixed first.
 
 [Every draw and corner](barcelona-road-position.csv)
 

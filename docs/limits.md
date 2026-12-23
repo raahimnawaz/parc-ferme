@@ -20,6 +20,13 @@ session 11307) unless stated, and estimates are marked as such.
    clipping, lift-and-coast, fuel, tyre wear, track evolution, traffic.
 5. **Effective, not physical.** Fitted quantities are named for what they are (effective cornering grip, not tyre
    friction coefficient), and wide intervals are shown, not hidden.
+6. **Measured inputs are never tuned to laps.** Road position, width, banking, dips, car weight, power limits and air
+   density come from surveys, rules and weather. If a measured input makes the fit worse, look for the error it uncovered.
+7. **Published ranges are alarms.** Tyre grip and downforce have [ranges from published sources](barcelona-road.md#published-ranges-for-grip-and-downforce).
+   A fit outside them means something else is wrong. It is reported, never clipped to the edge.
+8. **One car across circuits.** Tyres and car behaviour are shared. Each track gets one small grip adjustment and its own
+   downforce, because teams change wings.
+9. **The pass mark is a circuit the fit has never seen.** Held-out laps at a circuit already used are a check, not a pass.
 
 ## 1. Parameter coupling (S3–S6)
 

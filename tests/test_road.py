@@ -2,13 +2,15 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from scipy.spatial import cKDTree
 
 from parc_ferme.core import track as T
-from parc_ferme.core.banking import survey, with_banking
 from parc_ferme.core.car import Car, G
+from parc_ferme.core.road import on_surveyed_road, survey
 from parc_ferme.sim.drivetrain import Drivetrain
 from parc_ferme.sim.ggv import TwoTrack
 from parc_ferme.sim.lapsim import simulate
+from parc_ferme.sim.raceline import OffsetLapTime
 
 CAR = Car(mu=1.6, cla_corner=2.5)
 R = 60.0
@@ -68,13 +70,59 @@ def test_a_line_carries_the_banking_of_its_track():
     assert T.line_from_offsets(oval(), np.zeros(len(t.s)), "flat").bank is None
 
 
-def test_barcelonas_survey_leans_into_its_corners():
+def test_a_track_with_dips_drives_them_everywhere():
+    t = oval()
+    hilly = replace(t, z=3.0 * np.sin(6 * np.pi * t.s / t.length))
+    felt = replace(hilly, dips=True)
+    assert lap(felt).lap_time == lap(hilly, hills=True).lap_time != lap(hilly).lap_time
+    assert T.line_from_offsets(felt, np.zeros(len(t.s)), "line").dips
+
+
+def test_the_line_search_times_the_dips_the_lap_feels():
+    t = oval()
+    t = replace(t, z=3.0 * np.sin(6 * np.pi * t.s / t.length))
+    zones, a = np.zeros(len(t.s), bool), np.zeros(len(t.s))
+    gap = {}
+    for dips in (False, True):
+        ref = replace(t, dips=dips)
+        built = lap(T.line_from_offsets(ref, a, "line"))
+        gap[dips] = OffsetLapTime(ref, CAR, zones, built.deploy_below_kph / 3.6, a)(a) - built.lap_time
+    assert gap[True] == pytest.approx(gap[False], abs=2e-3)
+
+
+def surveyed_centre():
     p = survey(15)
-    t = with_banking(T.build("Barcelona", p.x_m, p.y_m, ds=2.0, smooth_m=60.0), 15)
+    return T.build("Barcelona", p.x_m, p.y_m, ds=2.0, smooth_m=20.0)
+
+
+def test_the_white_lines_stay_put_when_the_track_moves_across_the_road():
+    """The bug this replaces laid the road around whichever line was driven."""
+    centre = surveyed_centre()
+    a = 3.0 * np.sin(10 * np.pi * centre.s / centre.length)
+    edges = []
+    for line in (centre, T.line_from_offsets(centre, a, "driven")):
+        road = on_surveyed_road(line, 15, ("road",))
+        nx, ny = road.normals()
+        edges.append(np.c_[road.x + road.width_left * nx, road.y + road.width_left * ny])
+        assert (road.width_left + road.width_right).mean() == pytest.approx(survey(15).width_m.mean(), abs=0.05)
+    gap = cKDTree(edges[0]).query(edges[1])[0]
+    assert np.quantile(gap, 0.95) < 1.1  # the points sit 2 m apart along the edge
+
+
+def test_barcelonas_survey_is_the_official_length_and_leans_into_its_corners():
+    t = on_surveyed_road(surveyed_centre(), 15)
+    assert t.length == pytest.approx(4657, abs=10)
+    assert 27 < np.ptp(t.z) < 32 and t.dips
     tight = np.abs(t.kappa) > 1 / 120
     assert np.mean(t.bank[tight] * np.sign(t.kappa[tight]) > 0) > 0.95
     assert 0.03 < np.mean(np.abs(t.bank[tight])) < 0.05
+
+
+def test_the_survey_refuses_other_layouts_and_unknown_parts():
+    t = surveyed_centre()
     with pytest.raises(ValueError, match="from the surveyed"):
-        with_banking(replace(t, x=t.x + 500), 15)
-    with pytest.raises(ValueError, match="no banking survey"):
+        on_surveyed_road(replace(t, x=t.x + 500), 15)
+    with pytest.raises(ValueError, match="no road survey"):
         survey(19)
+    with pytest.raises(ValueError, match="a surveyed road has"):
+        on_surveyed_road(t, 15, ("bumps",))

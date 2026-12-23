@@ -1,6 +1,6 @@
 # Barcelona's banking, measured and tested
 
-Barcelona's corners lean into the turn by 1.3% to 5.5%. The lap model can now drive over that (`banking=True` on
+Barcelona's corners lean into the turn by 1.3% to 5.5%. The lap model can now drive over that (`surveyed` on
 `circuit_model` and `grip.analyse`), but it stays **off**: with grip refitted, it predicts corner speeds it wasn't fitted on
 less well than the flat track does.
 
@@ -49,7 +49,7 @@ fitted grip already hides most of it.
 
 ## The test
 
-**Superseded in part, 2026-12-23.** This test ran on a road that was [laid in the wrong place](barcelona-t1-error.md), which is what makes T1 too fast. With the road moved and dips included, adding banking no longer hurts: the miss goes from 5.56 to 5.40 km/h on unseen drivers and from 6.82 to 6.48 on final stints. That is better on only 3 and 6 of 8 draws, so its own gain is not established.
+**Superseded in part, 2026-12-23.** This test ran on a road that was [laid in the wrong place](barcelona-t1-error.md), which is what makes T1 too fast. On the [measured road](barcelona-road.md) with dips, adding banking changes the miss by 0.1 km/h or less, so its own gain is not established.
 
 The flat and the banked car were each refitted to the race's training laps, then scored on nine corner speeds from six
 drivers and from final stints kept out of the fit, over eight draws of the line search. The rule was set before the first run:
@@ -78,5 +78,5 @@ Five corners get slightly better. T1, T3 and T10 get worse, and T1 and T10 carry
 - **T10** has little banking, so the lower refitted grip slows it. Its survey is also the least certain.
 
 This doesn't say the banking is wrong. It says the model has larger errors at single corners, and that the flat track was
-hiding part of them. Corners were not dropped after seeing the scores. Run it again once T1 is explained:
-`python -m parc_ferme.bench.banking OUT`.
+hiding part of them. Corners were not dropped after seeing the scores. This test ran at commit `acd280b`. Its successor is
+`python -m parc_ferme.bench.road OUT`.
