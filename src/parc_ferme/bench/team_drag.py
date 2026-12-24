@@ -13,6 +13,9 @@ The rule was written before any team was read outside Barcelona. Teams that shar
     3  readings with the battery off and readings at the limit agree on who has less drag (p < 0.05). A battery habit
        that looks like drag in one state wouldn't show in the other.
 
+`level` and `power_share` were added after the rule had been applied. They ask how much of a gap could be the engine's
+speed or power instead.
+
 `--rehearse N` tries the rule on N simulated seasons of each kind in KINDS, whose drags are known.
 
     python -m parc_ferme.bench.team_drag OUT [--workers N] [--rehearse N]
@@ -46,8 +49,9 @@ OWN_N = 45.0  # samples after which a car's reading in one session is limited by
 SPEED_M2 = 0.003  # teams' speed channels agree with their positions to about 0.1%, which moves drag by this
 P_TEAMS, P_STATES = 0.01, 0.05
 LEAST_M2 = 0.010  # a battery 5 kW off the state it's taken for fakes about 0.008
-REVS, LEVEL = (10000, 10500, 11000, 11500, 12000, 12500), 2  # rpm where `level` reads the engine's power, and which
-FAST_MS, KW_PER_M2 = 315 / 3.6, 385.0  # of these it's against. A usual speed, and the power 1 m² takes there
+REVS = (10000, 10500, 11000, 11500, 12000, 12500)  # rpm where `level` reads the engine's power
+LEVEL = 2  # which of them it's read against
+FAST_MS, KW_PER_M2 = 315 / 3.6, 385.0  # a usual speed for a reading, and the power 1 m² takes there
 
 
 class Evidence(NamedTuple):
