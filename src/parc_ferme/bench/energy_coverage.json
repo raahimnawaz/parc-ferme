@@ -1,125 +1,125 @@
 {
   "version": {
-    "commit": "1440a23",
+    "commit": "28c9715",
     "dirty": false
   },
-  "fingerprint": "eb1c20387e8e7ca300b906847a9c276c7e23099a84576c74c5100949a527b581",
+  "fingerprint": "985c0f88cbb60e7ce246ba6ff1f18474cca4097aceea78fd10a09d28c313dae6",
   "calibration_per_strategy": 40,
   "audit_per_strategy": 60,
   "scales": {
-    "deployment_kw": 0.8246528254542241,
-    "drag_m2": 0.8673058283432687
+    "deployment_kw": 0.7721742893227477,
+    "drag_m2": 0.8648614948364279
   },
   "quantities": {
     "deployment_kw": {
       "all": {
         "cars": 300,
-        "covered_cars": 298,
-        "cover_95": 0.9933333333333333,
-        "sd_z": 0.351500728352861,
-        "mean_z": -0.9132106640036067,
-        "median_width": 344.29030724424774,
+        "covered_cars": 300,
+        "cover_95": 1.0,
+        "sd_z": 0.4021786342134799,
+        "mean_z": -0.6782733362657097,
+        "median_width": 344.4301731925815,
         "calibrated": true
       },
       "clip": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.32691917658298186,
-        "mean_z": -1.072049076648823,
-        "median_width": 400.71973465742064,
+        "sd_z": 0.39320137725558635,
+        "mean_z": -0.8726591235726754,
+        "median_width": 393.1875502546744,
         "calibrated": true
       },
       "early_taper": {
         "cars": 60,
-        "covered_cars": 58,
-        "cover_95": 0.9666666666666667,
-        "sd_z": 0.38086731669860907,
-        "mean_z": -1.1334890192084293,
-        "median_width": 382.7140859755704,
+        "covered_cars": 60,
+        "cover_95": 1.0,
+        "sd_z": 0.3302484214466482,
+        "mean_z": -0.8807027276842654,
+        "median_width": 382.0300962556248,
         "calibrated": true
       },
       "harvest": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.3008347407995032,
-        "mean_z": -0.7478893757814848,
-        "median_width": 272.70263510575614,
+        "sd_z": 0.3626560097283003,
+        "mean_z": -0.47563508512103503,
+        "median_width": 274.6893462662948,
         "calibrated": true
       },
       "partial": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.2357692175827123,
-        "mean_z": -0.8303055092276931,
-        "median_width": 407.02574250032364,
+        "sd_z": 0.3295681852750603,
+        "mean_z": -0.6323009863398196,
+        "median_width": 397.4283057185528,
         "calibrated": true
       },
       "switching": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.31015264466589,
-        "mean_z": -0.7823203391516036,
-        "median_width": 300.2090323143344,
+        "sd_z": 0.4038979008256945,
+        "mean_z": -0.5300687586107534,
+        "median_width": 303.53728919913124,
         "calibrated": true
       }
     },
     "drag_m2": {
       "all": {
         "cars": 300,
-        "covered_cars": 294,
-        "cover_95": 0.98,
-        "sd_z": 0.4289462602558471,
-        "mean_z": -1.0598227124401056,
-        "median_width": 0.782131614711166,
+        "covered_cars": 299,
+        "cover_95": 0.9966666666666667,
+        "sd_z": 0.4413012151479006,
+        "mean_z": -0.9599165298739842,
+        "median_width": 0.8110949661378961,
         "calibrated": true
       },
       "clip": {
         "cars": 60,
-        "covered_cars": 58,
-        "cover_95": 0.9666666666666667,
-        "sd_z": 0.34137588010028097,
-        "mean_z": -1.1705209302498831,
-        "median_width": 1.0111819667301312,
+        "covered_cars": 59,
+        "cover_95": 0.9833333333333333,
+        "sd_z": 0.3779289621066688,
+        "mean_z": -1.0650373723453777,
+        "median_width": 1.04711482352826,
         "calibrated": true
       },
       "early_taper": {
         "cars": 60,
-        "covered_cars": 57,
-        "cover_95": 0.95,
-        "sd_z": 0.3885715980017185,
-        "mean_z": -1.270190597002024,
-        "median_width": 0.938360415508787,
+        "covered_cars": 60,
+        "cover_95": 1.0,
+        "sd_z": 0.3778745133845299,
+        "mean_z": -1.1527695761245196,
+        "median_width": 0.9683159349077464,
         "calibrated": true
       },
       "harvest": {
         "cars": 60,
-        "covered_cars": 59,
-        "cover_95": 0.9833333333333333,
-        "sd_z": 0.44669041881435945,
-        "mean_z": -0.9314435573419991,
-        "median_width": 0.5680365901562774,
+        "covered_cars": 60,
+        "cover_95": 1.0,
+        "sd_z": 0.4283225799042866,
+        "mean_z": -0.8281044184155898,
+        "median_width": 0.6085688477966904,
         "calibrated": true
       },
       "partial": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.40406337079014276,
-        "mean_z": -0.9702809086150403,
-        "median_width": 1.053777009829436,
+        "sd_z": 0.4540003539652365,
+        "mean_z": -0.9046194595076323,
+        "median_width": 1.0580521329266146,
         "calibrated": true
       },
       "switching": {
         "cars": 60,
         "covered_cars": 60,
         "cover_95": 1.0,
-        "sd_z": 0.45708188282492185,
-        "mean_z": -0.9566775689915807,
-        "median_width": 0.6275358023099769,
+        "sd_z": 0.4789601307538678,
+        "mean_z": -0.8490518229768015,
+        "median_width": 0.6507423908236762,
         "calibrated": true
       }
     }
@@ -130,119 +130,119 @@
     "calibration_per_strategy": 40,
     "audit_per_strategy": 60,
     "scales": {
-      "deployment_kw": 0.8246528254542241,
-      "drag_m2": 0.8673058283432687
+      "deployment_kw": 0.7721742893227477,
+      "drag_m2": 0.8648614948364279
     },
     "quantities": {
       "deployment_kw": {
         "all": {
           "cars": 300,
-          "covered_cars": 298,
-          "cover_95": 0.9933333333333333,
-          "sd_z": 0.3515007283528611,
-          "mean_z": -0.9132106640036067,
-          "median_width": 344.29030724424774,
+          "covered_cars": 300,
+          "cover_95": 1.0,
+          "sd_z": 0.4021786342134799,
+          "mean_z": -0.6782733362657097,
+          "median_width": 344.4301731925815,
           "calibrated": true
         },
         "clip": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.32691917658298186,
-          "mean_z": -1.072049076648823,
-          "median_width": 400.71973465742064,
+          "sd_z": 0.39320137725558635,
+          "mean_z": -0.8726591235726754,
+          "median_width": 393.1875502546744,
           "calibrated": true
         },
         "early_taper": {
           "cars": 60,
-          "covered_cars": 58,
-          "cover_95": 0.9666666666666667,
-          "sd_z": 0.38086731669860907,
-          "mean_z": -1.1334890192084295,
-          "median_width": 382.7140859755704,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.3302484214466482,
+          "mean_z": -0.8807027276842654,
+          "median_width": 382.0300962556248,
           "calibrated": true
         },
         "harvest": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.3008347407995032,
-          "mean_z": -0.7478893757814848,
-          "median_width": 272.7026351057561,
+          "sd_z": 0.3626560097283003,
+          "mean_z": -0.47563508512103503,
+          "median_width": 274.6893462662948,
           "calibrated": true
         },
         "partial": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.2357692175827123,
-          "mean_z": -0.8303055092276932,
-          "median_width": 407.0257425003236,
+          "sd_z": 0.3295681852750603,
+          "mean_z": -0.6323009863398196,
+          "median_width": 397.4283057185528,
           "calibrated": true
         },
         "switching": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.31015264466589004,
-          "mean_z": -0.7823203391516036,
-          "median_width": 300.2090323143344,
+          "sd_z": 0.40389790082569454,
+          "mean_z": -0.5300687586107535,
+          "median_width": 303.53728919913124,
           "calibrated": true
         }
       },
       "drag_m2": {
         "all": {
           "cars": 300,
-          "covered_cars": 294,
-          "cover_95": 0.98,
-          "sd_z": 0.4289462602558471,
-          "mean_z": -1.0598227124401056,
-          "median_width": 0.782131614711166,
+          "covered_cars": 299,
+          "cover_95": 0.9966666666666667,
+          "sd_z": 0.4413012151479006,
+          "mean_z": -0.9599165298739842,
+          "median_width": 0.8110949661378961,
           "calibrated": true
         },
         "clip": {
           "cars": 60,
-          "covered_cars": 58,
-          "cover_95": 0.9666666666666667,
-          "sd_z": 0.34137588010028097,
-          "mean_z": -1.1705209302498831,
-          "median_width": 1.0111819667301312,
+          "covered_cars": 59,
+          "cover_95": 0.9833333333333333,
+          "sd_z": 0.3779289621066688,
+          "mean_z": -1.0650373723453777,
+          "median_width": 1.04711482352826,
           "calibrated": true
         },
         "early_taper": {
           "cars": 60,
-          "covered_cars": 57,
-          "cover_95": 0.95,
-          "sd_z": 0.3885715980017185,
-          "mean_z": -1.270190597002024,
-          "median_width": 0.938360415508787,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.3778745133845299,
+          "mean_z": -1.1527695761245196,
+          "median_width": 0.9683159349077464,
           "calibrated": true
         },
         "harvest": {
           "cars": 60,
-          "covered_cars": 59,
-          "cover_95": 0.9833333333333333,
-          "sd_z": 0.44669041881435945,
-          "mean_z": -0.9314435573419991,
-          "median_width": 0.5680365901562774,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.4283225799042866,
+          "mean_z": -0.8281044184155898,
+          "median_width": 0.6085688477966904,
           "calibrated": true
         },
         "partial": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.40406337079014276,
-          "mean_z": -0.9702809086150403,
-          "median_width": 1.053777009829436,
+          "sd_z": 0.4540003539652365,
+          "mean_z": -0.9046194595076323,
+          "median_width": 1.0580521329266146,
           "calibrated": true
         },
         "switching": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.45708188282492185,
-          "mean_z": -0.9566775689915807,
-          "median_width": 0.6275358023099769,
+          "sd_z": 0.4789601307538678,
+          "mean_z": -0.8490518229768015,
+          "median_width": 0.6507423908236762,
           "calibrated": true
         }
       }
@@ -254,119 +254,119 @@
     "calibration_per_strategy": 40,
     "audit_per_strategy": 60,
     "scales": {
-      "deployment_kw": 0.8246528254542241,
-      "drag_m2": 0.8673058283432687
+      "deployment_kw": 0.7721742893227477,
+      "drag_m2": 0.8648614948364279
     },
     "quantities": {
       "deployment_kw": {
         "all": {
           "cars": 300,
-          "covered_cars": 298,
-          "cover_95": 0.9933333333333333,
-          "sd_z": 0.35175240869511143,
-          "mean_z": -0.9124550900608128,
-          "median_width": 344.29030724424763,
+          "covered_cars": 300,
+          "cover_95": 1.0,
+          "sd_z": 0.4021786342134799,
+          "mean_z": -0.6782733362657097,
+          "median_width": 344.4301731925815,
           "calibrated": true
         },
         "clip": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.32910682582714335,
-          "mean_z": -1.0703837175400814,
-          "median_width": 400.71973465742064,
+          "sd_z": 0.39320137725558635,
+          "mean_z": -0.8726591235726754,
+          "median_width": 393.1875502546744,
           "calibrated": true
         },
         "early_taper": {
           "cars": 60,
-          "covered_cars": 58,
-          "cover_95": 0.9666666666666667,
-          "sd_z": 0.382065609178007,
-          "mean_z": -1.1313765086032015,
-          "median_width": 382.71408597557036,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.3302484214466482,
+          "mean_z": -0.8807027276842654,
+          "median_width": 382.0300962556248,
           "calibrated": true
         },
         "harvest": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.30083474079950323,
-          "mean_z": -0.7478893757814848,
-          "median_width": 272.70263510575614,
+          "sd_z": 0.36265600972830037,
+          "mean_z": -0.47563508512103503,
+          "median_width": 274.6893462662948,
           "calibrated": true
         },
         "partial": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.2357692175827123,
-          "mean_z": -0.8303055092276932,
-          "median_width": 407.02574250032364,
+          "sd_z": 0.3295681852750603,
+          "mean_z": -0.6323009863398196,
+          "median_width": 397.4283057185528,
           "calibrated": true
         },
         "switching": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.31015264466589004,
-          "mean_z": -0.7823203391516037,
-          "median_width": 300.2090323143344,
+          "sd_z": 0.4038979008256945,
+          "mean_z": -0.5300687586107534,
+          "median_width": 303.53728919913124,
           "calibrated": true
         }
       },
       "drag_m2": {
         "all": {
           "cars": 300,
-          "covered_cars": 294,
-          "cover_95": 0.98,
-          "sd_z": 0.43041494891003107,
-          "mean_z": -1.0586185967545798,
-          "median_width": 0.782131614711166,
+          "covered_cars": 299,
+          "cover_95": 0.9966666666666667,
+          "sd_z": 0.4413012151479006,
+          "mean_z": -0.9599165298739842,
+          "median_width": 0.8110949661378961,
           "calibrated": true
         },
         "clip": {
           "cars": 60,
-          "covered_cars": 58,
-          "cover_95": 0.9666666666666667,
-          "sd_z": 0.346657703038034,
-          "mean_z": -1.1680824997234929,
-          "median_width": 1.0111819667301312,
+          "covered_cars": 59,
+          "cover_95": 0.9833333333333333,
+          "sd_z": 0.3779289621066688,
+          "mean_z": -1.0650373723453777,
+          "median_width": 1.04711482352826,
           "calibrated": true
         },
         "early_taper": {
           "cars": 60,
-          "covered_cars": 57,
-          "cover_95": 0.95,
-          "sd_z": 0.39474044981109047,
-          "mean_z": -1.2666084491007856,
-          "median_width": 0.938360415508787,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.3778745133845299,
+          "mean_z": -1.1527695761245196,
+          "median_width": 0.9683159349077464,
           "calibrated": true
         },
         "harvest": {
           "cars": 60,
-          "covered_cars": 59,
-          "cover_95": 0.9833333333333333,
-          "sd_z": 0.44669041881435945,
-          "mean_z": -0.9314435573419991,
-          "median_width": 0.5680365901562774,
+          "covered_cars": 60,
+          "cover_95": 1.0,
+          "sd_z": 0.4283225799042866,
+          "mean_z": -0.8281044184155898,
+          "median_width": 0.6085688477966904,
           "calibrated": true
         },
         "partial": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.40406337079014276,
-          "mean_z": -0.9702809086150403,
-          "median_width": 1.053777009829436,
+          "sd_z": 0.4540003539652365,
+          "mean_z": -0.9046194595076323,
+          "median_width": 1.0580521329266146,
           "calibrated": true
         },
         "switching": {
           "cars": 60,
           "covered_cars": 60,
           "cover_95": 1.0,
-          "sd_z": 0.45708188282492185,
-          "mean_z": -0.9566775689915807,
-          "median_width": 0.6275358023099769,
+          "sd_z": 0.4789601307538678,
+          "mean_z": -0.8490518229768015,
+          "median_width": 0.6507423908236762,
           "calibrated": true
         }
       }
@@ -378,9 +378,9 @@
     "pairs": 150,
     "covered_pairs": 150,
     "cover_95": 1.0,
-    "sd_z": 0.37436949751233933,
-    "mean_z": -0.041530378987840254,
-    "median_width": 1.3468728079133183,
+    "sd_z": 0.3391867232865805,
+    "mean_z": -0.03910284922646617,
+    "median_width": 1.3756727069870718,
     "calibrated": true
   }
 }
