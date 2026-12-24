@@ -274,7 +274,7 @@ def corners(rows, sliced, asked):
     (`downforce_asked`) in the race and in qualifying."""
     g = rows[~rows.case.str.startswith("quali")].groupby(["circuit", "corner", "case"])[["observed_kph", "frozen_kph"]]
     speed = g.mean()
-    error = (speed.frozen_kph - speed.observed_kph).unstack("case").reindex(columns=["now", "road", "whole"])
+    error = (speed.frozen_kph - speed.observed_kph).unstack("case").reindex(columns=["now", "road", "whole", "settled"])
     parts = (sliced.frozen - sliced.real_kph).groupby([sliced.circuit, sliced.corner, part(sliced).astype(str)]).mean()
     lowest = speed.observed_kph.groupby(level=["circuit", "corner"]).first().rename("lowest_kph")
     areas = asked.set_index(["circuit", "corner", "case"]).asked_m2.unstack("case").reindex(lowest.index)

@@ -88,6 +88,22 @@ car is short of downforce. At equal corner speed neither is larger than chance.
 
 Every circuit's numbers are in [circuits.csv](circuits.csv).
 
+### Which features, at which circuit
+
+![Speed error by feature and circuit](circuits-features.png)
+
+This is the race on the measured roads with the finished start, without slopes. A hairpin turns 130° or more below 110
+km/h. A chicane has a bend the other way within 90 m.
+
+- **Most right: the lowest speed in slow corners.** Of the 107 hairpins, chicanes and other slow corners, 59 are within
+  5 km/h and 92 within 10. The furthest is Baku's T15, 32 too fast.
+- **Top speed is close.** On each circuit's longest straight it is 7 km/h off (median), and within 1 at Baku, Melbourne,
+  Mexico City and Miami. Madring is the furthest, 22 too slow.
+- **Most wrong: corners over 160 km/h.** The car is too slow at 36 of the 37: by 50 km/h at Austin's T4, 43 to 49 at
+  Lusail's T12 to T15 and 38 at Spa's T10. The exception is Silverstone's T9, 2 too fast at 250 km/h.
+- **Wrong almost everywhere: leaving slow corners.** 60 m after them the car is 29 km/h too fast. Driven with each
+  race's own measured battery power, pedal and drivetrain losses it is 12 too fast.
+
 ### Where in each corner
 
 ![Where in the corner Barcelona's car goes wrong](circuits-slices.png)
@@ -104,8 +120,9 @@ Each corner is cut into 100 slices of 3 m, 150 m either side of its apex. This i
 - **It arrives too fast.** At 100 m before the apex it is 15 to 20 km/h too fast in every group of corners up to 200
   km/h.
 
-Each corner's errors are in [circuits-corners.csv](circuits-corners.csv), with the downforce its real speed asks for in
-the race and in qualifying (`inf` where even 8 m² isn't enough).
+Each corner's errors are in [circuits-corners.csv](circuits-corners.csv), on each road and with the finished start
+(`settled`), with the downforce its real speed asks for in the race and in qualifying (`inf` where even 8 m² isn't
+enough).
 
 ## Known errors
 
@@ -113,7 +130,10 @@ the race and in qualifying (`inf` where even 8 m² isn't enough).
   tenth more cornering. With slopes on, the fit gives that to the road instead of the tyres (grip 1.62, was 1.98), and
   the car loses it wherever corners lean less: 5 to 8 km/h at Austin, Las Vegas, Madring, Miami, Monaco and Montreal.
   Zandvoort's corners lean 8.6% and its miss falls from 20.5 to 13.4. Real cars don't lose that grip on the flat, and
-  why isn't known.
+  why isn't known. Fitting one car to the nine circuits together doesn't fix it: with slopes and dips the circuit left
+  out is closer at 4 of the 9, and the average miss is 13.2 km/h against 11.6 without. The nine corners that lean more
+  than 6%, five of them Zandvoort's, then come out 11 km/h too fast on average. By that fit the field gets about 40% of
+  the speed the model gives for a slope, but nine circuits leave room for anything from none to 90%.
 - **Drivers use more road than the model may.** By the feed's positions the field's own line has the car over a white
   line at 62 of the 172 corners outside Shanghai. The model stays 0.3 m inside them, and has no kerbs or track limits.
 - **Lap times aren't scored.** On the measured roads the model's race lap is 1 s slow (Lusail) to 9.5 s fast (Sepang).
@@ -269,7 +289,8 @@ own [battery power, pedal and drivetrain losses](barcelona-exits.md) should put 
 - **One car from every circuit.** One circuit doesn't pin down downforce, so the car should come from all of them: one
   tyre grip, and a downforce for each circuit, since teams change wings. That downforce can be read from practice and
   tested on the race. Drive it the way the field drives, from the finished start: driven that way, the model prefers the
-  lines that match the real corner speeds better. This is S10's gate, the tyre and downforce split.
+  lines that match the real corner speeds better. This is S10's gate, the tyre and downforce split. Slopes stay out of
+  it until they help at a circuit the car hasn't seen.
 - Use the roads. They stay off until a car that fits them exists.
 - The FIA's energy limits for each race, engine-part use and penalties.
 - Laps with car damage, which still count as green.

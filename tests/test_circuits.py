@@ -156,13 +156,15 @@ def test_the_slices_show_where_in_the_corner_a_wrong_car_is_wrong(field, tmp_pat
             saved = (model, None, None, {"frozen": car})
             (tmp_path / f"square-{case}-{seed}.pkl").write_bytes(pickle.dumps(saved))
         sliced = bench.slice_corners("square", case, tmp_path)
-        rows = pd.DataFrame({"circuit": "square", "corner": [1, 2, 3, 4], "case": "road", "observed_kph": 100.0,
-                             "frozen_kph": 95.0})
+        rows = pd.concat([pd.DataFrame({"circuit": "square", "corner": [1, 2, 3, 4], "case": road,
+                                        "observed_kph": 100.0, "frozen_kph": v})
+                          for road, v in {"road": 95.0, "settled": 98.0}.items()])
         asked = pd.DataFrame({"circuit": "square", "corner": [1, 2, 3, 4], "case": "road", "asked_m2": 2.4})
         parts[case] = bench.corners(rows, sliced, asked)
     assert parts["right"][list(slices.PHASES)].abs().to_numpy().max() < 3
     assert parts["weak"].apex.abs().max() < 3 and parts["weak"].away.max() < -10
     assert parts["weak"].road.tolist() == [-5.0] * 4 and parts["weak"].lowest_kph.tolist() == [100.0] * 4
+    assert parts["weak"].settled.tolist() == [-2.0] * 4 and parts["weak"].now.isna().all()
     assert parts["weak"].race_asks_m2.tolist() == [2.4] * 4 and parts["weak"].quali_asks_m2.isna().all()
 
 
