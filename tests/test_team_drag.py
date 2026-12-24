@@ -10,6 +10,8 @@ from parc_ferme.bench.team_drag import (
     Evidence,
     Habit,
     fit,
+    level,
+    power_share,
     readings,
     season_drag,
     simulated,
@@ -57,6 +59,24 @@ def test_an_engine_that_gives_more_doesnt_read_as_drag_between_teams_that_share_
     t = race(3, dict.fromkeys(TEAMS, 0.98), engine_kw={team: power[maker] for team, maker in ENGINES.items()})
     assert season_drag(fit(t)[0], "team").drag.abs().max() < 0.012
     assert season_drag(fit(t, engines=False)[0], "team").drag.abs().max() > 0.03
+
+
+def test_an_engine_that_fades_at_high_revs_is_not_drag():
+    """McLaren's top gear is the shortest of the Mercedes-engined cars', so its engine turns fastest at any speed."""
+    t = pd.concat([race(k, dict.fromkeys(TEAMS, 0.98), fade_kw=20.0) for k in range(3)], ignore_index=True)
+    at_11000, kw = level(t)
+    raw, left = (season_drag(fit(q)[0], "team").drag["McLaren"] for q in (t, at_11000))
+    assert raw > 0.015 and abs(left) < raw / 2
+    assert kw[team_drag.REVS.index(11000)] == 0 and kw[team_drag.REVS.index(11500)] == pytest.approx(-10, abs=3)
+
+
+def test_a_gap_in_engine_power_shows_as_one():
+    """The same three races, their wind and all, with the teams' gaps in drag and then in power."""
+    gap = pd.Series(np.linspace(-0.05, 0.05, len(TEAMS)), np.random.default_rng(1).permutation(TEAMS))
+    drag, kw = (0.98 + gap).to_dict(), (400 - team_drag.KW_PER_M2 * gap).to_dict()
+    in_drag = power_share(pd.concat([race(k, drag) for k in range(3)]))[0]
+    in_power = power_share(pd.concat([race(k, dict.fromkeys(TEAMS, 0.98), engine_kw=kw) for k in range(3)]))[0]
+    assert in_drag < 0.5 < in_power and in_power - in_drag == pytest.approx(1, abs=0.25)
 
 
 def test_cars_seen_in_different_battery_states_are_not_compared():
@@ -138,8 +158,9 @@ def test_the_report_has_every_team_and_what_other_choices_give(tmp_path):
     found, tables = team_drag.report(sessions, tmp_path)
     assert {f.name for f in tmp_path.iterdir()} == {"team_drag.json"} | {f"team_drag_{n}.csv" for n in tables}
     assert sorted(tables["teams"].index) == TEAMS and tables["teams"].notna().all(axis=None)
-    assert set(tables["cases"]) == {"as read", *team_drag.SUBSETS}
+    assert set(tables["cases"]) == {"as read", "engine speed taken out", *team_drag.SUBSETS}
     assert np.allclose(tables["cases"]["as read"], tables["teams"].drag)
+    assert list(tables["revs"].index) == list(team_drag.REVS) and len(found["power_share"]) == 2
     assert tables["circuits"].shape == (3, len(TEAMS)) and len(tables["tow"]) == len(team_drag.TOW_S)
 
 

@@ -46,6 +46,8 @@ OWN_N = 45.0  # samples after which a car's reading in one session is limited by
 SPEED_M2 = 0.003  # teams' speed channels agree with their positions to about 0.1%, which moves drag by this
 P_TEAMS, P_STATES = 0.01, 0.05
 LEAST_M2 = 0.010  # a battery 5 kW off the state it's taken for fakes about 0.008
+REVS, LEVEL = (10000, 10500, 11000, 11500, 12000, 12500), 2  # rpm where `level` reads the engine's power, and which
+FAST_MS, KW_PER_M2 = 315 / 3.6, 385.0  # of these it's against. A usual speed, and the power 1 m² takes there
 
 
 class Evidence(NamedTuple):
@@ -71,16 +73,20 @@ def readings(p, overtake, **power):
     return p[np.abs(p.drag - field) < 3 * WIDE_M2]
 
 
-def design(t, engines):
+def design(t, engines, also):
     """Which tow band, car, state and place, ten minutes and, with `engines`, state and engine each reading belongs to,
-    one column each. Also the cars, in the order of their columns."""
+    one column each, with those of `also` after the tow's. Then how many columns every session shares, and the cars in
+    the order of theirs."""
     maker = t.team.map(ENGINES)
     car = t.team + " " + t.driver_number.astype(str)
     groups = [t.state + (t.s // PLACE_M).astype(str), (t.clock // BLOCK_S).astype(str)]
     groups += [t.state + maker] if engines else [t.state]
-    tow = (np.searchsorted(TOW_S, t.gap, side="right")[:, None] == np.arange(1, len(TOW_S))).astype(float)
+    shared = np.searchsorted(TOW_S, t.gap, side="right")[:, None] == np.arange(1, len(TOW_S))
+    if also:
+        shared = np.hstack([shared, also(t)])
     cars = pd.get_dummies(car)
-    return np.hstack([tow, cars, *(pd.get_dummies(g) for g in groups)]).astype(float), cars.columns.to_numpy(str)
+    X = np.hstack([shared, cars, *(pd.get_dummies(g) for g in groups)]).astype(float)
+    return X, shared.shape[1], cars.columns.to_numpy(str)
 
 
 def without(M, v, gone):
@@ -90,31 +96,61 @@ def without(M, v, gone):
     return M[np.ix_(rest, rest)] - G @ M[gone][:, rest], v[rest] - G @ v[gone]
 
 
-def fit(t, engines=True):
-    """What each session says about its cars, and the tow in each band [m²], from every reading as
+def fit(t, engines=True, also=None):
+    """What each session says about its cars, and the tow in each band [m²] and the numbers of `also`, all from
 
-        car + (battery state, place) + ten minutes + tow, and with `engines` (battery state, engine)
+        reading = car + (battery state, place) + ten minutes + tow, and with `engines` (battery state, engine)
 
-    all but the tow separate for each session. A reading counts less the further off it is, by Tukey's biweight."""
-    at = [(r.circuit.iloc[0], key, r, *design(r, engines), r.drag.to_numpy()) for key, r in t.groupby("session")]
-    towed, off = slice(0, len(TOW_S) - 1), [y - np.median(y) for *_, y in at]
+    plus what the columns `also` gives for each reading. The tow and `also` are the season's, the rest each session's
+    own. A reading counts less the further off it is, by Tukey's biweight."""
+    at = [(r, *design(r, engines, also), r.drag.to_numpy()) for _, r in t.groupby("session")]
+    n, off = at[0][2], [y - np.median(y) for *_, y in at]
     for _ in range(ROUNDS):
         weights = [np.clip(1 - (e / WIDE_M2) ** 2, 0, None) ** 2 for e in off]
-        eqs = [(X.T @ (w[:, None] * X), X.T @ (w * y)) for (*_, X, _, y), w in zip(at, weights, strict=True)]
-        M, v = (sum(part) for part in zip(*(without(*eq, slice(towed.stop, None)) for eq in eqs), strict=True))
-        tow = np.linalg.pinv(M, rcond=1e-9, hermitian=True) @ v
+        eqs = [(X.T @ (w[:, None] * X), X.T @ (w * y)) for (_, X, *_, y), w in zip(at, weights, strict=True)]
+        M, v = (sum(part) for part in zip(*(without(*eq, slice(n, None)) for eq in eqs), strict=True))
+        shared = np.linalg.pinv(M, rcond=1e-9, hermitian=True) @ v
         off = []
-        for (*_, X, _, y), (M, v) in zip(at, eqs, strict=True):
-            rest = np.linalg.pinv(M[towed.stop:, towed.stop:], rcond=1e-9, hermitian=True)
-            b = np.r_[tow, rest @ (v[towed.stop:] - M[towed.stop:, towed] @ tow)]
-            off.append(y - X @ b)
+        for (_, X, *_, y), (M, v) in zip(at, eqs, strict=True):
+            own = np.linalg.pinv(M[n:, n:], rcond=1e-9, hermitian=True) @ (v[n:] - M[n:, :n] @ shared)
+            off.append(y - X @ np.r_[shared, own])
     found = []
-    for (circuit, key, r, _, cars, _), (M, v) in zip(at, eqs, strict=True):
-        M, v = M[towed.stop:, towed.stop:], v[towed.stop:] - M[towed.stop:, towed] @ tow
-        info, pull = without(M, v, slice(len(cars), None))
+    for (r, _, _, cars, _), (M, v) in zip(at, eqs, strict=True):
+        info, pull = without(M[n:, n:], v[n:] - M[n:, :n] @ shared, slice(len(cars), None))
         team = dict(zip(r.team + " " + r.driver_number.astype(str), r.team, strict=True))
-        found.append(Evidence(circuit, key, np.array([team[c] for c in cars]), cars, info, pull))
-    return found, np.r_[tow, 0.0]
+        team = np.array([team[c] for c in cars])
+        found.append(Evidence(r.circuit.iloc[0], r.session.iloc[0], team, cars, info, pull))
+    return found, np.insert(shared, len(TOW_S) - 1, 0.0)
+
+
+def slower(t):
+    """How much more a gap in engine power shows in each reading than it would at FAST_MS, for each team."""
+    return (t.team.to_numpy()[:, None] == sorted(ENGINES)) * ((FAST_MS / t.v.to_numpy()) ** 3 - 1)[:, None]
+
+
+def revs(t):
+    """What 1 kW more from the engine at each of REVS does to each reading, with power running straight from one to the
+    next. Then the reading's speed, because a headwind makes a car both slower and draggier."""
+    share = np.array([np.interp(t.rpm, REVS, one) for one in np.eye(len(REVS))]).T
+    return np.c_[-share / t.per_m2.to_numpy()[:, None], slower(t).sum(1)][:, np.arange(len(REVS) + 1) != LEVEL]
+
+
+def level(t):
+    """The readings as if the engine gave the same power at any speed, and what it gives at each of REVS beyond its
+    power at 11,000 rpm [kW]. Teams that share an engine don't share a top gear, so one may turn it past its best."""
+    kw = fit(t, also=revs)[1][len(TOW_S):-1]
+    return t.assign(drag=t.drag - revs(t)[:, :-1] @ kw), np.insert(kw, LEVEL, 0.0)
+
+
+def power_share(t):
+    """How far the gaps between teams that share an engine behave like engine power, and its standard error. A gap in
+    power shrinks with the cube of speed and one in drag doesn't, so this is 1 if they are power and 0 if drag."""
+    evidence, slope = fit(t, also=slower)
+    gap, slope = season_drag(evidence, "team", draws=2).drag, pd.Series(slope[len(TOW_S):], sorted(ENGINES))
+    slope = np.concatenate([slope[gap.index[g]] - slope[gap.index[g]].mean() for g in makers(gap.index)])
+    gap = np.concatenate([gap.iloc[g] for g in makers(gap.index)])
+    share, free = gap @ slope / (gap @ gap), len(gap) - len(makers(sorted(ENGINES))) - 1
+    return share, np.sqrt(((slope - share * gap) ** 2).sum() / free / (gap @ gap))
 
 
 def pieces(evidence, by):
@@ -231,9 +267,11 @@ class Habit(NamedTuple):
     near: float  # share of passes close behind another car
 
 
-def simulated(rng, drag, habit, laps=55, rho=1.15, engine_kw=400.0, overtake=False, day="2026-06-14", step_s=0.02):
+def simulated(rng, drag, habit, laps=55, rho=1.15, engine_kw=400.0, fade_kw=0.0, overtake=False, day="2026-06-14",
+              step_s=0.02):
     """A race's samples, as `straight_drag.samples` gives them, of two cars a team down one straight. `drag` is a number
-    or a pair for each team. The bench isn't told of the slope, the wind, a team's extra mass or the tow."""
+    or a pair for each team. The engine loses `fade_kw` for every 1,000 rpm above 10,500. The bench isn't told of that,
+    the slope, the wind, a team's extra mass or the tow."""
     teams = sorted(drag)
     lap, car = (x.ravel() for x in np.mgrid[:laps, :2 * len(teams)])
     team, n = car // 2, len(car)
@@ -256,33 +294,36 @@ def simulated(rng, drag, habit, laps=55, rho=1.15, engine_kw=400.0, overtake=Fal
         limit = LIMIT_KW * deploy_fraction_array(v, overtake) - short
         since = since + step_s * (x > fade)
         battery = np.where(since > 0, np.maximum(limit - rate * since, np.minimum(rest, limit)), limit)
-        revs = turn[cars, (v[:, None] >= up).sum(1)]
-        engine = power * np.minimum(1, (0.27 * revs * v * 30 / np.pi + 165) / 3000)
+        turns = turn[cars, (v[:, None] >= up).sum(1)]
+        rpm = turns * v * 30 / np.pi
+        engine = power * np.minimum(1, (0.27 * rpm + 165) / 3000) - fade_kw * np.maximum(rpm / 1000 - 10.5, 0)
         load = mass * G + rho * v * v
         resist = area * rho / 2 * (v + wind) ** 2 + train.rolling * load + 0.002 * np.sin(x / 80) * mass * G
         slip = (moving * a + resist) ** 2 / (train.slip * (rear.weight * mass * G + rear.aero * rho * v * v))
         push = 1e3 * train.gearbox * (engine + train.motor * battery) / v
-        a = (push - slip - resist) / (moving + train.rear_kg + train.engine_kgm2 * revs ** 2)
+        a = (push - slip - resist) / (moving + train.rear_kg + train.engine_kgm2 * turns ** 2)
         v, x = v + step_s * a, x + step_s * v
     x, v = np.moveaxis(track, 1, 0)
     clock = np.cumsum(rng.choice([0.20, 0.24, 0.28, 0.32], (n, 60)), 1)
     i, part = np.divmod(clock / step_s, 1)
     i = np.minimum(i.astype(int), len(x) - 2)
     x, v = (q[i, cars[:, None]] * (1 - part) + q[i + 1, cars[:, None]] * part for q in (x, v))
+    rpm = turn[cars[:, None], (v[..., None] >= up[:, None]).sum(-1)] * v * 30 / np.pi
     p = pd.DataFrame({"driver_number": car + 1, "team": np.array(teams)[team], "run": cars, "lap_number": lap + 1,
                       "fuel_kg": fuel, "gap": gap}).loc[np.repeat(cars, clock.shape[1])].reset_index(drop=True)
     p = p.assign(clock=(90.0 * lap[:, None] + clock).ravel(), s=(x + rng.normal(0, 3, x.shape) - 600).ravel(),
                  speed=np.rint(3.6 * (v + rng.normal(0, 0.12, v.shape))).ravel(), throttle=100, brake=0, grade=0.0,
-                 rho=rho, day=day)
+                 rho=rho, day=day, rpm=rpm.ravel())
     return motion(p[p.s < 600].reset_index(drop=True))[lambda r: r.v * 3.6 > 260]
 
 
-KINDS = {  # sd [m²] of team drag, and [kW] of habits that look like drag
-    "equal teams": (0.0, 0.0),
-    "equal teams, habits near the two states": (0.0, 5.0),
-    "teams 0.01 m² apart": (0.01, 0.0),
-    "teams 0.02 m² apart": (0.02, 0.0),
-    "teams 0.02 m² apart, with such habits": (0.02, 5.0)}
+KINDS = {  # sd [m²] of the gaps between teams, whether they're engine power, and sd [kW] of habits that look like drag
+    "equal teams": (0.0, False, 0.0),
+    "equal teams, habits near the two states": (0.0, False, 5.0),
+    "teams 0.01 m² apart": (0.01, False, 0.0),
+    "teams 0.02 m² apart": (0.02, False, 0.0),
+    "teams 0.02 m² apart, with such habits": (0.02, False, 5.0),
+    "engines worth 0.02 m² apart": (0.02, True, 0.0)}
 WING, SETUP, DRIVER = 0.01, 0.007, 0.003  # sd [m²] of a team's wing at a circuit, a car's there, and a car's all season
 READ = ((197, 289), (245, 535), (310, 781), (584, 1665), (558, 1808), (571, 2728), (780, 3395), (388, 3953),
         (768, 3957), (497, 4549), (726, 5031), (484, 5037), (320, 5889), (637, 7090), (458, 7131), (774, 7153),
@@ -292,27 +333,28 @@ READ = ((197, 289), (245, 535), (310, 781), (584, 1665), (558, 1808), (571, 2728
 def rehearse(job, circuits=20):
     """The rule on one simulated season, and how close it comes to the drags the teams were given."""
     kind, seed = job
-    spread, habit_kw = KINDS[kind]
+    spread, in_power, habit_kw = KINDS[kind]
     rng, teams = np.random.default_rng([seed, *kind.encode()]), sorted(ENGINES)
     given = pd.Series(rng.normal(0, spread, len(teams)), teams)
-    engine = {m: rng.normal(400, 8) for m in sorted(set(ENGINES.values()))}
+    maker = {m: rng.normal(400, 8) for m in sorted(set(ENGINES.values()))}
+    area, engine = given * (not in_power), {t: maker[ENGINES[t]] - KW_PER_M2 * given[t] * in_power for t in teams}
     usual = {t: Habit(rng.uniform(150, 900), rng.uniform(0, 0.4), rng.normal(20, 60), abs(rng.normal(0, habit_kw)),
                       rng.normal(0, habit_kw), rng.uniform(0.1, 0.7)) for t in teams}
     driver, races = {t: rng.normal(0, DRIVER, 2) for t in teams}, []
     for k, (passes, n) in enumerate(READ[:circuits]):
         longer = rng.normal(0, 500)  # some circuits' straights are mostly run at the limit, others with the battery off
         habit = {t: h._replace(fade_m=h.fade_m + longer + rng.normal(0, 200)) for t, h in usual.items()}
-        drag = {t: DRAG["cda_straight"] + given[t] + driver[t] + rng.normal(0, WING) + rng.normal(0, SETUP, 2)
+        drag = {t: DRAG["cda_straight"] + area[t] + driver[t] + rng.normal(0, WING) + rng.normal(0, SETUP, 2)
                 for t in teams}
-        p = simulated(rng, drag, habit, laps=50, rho=rng.uniform(0.93, 1.2),
-                      engine_kw={t: engine[ENGINES[t]] for t in teams})
+        p = simulated(rng, drag, habit, laps=50, rho=rng.uniform(0.93, 1.2), engine_kw=engine)
         p = p[p.run.isin(rng.permutation(p.run.unique())[:passes])]
         t = readings(p, overtake=False).assign(session=k, circuit=k)
         races.append(t.loc[np.sort(rng.permutation(t.index)[:n])])
-    found, table, *_ = judge(pd.concat(races, ignore_index=True))
+    t = pd.concat(races, ignore_index=True)
+    found, table, *_ = judge(t)
     rivals = [t for g in makers(teams) for t in np.array(teams)[g]]
     table, true = table.loc[rivals], (given - given.groupby(given.index.map(ENGINES)).transform("mean"))[rivals]
-    return found | {"kind": kind, "miss": np.sqrt(((table.drag - true) ** 2).mean()),
+    return found | {"kind": kind, "power_share": power_share(t)[0], "miss": np.sqrt(((table.drag - true) ** 2).mean()),
                     "held": ((table.low <= true) & (true <= table.high)).mean(),
                     "half": (table.high - table.low).mean() / 2}
 
@@ -343,7 +385,9 @@ def report(sessions, out):
              for case in POWERS if any(case in r for r in sessions)}
     t = whole["as read"]
     whole |= {case: part for case, rows in SUBSETS.items() if len(part := t.query(rows))}
+    whole["engine speed taken out"], kw = level(t)
     found, table, evidence, tow = judge(t)
+    found["power_share"] = power_share(whole["engine speed taken out"])
     table = table.assign(engine=table.index.map(ENGINES), teammates=teammates(evidence))
     field = season_drag(fit(t, engines=False)[0], "team")
     names, A, b, _ = pieces(evidence, "team")
@@ -353,7 +397,7 @@ def report(sessions, out):
         "teams": table.join(field.add_suffix("_field")),
         "cases": pd.DataFrame({case: season_drag(fit(q)[0], "team", draws=2).drag for case, q in whole.items()}),
         "circuits": pd.DataFrame(solve(A, b), sorted({e.circuit for e in evidence}, key=str), names).where(seen),
-        "tow": pd.DataFrame({"drag_m2": tow}, bands)}
+        "tow": pd.DataFrame({"drag_m2": tow}, bands), "revs": pd.DataFrame({"kw": kw}, REVS)}
     for name, rows in tables.items():
         rows.round(4).to_csv(out / f"team_drag_{name}.csv")
         print(rows.round(3).to_string() + "\n")
