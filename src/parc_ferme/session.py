@@ -7,6 +7,7 @@ import pandas as pd
 
 from .circuit import Circuit, load_circuit
 from .core.car import rules
+from .laps import stops
 from .paths import session_dir
 
 
@@ -53,6 +54,12 @@ class Session:
         table = laps(healthy)
         line, _ = driven_line(self.circuit.name, moving_fixes(healthy.location), table[table.green])
         return reckoned_positions(self.car_data, self.laps, line)
+
+    @cached_property
+    def pit(self) -> pd.DataFrame:
+        """The pit log; a race's is checked against the timing's out-laps (`laps.stops`)."""
+        log = self.table("pit")
+        return stops(log, self.table("laps")) if self.meta["session_name"] == "Race" and len(log) else log
 
     @cached_property
     def acronyms(self) -> dict[int, str]:

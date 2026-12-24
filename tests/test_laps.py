@@ -1,7 +1,14 @@
 import numpy as np
 import pandas as pd
 
-from parc_ferme.laps import lap_neutralisations, lap_table, neutralisation_periods, reconcile_stints, within_stint_slope
+from parc_ferme.laps import (
+    lap_neutralisations,
+    lap_table,
+    neutralisation_periods,
+    reconcile_stints,
+    stops,
+    within_stint_slope,
+)
 from parc_ferme.openf1 import _split_gap
 from parc_ferme.telemetry import lap_trace
 
@@ -85,3 +92,42 @@ def test_reconcile_stints_moves_boundary_to_pit_lap():
     ham = fixed[fixed.driver_number == 44].sort_values("stint_number")
     assert list(ham.lap_end) == [15, 30] and list(ham.lap_start) == [1, 16]
     assert set(moved) == {44}
+
+
+def race(out_laps, laps=60, lap_s=90.0):
+    """One car's laps from 14:00, with the given out-laps flagged."""
+    start = pd.Timestamp("2026-03-08 14:00", tz="UTC")
+    n = np.arange(1, laps + 1)
+    return pd.DataFrame({"driver_number": 1, "lap_number": n, "is_pit_out_lap": np.isin(n, out_laps),
+                         "date_start": start + pd.to_timedelta((n - 1) * lap_s, unit="s")})
+
+
+def entry(laps, out_lap, label=None, logged_s=19.0):
+    """The pit log's entry for the stop before an out-lap, logged some seconds into it."""
+    date = laps.set_index("lap_number").date_start[out_lap] + pd.Timedelta(seconds=logged_s)
+    return {"driver_number": 1, "lap_number": out_lap - 1 if label is None else label, "date": date,
+            "lane_duration": 22.0, "session_key": 9}
+
+
+def test_a_pit_log_that_matches_the_out_laps_is_left_alone():
+    laps = race([1, 20, 40])  # a car's first lap can be flagged too: it left the pits for the grid
+    log = pd.DataFrame([entry(laps, 40), entry(laps, 20)])  # in no order
+    assert stops(log, laps) is log
+
+
+def test_a_stop_logged_on_the_wrong_lap_goes_where_its_time_says():
+    laps = race([20, 40])
+    log = pd.DataFrame([entry(laps, 20, label=46), entry(laps, 40, logged_s=68.0)])
+    fixed = stops(log, laps)
+    assert fixed.lap_number.tolist() == [19, 39]
+    assert fixed.date.tolist() == log.date.tolist() and fixed.lane_duration.tolist() == [22.0, 22.0]
+    assert fixed.columns.tolist() == log.columns.tolist()
+
+
+def test_a_stop_the_log_missed_is_added_and_entries_from_before_the_race_are_dropped():
+    laps = race([20, 40])
+    grid = entry(laps, 1, label=1, logged_s=-3300.0)
+    fixed = stops(pd.DataFrame([grid, entry(laps, 40)]), laps)
+    assert fixed.lap_number.tolist() == [19, 39]
+    assert fixed.date[0] == laps.date_start[19] and np.isnan(fixed.lane_duration[0])
+    assert (fixed.session_key == 9).all()
