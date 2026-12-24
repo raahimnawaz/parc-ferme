@@ -17,8 +17,10 @@ from parc_ferme.core import road
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car, rules
 from parc_ferme.models import grip
+from parc_ferme.sim.drivetrain import DRAG
 from parc_ferme.sim.lapsim import simulate, straight_zones
 from parc_ferme.sim.model import CircuitModel
+from parc_ferme.sim.pedal import Pedal
 
 TABLE = rules()["circuits"]
 IN_THE_RULES = {"15", "19"}  # Barcelona and Spielberg
@@ -176,6 +178,26 @@ def test_each_corner_asks_for_the_downforce_the_field_has(field, tmp_path):
     np.testing.assert_allclose(asked[[1, 2, 3]], true.cla_corner, rtol=0.01)
     assert asked[4] == np.inf
     assert bench.downforce_asked("round", "road", tmp_path) is None
+
+
+def test_both_starts_lines_are_timed_with_one_car_driven_both_ways(field, tmp_path, monkeypatch):
+    foot = {"pedal": Pedal(0.3, 0.005, 0.25)}
+    monkeypatch.setattr(bench, "SESSIONS", {"square": (1, None)})
+    monkeypatch.setattr(bench, "Session", lambda key: field.session)
+    monkeypatch.setattr(bench.warmup, "laps", lambda session: field.laps)
+    monkeypatch.setattr(bench, "measure", lambda *_: SimpleNamespace(on=lambda line, reference, car: foot))
+    models = {}
+    for case, radius, car in (("road", 60.0, field.car), ("settled", 80.0, replace(field.car, mu=1.0))):
+        line = square(radius=radius)
+        models[case] = SimpleNamespace(line=line, reference=line, zones=np.zeros(len(line.s), bool))
+        for seed in bench.SEEDS:
+            saved = (models[case], None, None, {"frozen": car})
+            (tmp_path / f"square-{case}-{seed}.pkl").write_bytes(pickle.dumps(saved))
+    timed = bench.both_starts("square", tmp_path).groupby("case")[["default_s", "measured_s"]].agg(["min", "max"])
+    for case, m in models.items():
+        default = simulate(m.line, field.car, m.zones).lap_time
+        measured = simulate(m.line, replace(field.car, **DRAG), m.zones, **foot).lap_time
+        assert timed.loc[case].tolist() == [default, default, measured, measured] and measured > default
 
 
 def test_a_road_with_nothing_more_measured_is_not_driven_twice(tmp_path, monkeypatch):

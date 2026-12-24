@@ -46,8 +46,11 @@ that the search starts from a line that hugs the inside of them:
 
     settled     `road`, with the start solved to the end (`track.smoothest_offsets`), in Barcelona and everywhere else
 
-Rule 3 holds it against `road`. Written before it ran: Shanghai's corners under 120 km/h, 15 km/h too slow on average on
-`road`, should come within the 9 km/h that every other circuit's average is.
+Rule 3 holds it against `road`. Two more checks were written before it ran. Shanghai's corners under 120 km/h, 15 km/h
+too slow on average on `road`, should come within the 9 km/h that every other circuit's average is. And by the search's
+own measure it did better if the same car laps faster at rule 3's share of the circuits. It didn't, so `both_starts`
+also drives the two sets of lines the way each race was measured to be driven. Written before that ran: if the default
+driving's strong exits are why, the finished start is ahead there at that share.
 
     python -m parc_ferme.bench.circuits OUT [workers] [CIRCUIT ...]
 """
@@ -70,10 +73,12 @@ from .. import warmup
 from ..core.car import Car, air_density
 from ..core.road import MEASURED, PARTS, survey
 from ..models import grip
+from ..models.driving import measure
 from ..models.state import MAX_GAP_S
 from ..session import Session
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
+from ..sim.drivetrain import DRAG
 from ..sim.lapsim import simulate
 from ..sim.model import circuit_model
 from ..telemetry import placed_samples
@@ -245,6 +250,24 @@ def downforce_asked(circuit, case, out: Path):
         circuit=circuit, case=case)
 
 
+def both_starts(circuit, out: Path):
+    """Lap time [s] of `road`'s car on the lines found from each start (`road` and `settled`), driven the default way
+    and the way that race was measured to be driven (`models.driving`)."""
+    session = Session(SESSIONS[circuit][0])
+    laps = warmup.laps(session)
+    driving = measure(session, laps[laps.green], CASES["road"])
+    rows = []
+    for seed in SEEDS:
+        model, _, _, driven = pickle.loads((out / f"{circuit}-road-{seed}.pkl").read_bytes())
+        car, full = driven["frozen"], replace(driven["frozen"], **DRAG)
+        settled = pickle.loads((out / f"{circuit}-settled-{seed}.pkl").read_bytes())[0]
+        for case, m in {"road": model, "settled": settled}.items():
+            measured = simulate(m.line, full, m.zones, **driving.on(m.line, m.reference, full))
+            rows.append({"circuit": circuit, "seed": seed, "case": case,
+                         "default_s": simulate(m.line, car, m.zones).lap_time, "measured_s": measured.lap_time})
+    return pd.DataFrame(rows)
+
+
 def corners(rows, sliced, asked):
     """One line per corner of the race [km/h]: the field's lowest speed, the frozen car's error there on each road, its
     average error in each part of the corner (`slice_corners`), and the downforce the real speeds ask for
@@ -328,15 +351,19 @@ if __name__ == "__main__":
         sliced = pd.concat(pool.map(slice_corners, *zip(*[(n, "road", out) for n in circuits], strict=True)))
         asks = [(n, case, out) for case in ("road", "quali_road") for n in circuits]
         asked = pd.concat(pool.map(downforce_asked, *zip(*asks, strict=True)), ignore_index=True)
+        starts = pd.concat(pool.map(both_starts, circuits, [out] * len(circuits)), ignore_index=True)
     rows = pd.concat(found, ignore_index=True)
     rows.to_csv(out / "circuits.csv", index=False)
     one.to_csv(out / "shared.csv", index=False)
     sliced.to_csv(out / "slices.csv", index=False)
     corners(rows, sliced, asked).round(1).to_csv(out / "corners.csv")
     asked.to_csv(out / "asked.csv", index=False)
+    starts.to_csv(out / "starts.csv", index=False)
     table = summary(rows)
     print(table.round(2).to_string())
     print(verdicts(misses(rows)).to_string(index=False))
+    lap = starts.groupby(["case", "circuit"])[["default_s", "measured_s"]].mean()
+    print("circuits where the finished start is faster", (lap.loc["settled"] < lap.loc["road"]).sum().to_dict())
     for case in [c for c in CASES if c != "whole"]:
         print(case, "grip rises with softer tyres: {:.2f}, chance passes {:.2f}".format(*tyres(table, case)))
     print(one.groupby(["case", "circuit"])[["mu", "cla", "left_out", "all"]].mean().round(2).to_string())
