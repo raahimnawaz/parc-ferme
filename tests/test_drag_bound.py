@@ -1,8 +1,15 @@
-import numpy as np
+from dataclasses import replace
+from types import SimpleNamespace
 
-from parc_ferme.core.car import G
+import numpy as np
+import pandas as pd
+
+from parc_ferme.core.car import G, rules
+from parc_ferme.core.track import FEED_UNITS_PER_M, build
+from parc_ferme.models import drag_bound
 from parc_ferme.models.drag_bound import LIMITS, bound
 from parc_ferme.models.overtake import road_gaps
+from parc_ferme.sim.lapsim import fia_to_lap
 
 RHO = 1.14
 
@@ -59,3 +66,52 @@ def test_road_gap_is_the_time_since_the_car_ahead_passed_whatever_its_lap():
     s = np.mod(speed * t, length)
     assert np.allclose(road_gaps(tracks, 1, t, s, length), 100.0 / speed)
     assert np.allclose(road_gaps({1: tracks[1], 3: tracks[3]}, 1, t, s, length), 300.0 / speed)
+
+
+def race(monkeypatch, near_m, timed=True):
+    """The check's runs for car A, at a steady 347 km/h around a circle for four laps. Car B is 0.5 s ahead of it
+    around `near_m` of each lap and 5 s ahead elsewhere. `timed` says whether B's laps have times."""
+    length, speed = 4600.0, 347 / 3.6
+    angle = np.linspace(0, 2 * np.pi, 4601)[:-1]
+    radius = length / (2 * np.pi)
+    ref = build("circle", radius * np.cos(angle), radius * np.sin(angle))
+    ref = replace(ref, z=np.zeros(len(ref.s)))
+    start = pd.Timestamp("2026-06-14 13:00", tz="UTC")
+    along = np.linspace(0, 5 * length, 50001)
+    off = np.abs((along - near_m + length / 2) % length - length / 2)
+    gap = 0.5 + 4.5 * np.clip((off - 300) / 1000, 0, 1)
+    clock = np.arange(0.1, 4 * length / speed, 0.27)
+    car_data, location, laps = [], [], []
+    for number, name, at in ((1, "A", speed * clock), (2, "B", np.interp(clock, along / speed - gap, along))):
+        date = start + pd.to_timedelta(clock, unit="s")
+        car_data.append(pd.DataFrame(dict(driver_number=number, date=date, speed=347, throttle=100, brake=0)))
+        location.append(pd.DataFrame(dict(driver_number=number, date=date, z=0.0,
+                                          x=radius * np.cos(at / radius) * FEED_UNITS_PER_M,
+                                          y=radius * np.sin(at / radius) * FEED_UNITS_PER_M)))
+        begins = start + pd.to_timedelta(np.arange(4) * length / speed, unit="s")
+        laps.append(pd.DataFrame(dict(driver_number=number, driver=name, team=name, lap_number=range(1, 5), green=True,
+                                      date_start=begins, lap_time=length / speed if number == 1 or timed else np.nan)))
+    weather = pd.DataFrame(dict(date=[start], pressure=1000.5, air_temperature=30.5, humidity=29.0, wind_speed=0.0))
+    monkeypatch.setattr(drag_bound.warmup, "laps", lambda session: pd.concat(laps, ignore_index=True))
+    monkeypatch.setattr(drag_bound, "driven_line", lambda *args: (ref, {}))
+    table = drag_bound.runs(SimpleNamespace(
+        car_data=pd.concat(car_data, ignore_index=True), location=pd.concat(location, ignore_index=True),
+        weather=weather, circuit=SimpleNamespace(name="circle"), meta=dict(circuit_key=15, session_name="Race"),
+        laps=pd.DataFrame(dict(date_start=[start]))))
+    return table if table.empty else table[(table.driver == "A") & (table.lap > 1)]
+
+
+def test_only_the_gap_at_the_detection_line_allows_overtake(monkeypatch):
+    fia = rules()["fia_map"]["15"]
+    detection = fia_to_lap(fia["detection_m"], 4600.0, 15)
+    behind = race(monkeypatch, near_m=detection)
+    elsewhere = race(monkeypatch, near_m=2000.0)
+    assert len(behind) and behind.overtake_possible.all()
+    assert len(elsewhere) and not elsewhere.overtake_possible.any()
+    assert behind.bound_m2.min() > elsewhere.bound_m2.max() + 0.2
+
+
+def test_a_car_ahead_gives_a_tow_even_if_its_lap_has_no_time(monkeypatch):
+    # Within 3 s of the car ahead for about a third of each lap, whether or not that car's laps are timed.
+    timed, untimed = (race(monkeypatch, near_m=2000.0, timed=t) for t in (True, False))
+    pd.testing.assert_frame_equal(timed, untimed)

@@ -7,10 +7,8 @@ engine or a heavier car only lower the drag a run implies, so over a run
     CdA <= (sum eta (P_ICE + P_K(v)) dt - m (dv^2/2 + g dz + g crr d)) / (rho/2 sum (v - w)^2 v dt)
 
 holds with every unknown at its loosening value (LIMITS), wind w taken as a full tailwind at the station's highest
-reading. A car closer than TOW_GAP_S behind another is left out: a tow lowers its drag below its own. Overtake is
-active on a lap only if the car crossed the Detection Line less than the Detection Gap behind another car (Sporting
-B7.2.3 c). The line's position isn't public, so a run counts as normal mode only when the car stayed more than
-DETECTION_GAP_S behind every car for CLEAR_LAPS laps before it; otherwise the Overtake curve is allowed.
+reading. A car closer than TOW_GAP_S behind another is left out: a tow lowers its drag below its own. Overtake's curve
+is allowed unless the car's gap at the Detection Line rules it out (`overtake.py`).
 """
 
 import numpy as np
@@ -21,7 +19,7 @@ from ..core.car import G, air_density
 from ..core.ers import LIMIT_KW, deploy_fraction_array
 from ..core.track import driven_line
 from ..telemetry import placed_samples
-from .overtake import DETECTION_GAP_S, road_gaps
+from .overtake import overtake_possible, race_tracks, road_gaps
 
 LIMITS = dict(
     ice_kw=430.0,         # estimate, not a rule: 51.6% brake efficiency on the 3000 MJ/h fuel flow (C5.2.3)
@@ -32,7 +30,6 @@ LIMITS = dict(
 )
 MIN_KPH = 345.0
 TOW_GAP_S = 3.0
-CLEAR_LAPS = 1.5
 
 
 def bound(t, v, z, wind_ms, rho, overtake=False, limits=LIMITS):
@@ -62,10 +59,7 @@ def runs(session, limits=LIMITS):
     origin = samples.date_start.min()
     samples["clock"] = (samples.date_start - origin).dt.total_seconds() + samples.t
     samples = samples[samples.t >= 0].sort_values(["driver_number", "clock"], ignore_index=True)
-    samples["race_s"] = (samples.lap_number - 1) * length + samples.s
-    tracks = {d: (g.clock.to_numpy(), np.maximum.accumulate(g.race_s.to_numpy()))
-              for d, g in samples.groupby("driver_number")}
-    lap_s = laps[laps.green].groupby("driver_number").lap_time.median()
+    tracks = race_tracks(loc, ref, origin)
     wx = session.weather
     rho = min(air_density(r.pressure, r.air_temperature, r.humidity) for r in wx.itertuples())
     wx_clock = (wx.date - origin).dt.total_seconds().to_numpy()
@@ -81,18 +75,13 @@ def runs(session, limits=LIMITS):
             r = g.iloc[run]
             if len(run) < 2 or r.t.iloc[-1] - r.t.iloc[0] < 0.4:
                 continue
-            start = r.clock.iloc[0]
-            since = start - CLEAR_LAPS * lap_s.get(number, lap_s.max())
-            mine = samples[(samples.driver_number == number) & samples.clock.between(since, start)]
-            clear = road_gaps(tracks, number, mine.clock, mine.s, length).min()
-            near = np.abs(wx_clock - start) <= 180
+            near = np.abs(wx_clock - r.clock.iloc[0]) <= 180
             wind = float(wx.wind_speed[near].max() if near.any() else wx.wind_speed.max())
-            overtake = not clear > DETECTION_GAP_S
+            overtake = bool(overtake_possible(tracks, number, r.clock, length, session.meta).any())
             rows.append(dict(driver=r.driver.iloc[0], team=r.team.iloc[0], lap=int(lap), samples=len(run),
                              duration_s=float(r.t.iloc[-1] - r.t.iloc[0]), entry_kph=float(r.v.iloc[0] * 3.6),
                              exit_kph=float(r.v.iloc[-1] * 3.6), max_kph=float(r.v.max() * 3.6),
-                             gap_s=float(gap[run].min()), clear_s=float(clear), overtake_possible=overtake,
-                             wind_ms=wind, rho_kg_m3=rho,
+                             gap_s=float(gap[run].min()), overtake_possible=overtake, wind_ms=wind, rho_kg_m3=rho,
                              bound_m2=float(bound(r.clock, r.v, np.interp(r.s, ref.s, ref.z, period=length), wind,
                                                     rho, overtake, limits))))
     return pd.DataFrame(rows)
