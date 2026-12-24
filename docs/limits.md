@@ -456,7 +456,7 @@ endpoints and rollouts to `reports/11307/`. In `energy_linked_balance.csv`, each
 records the sequence, start and end charge, and recovered and spent energy for **one
 feasible history**. `energy_lap_balance.csv` retains the independent-lap phase limits at
 the representative drag. The fit, split and exclusions are in `energy_fit.json`.
-Intervals are from the bench at `28c9715`. Until 23 December every lap was taken as a normal one. The
+Intervals are from the bench at `3e15072`. Until 23 December every lap was taken as a normal one. The
 published widths were 0.599 m² and 251.0 kW, and only 4 of the 21 drag intervals held the field's
 0.98 m² (next section).
 
