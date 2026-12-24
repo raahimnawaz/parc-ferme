@@ -30,12 +30,15 @@ the driver's foot, `hills=True` and `wing_close_s=0.4`.
 
 ## Not built
 
+These are sized with the losses above switched on (all but the pedal, the hills and the wings), a lap of 80.3 s.
+
 | Effect | Size [s] | Roadmap step |
 |---|---|---|
 | Turbulent air behind another car | 4% less downforce in every corner: +0.27. 24% less, the most measured on older cars: +1.74 | S16 |
 | Wind | 3 m/s: 0.33 between the best and worst direction. 6 m/s: 0.66. Close to zero averaged over directions | S11 |
 | The tow behind another car | 13% less drag on the straights: −0.26 | S16 |
 | Tyre temperature and wear, and the track rubbering in | Each 1% of grip: −0.28 | S13, S14, S16 |
+| Brakes getting weaker as they heat up over a race (fade) | How much they fade isn't measured. 5% weaker: +0.08. 10% weaker: +0.19 | None for races yet. S14 has brake temperature, for qualifying |
 | Air temperature | 5 °C warmer: +0.04 | S11 |
 | Tyres grip less per kilo as load rises | 10 kg of fuel costs 0.22 instead of 0.18 | S8: the two-track car has it |
 | Brakes take 0.2–0.3 s to build | +0.01 to +0.02, by hand | None: too small |
