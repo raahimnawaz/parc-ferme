@@ -161,9 +161,9 @@ def powers(p, overtake, engine_kw=400.0, **losses):
     return p.assign(none=out[0] - 0.5 * per_m2, per_m2=per_m2, limit=LIMIT_KW * deploy_fraction_array(p.v, overtake))
 
 
-def shares(p):
-    """Whether each steady sample has the battery off, and whether it is at the limit, for each of DRAGS, and the
-    samples. Steadiness is judged at 1 m²: speed barely changes over HOLD_S, so any drag picks nearly the same ones."""
+def steady(p):
+    """The fast samples where the battery holds still: its power, `off`, or what it leaves of the limit, `full`. Judged
+    at 1 m²: speed barely changes over HOLD_S, so any drag picks nearly the same ones."""
     kw = p.none + p.per_m2
     held = []
     for power in (kw, p.limit - kw):
@@ -173,11 +173,17 @@ def shares(p):
             ends = (np.interp(t + k * HOLD_S, t, y, left=np.nan, right=np.nan) for k in (1, -1))
             moved[at] = np.abs(np.subtract(*ends))
         held.append(np.nan_to_num(moved, nan=np.inf) < HOLD_KW)
-    fast = (p.v * 3.6 > SLOWEST_KPH) & (held[0] | held[1])
-    p, off, full = p[fast], held[0][fast], held[1][fast] & (p.limit[fast] > 20)
+    p = p.assign(off=held[0], full=held[1] & (p.limit > 20))
+    return p[(p.v * 3.6 > SLOWEST_KPH) & (held[0] | held[1])]
+
+
+def shares(p):
+    """Whether each steady sample has the battery off, and whether it is at the limit, for each of DRAGS, and the
+    samples."""
+    p = steady(p)
     kw = p.none.to_numpy()[:, None] + p.per_m2.to_numpy()[:, None] * DRAGS
-    off = off[:, None] & (np.abs(kw) < NEAR_KW)
-    full = np.asarray(full)[:, None] & (np.abs(p.limit.to_numpy()[:, None] - kw) < NEAR_KW)
+    off = p.off.to_numpy()[:, None] & (np.abs(kw) < NEAR_KW)
+    full = p.full.to_numpy()[:, None] & (np.abs(p.limit.to_numpy()[:, None] - kw) < NEAR_KW)
     return off, full & ~off, p
 
 
