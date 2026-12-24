@@ -43,7 +43,8 @@ def test_field_car_fit_is_the_same_from_any_start():
     track, corner_fraction = bench.rounded_rectangle(width=400.0, height=240.0, radii=(15.0, 50.0, 30.0, 70.0))
 
     def model(line):
-        return SimpleNamespace(line=line, zones=np.zeros(len(line.s), bool), corner_fraction=corner_fraction)
+        return SimpleNamespace(line=line, zones=np.zeros(len(line.s), bool), corner_fraction=corner_fraction,
+                               driven=lambda car: {})
 
     def search(car):
         return model(min_time_line(track, car, np.zeros(len(track.s), bool), 1.9, spacings_m=(80.0, 40.0)).line)

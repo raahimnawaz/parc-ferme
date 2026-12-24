@@ -1,0 +1,27 @@
+# Pirelli's prescriptions for each 2026 race, from the latest version of the "Pirelli Preview" the FIA published for it.
+# hard is the C-number of the race's hard tyre (the medium and soft are the next two); psi the lowest running pressure
+# expected once stabilised; camber the limit in degrees.
+circuit_key,circuit,hard,psi_front,psi_rear,camber_front,camber_rear
+10,Melbourne,3,29.0,26.5,-3.25,-1.75
+49,Shanghai,2,27.0,25.0,-3.00,-1.75
+46,Suzuka,1,28.5,26.5,-2.75,-1.50
+151,Miami,3,27.0,27.0,-3.00,-1.75
+23,Montreal,3,26.0,26.5,-3.25,-2.00
+22,Monaco,3,24.5,23.5,-3.25,-2.25
+15,Barcelona,2,26.5,25.5,-3.00,-1.75
+19,Spielberg,3,24.5,24.5,-3.00,-1.75
+2,Silverstone,1,28.5,26.5,-2.75,-1.50
+7,Spa,2,28.5,28.5,-2.75,-1.50
+4,Hungaroring,3,24.5,23.5,-3.25,-2.00
+55,Zandvoort,2,27.0,26.0,-2.75,-1.50
+39,Monza,3,27.0,27.0,-3.00,-2.00
+153,Madring,2,27.5,26.5,-2.75,-1.50
+144,Baku,3,28.0,28.0,-3.00,-1.75
+12,Sepang,2,25.5,25.0,-3.00,-1.75
+61,Singapore,3,24.5,23.5,-3.25,-2.00
+9,Austin,2,27.5,26.5,-3.00,-1.75
+65,Mexico City,3,26.5,25.5,-3.00,-1.75
+14,Interlagos,3,28.0,27.5,-3.00,-1.75
+152,Las Vegas,3,28.0,28.5,-3.00,-1.75
+150,Lusail,1,30.0,28.5,-2.75,-1.50
+70,Yas Marina,3,26.0,26.0,-3.00,-2.00

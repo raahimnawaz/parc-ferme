@@ -19,7 +19,7 @@ What the data can't separate is reported as "not resolved".
 
 The 2026 Barcelona and Austrian Grands Prix (rounds 7 and 8) are ingested and pass every gating data check.
 Both have race debriefs. Spielberg also tests the tyre forecast and the transfer of the Barcelona braking
-estimate to a different circuit. The full S10 comparison remains open.
+estimate to a different circuit. Barcelona's car has now been driven at [all 22 other circuits](docs/circuits.md).
 
 | | Model | Status | Where it stands |
 |---|---|---|---|
@@ -27,12 +27,13 @@ estimate to a different circuit. The full S10 comparison remains open.
 | S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [11.5 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.5–2.0 and 0.5–2.5 points, including the uncertainty in the field car's downforce. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
-| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 1.08 m² wide, because battery use trades off against drag |
+| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 1.08 m² wide, because battery use trades off against drag. The field's is [0.98 m²](docs/straight-mode-drag.md), and teams that share an engine differ by [up to 0.05](docs/team-drag.md) |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
 | S8, S9 | Envelope and energy-optimal lap | In progress | g-g-v envelope and energy-optimal lap. The first paired tests are in and none meets its test yet; see the [roadmap](#roadmap) |
-| S10–S14, S19a | Every circuit, a rough race forecast, weather, season car, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
+| S10 | Every circuit | In progress | The track builds at all 23 races, and 18 pass every data check. Barcelona's car, unchanged, [passes at none of the other 22](docs/circuits.md) on today's road and at 2 on their measured roads, or 4 with a better start for the line search |
+| S11–S14, S19a | A rough race forecast, weather, season car, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
 | S15 | Detailed lap model (MPCC) | In progress | MPCC corners at Barcelona; see the [roadmap](#roadmap) |
 | S16–S20 | Race pace, wet running, brake load index, race weekend forecast, race-morning weather | Planned | [Roadmap](#roadmap) |
 | S21 | Forward simulation | End goal | [Roadmap](#roadmap) |
@@ -52,11 +53,22 @@ leave loose. Across eight line-search draws no team's fast-corner figure moved b
 **Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.03 ± 0.17 s a lap.
 Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap.
 
-**Drag.** Each car's own drag can't be measured from 2026 straights at Barcelona. Full-throttle acceleration falls
-from 7.4 to 2.3 m/s² between 250 and 295 km/h as teams cut deployment, and that trades off against drag one for one. A
-car close behind another also has a tow, and may use [Overtake](docs/limits.md#laps-close-behind-another-car) for more
-battery power at high speed. Linking the battery from lap to lap, bounding drag above the MGU-K's 345 km/h cutoff and
-comparing cars with the same engine were each tried, and none resolved it.
+**Other circuits.** Driven unchanged at the season's other 22 circuits, Barcelona's car misses their corner speeds by
+18.5 km/h on the road the model uses today, and by 14.1 km/h on roads measured from photos and maps. Its tyre grip
+carries over and its downforce doesn't: corners over 160 km/h need about 3.7 m² there, and Barcelona's race gives
+2.3 ([every circuit](docs/circuits.md)).
+
+**Drag.** With the wings open the field's drag area is 0.98 m² if the engine makes 400 kW. It is read at the moments
+when a car's battery is switched off or at the FIA's limit, where its power is known, and 20 circuits together give
+0.97 m² ([how](docs/straight-mode-drag.md)). Laps can't give the engine's power, and every 10 kW moves the answer by
+0.026 m².
+The same moments tell teams that share an engine apart, to about ±0.016 m² over the season. McLaren's car has 0.05 m² more
+than Alpine's, and Ferrari's has less than the two teams it supplies ([how](docs/team-drag.md)).
+Each car's drag by itself isn't resolved. At Barcelona full-throttle acceleration falls from 7.4 to 2.3 m/s² between 250 and
+295 km/h as teams cut deployment, and that trades off against drag one for one. A car close behind another also has a tow,
+and may use [Overtake](docs/limits.md#laps-close-behind-another-car) for more battery power at high speed. Linking the
+battery from lap to lap, bounding drag above the MGU-K's 345 km/h cutoff and comparing cars with the same engine were each
+tried there, and none resolved it.
 
 **Tyres.** Each forecast is made at the pit stop from data available by then, and predicts 20 race laps.
 
@@ -143,7 +155,7 @@ steps after it.
 | | Step | What it builds | It counts when |
 |---|---|---|---|
 | S9 | Energy-optimal lap, finish at Barcelona | Fit each team's drag and engine from qualifying and race laps together, then add the CFD drag-curve shape as a prior, which waits for [a car that can supply it](#aero-cfd-map-parked) | Passes the S9 test on real laps, and the CFD prior narrows drag without moving it when its shape is wrong |
-| S10 | Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Per circuit: active-aero zones, track outline, elevation and widths. Per weekend: Pirelli compounds (C-numbers) and minimum pressures, and the FIA's energy limits, engine-part use and penalties. Drops laps with car damage. One shared record of the car on each lap (grip, drag, battery, fuel, tyres and weather, each with a range) that every model reads, in place of the Barcelona-only setup and the separate drag and tyre-wear fits | Each circuit passes the track checks and the synthetic S9 test before its laps count. The lap sim, stint forecast and pit-exit forecast read the same record, and Barcelona's results are reproduced through it before any value changes |
+| S10 | Every circuit | One command per weekend: sessions, track and line, data checks, clean laps, benches. Per circuit: active-aero zones, track outline, elevation, widths, and banking where a public ground survey resolves it. Per weekend: Pirelli compounds (C-numbers) and minimum pressures, and the FIA's energy limits, engine-part use and penalties. Drops laps with car damage. One shared record of the car on each lap (grip, drag, battery, fuel, tyres and weather, each with a range) that every model reads, in place of the Barcelona-only setup and the separate drag and tyre-wear fits | Each circuit passes the track checks and the synthetic S9 test before its laps count. The lap sim, stint forecast and pit-exit forecast read the same record, and Barcelona's results are reproduced through it before any value changes |
 | S19a | Rough race forecast, a first pass at S19 | A simple version of every part, end to end, for the circuits S10 has added: race pace per car, tyre wear per compound from practice, fuel, each circuit's pit loss, stop choice on an empty track, then traffic and safety cars at average rates. Each part can be switched off or swapped for its real value | It runs on every circuit added so far using only data from before each race, is scored against grid order and the real stops, and ranks its parts by how much error each one causes |
 | S11 | Weather | Air and track temperature, air density, wind on each straight, rain and the drying line, cloud cover, heat, sand on track, calibrated on past weather (ERA5, from Google Earth Engine) | Each effect is checked on sessions where it varied |
 | S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 23, with drag within 0.05 m² |
@@ -167,7 +179,7 @@ Models and roadmap steps share one numbering, S1 to S21, in build order.
 | S6 | Tyres, **stopped with known errors** | Since 17 December pace alone and the experimental pooled fit let tyre age change slope once, at the break (4–12 laps) that best fits the laps before the stop. On Barcelona's 8 timed early stints the median miss fell from +1.87 to +0.60 s for pace alone and from +1.58 to +0.43 s pooled, and both forecasts' intervals held all 8 (6 before). At Spielberg the first stops from lap 17 came closer under both, but the pooled fit's later stops got worse and it chose the shortest break at every stop. Phases helped on 14 of 22 paired Barcelona stints and 22 of 29 at Spielberg ([backtest and traces](docs/s6-whole-stint.md#early-stops-and-the-corner-phase-comparison)) | Intervals cover real held-out stints, then it joins the page. Partly met: at Barcelona the intervals held 20 of 22 slowdowns for each forecast and 13 of 14 for S6's own; at Spielberg 25–28 of 29 for pace alone and the two pooled fits but 19 of 27 for S6's own, which misses most first stops from lap 17. Known error: the intervals are calibrated on straight-line wear, so at early stops they are sized for the wrong errors. Stopped there on 17 December, with the notes on the page |
 | S8 | [g-g-v envelope, paired test](docs/barcelona-paired-draws.md#corner-speed-fit) | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws (point mass: 8.3 ± 0.5 km/h over eight draws) |
 | S9 | [Energy-optimal lap](docs/barcelona-optimal-energy.md), **next** | Battery charge as a state in the lap solve (CasADi/IPOPT), built. Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally. The energy-optimal lap is 0.63 s faster than the speed-gated rule (0.63 s on a 12 m grid; re-run 22 December). The drag fit picks one of 8 values 0.15 m² apart. On bench cars that deploy optimally it misses by up to 0.225 m², with engine power and air load known or hidden. On bench cars with a speed-gated strategy it reads drag high, by 0.375–0.525 m² in 20 of 30 trials with them known (within 0.075 m² for every case before S1), and by up to 0.675 m² with them hidden ([recovery benchmark](docs/barcelona-optimal-energy.md#recovery-benchmark)) | Drag is recovered on bench cars with hidden strategies. Not met on the S1 track |
-| S10 | More circuits | Freeze the Barcelona scoring rules and run the comparison at Spielberg for its debrief. Then add circuits with different corner speeds, high-speed straights and heavy braking. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves |
+| S10 | [More circuits](docs/circuits.md) | Freeze the Barcelona scoring rules and run the comparison at Spielberg for its debrief. Then add circuits with different corner speeds, high-speed straights and heavy braking. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves. Not met: on the same road Barcelona's race gives 2.3 m² of downforce and its qualifying 4.7 |
 | S12 | Car vector | Mechanical grip per team, an aero map along the wing range and a wing level per circuit, predicted for circuits not yet run, with relative drag across comparable setups and deployment strategy free to vary by weekend | It predicts a circuit left out of the fit and beats the straight-line baselines below |
 | S15 | [MPCC and hybrid, paired test](docs/barcelona-paired-draws.md#turn-2) | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. The hybrid completed all eleven Barcelona sections on three training-derived lines | It reproduces the quasi-steady corner times on the same envelope, then lowers the misfit in the same paired comparison |
 | S18 | Brake load index and anomalies | Braking energy per zone and a brake load index on S7's windows, and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
@@ -215,6 +227,7 @@ heavy braking changes recovery opportunities, and multiple straights test how a 
 with relative drag across comparable setups. In simulation a true 5% spread in drag between teams with the
 same engine is found 75% of the time after 5 circuits and 92% after 10, if relative drag stays fixed and each
 team's battery use varies from circuit to circuit. [Same-engine benchmark](docs/limits.md#drag-against-same-engine-cars-measured-not-resolved-at-barcelona)
+Reading cars only where the battery's power is known has since told them apart: [team drag](docs/team-drag.md).
 
 The quadratic drag law gives force as ½ × air density × airspeed² × drag area. The current lap model uses
 ground speed as a proxy for airspeed and a fixed drag area within each aero mode. This assumes still air and

@@ -45,16 +45,19 @@ def straight_zones(line: Track, corner_s: dict[int, float], circuit, exit_m: flo
     """The straight-mode zones of an OpenF1 circuit: the corners each runs between, and its start and end along the
     line. A zone starts where the flaps are half open: `half_open_s` past the FIA's line, at the race field's speed
     there. Without the FIA's lines it starts `exit_m` past the first corner's apex, which was 4 to 138 m before them
-    at Barcelona. It ends `entry_m` before the next corner's apex."""
+    at Barcelona. It ends `entry_m` before the next corner's apex, or where the FIA's zone ends if that is earlier."""
     aero, numbers, out = rules()["active_aero"], sorted(corner_s), []
     lines = aero["lines"].get(str(circuit))
     for zone in aero["zones"][str(circuit)]:
         a, b = (numbers[-1], numbers[0]) if zone == ["start_finish"] else zone
-        start = corner_s[a] + exit_m
+        start, end = corner_s[a] + exit_m, corner_s[b] - entry_m
         if lines:
             at = lines[str(a)]
-            start = line.start_s + fia_to_lap(at["fia_m"], line.length, circuit) + aero["half_open_s"] * at["kph"] / 3.6
-        out.append((zone, start % line.length, (corner_s[b] - entry_m) % line.length))
+            opens = (corner_s[a] + at["opens_m"] if "opens_m" in at else
+                     line.start_s + fia_to_lap(at["fia_m"], line.length, circuit))
+            start = opens + aero["half_open_s"] * at["kph"] / 3.6
+            end = corner_s[b] - max(entry_m, at.get("closes_m", 0.0))
+        out.append((zone, start % line.length, end % line.length))
     return out
 
 
@@ -77,7 +80,9 @@ class BrakingModel:
 @dataclass(frozen=True)
 class RaceLoads:
     """Segment masses and assumed front-axle fraction of the total wheel braking demand. A `deploy_map` scales the
-    MGU-K deployment limit segment by segment: 0 forbids deployment there, 1 leaves the limit as it is."""
+    MGU-K deployment limit segment by segment: 0 forbids deployment there, 1 leaves the limit as it is. A lap whose
+    charge swings past the energy store is an error unless `hold_store` is off, as for one that replays battery use
+    measured on cars that may recover more than this one."""
     mass_kg: np.ndarray
     front_share: float = .55
     cooling_half_distance_m: float = 500.
@@ -85,6 +90,7 @@ class RaceLoads:
     limit_deploy: bool = True
     cool_discs: bool = True
     deploy_map: np.ndarray | None = None
+    hold_store: bool = True
 
 
 @dataclass
@@ -138,11 +144,14 @@ def _push(vv, deploy, m, k, grade, cla, cda, f_long, rolling, eff, ice_w, mguk_w
 
 @njit(cache=True)
 def _drive_accel(vv, deploy, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear,
-                 two_track=None, train=None, gear=0, shift=0.0, share=1.0):
+                 two_track=None, train=None, gear=0, shift=0.0, share=1.0, lean=None):
     """Acceleration [m/s^2] at speed vv under power, with or without the MGU-K, limited by the grip cornering
     leaves and, with `traction`, by the rear axle's grip (`rear` = weight share, downforce share, pitch). A `train`
     in `gear` replaces the fixed driveline efficiency and the constant rolling resistance; `shift` [N] is the push
-    of a gear change. A driver on a `share` of the power never asks for less than holds the speed."""
+    of a gear change. A driver on a `share` of the power never asks for less than holds the speed. `lean` [m/s^2] is
+    the cornering a banked road does for the tyres."""
+    if lean is not None:
+        k = k - lean / (vv * vv)
     f_grip = mu * (m * G + half_rho * cla * vv * vv)
     f_lat = m * vv * vv * k
     f_long = np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
@@ -159,13 +168,13 @@ def _drive_accel(vv, deploy, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mgu
 
 @njit(cache=True)
 def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear,
-                two_track=None, train=None, gear=0, shift=0.0, share=1.0):
+                two_track=None, train=None, gear=0, shift=0.0, share=1.0, lean=None):
     """Squared speed at the end of a powered segment entered at vv, with the MGU-K deploying below v_star. Where the
     speed reaches v_star inside the segment the step is split there, as an integrator splits a step at a switch, so
     deployment ends (or starts) where the speed crosses v_star rather than at a segment's end. Where the engine
     alone loses speed at v_star and the MGU-K gains it, the car holds v_star on part of the MGU-K's power."""
     args = (m, k, grade, cla, cda, mu, rolling, eff, ice_w, mguk_w, half_rho, traction, rear, two_track, train, gear,
-            shift, share)
+            shift, share, lean)
     v2s = v_star * v_star
     on = vv < v_star
     a = _drive_accel(vv, on, *args)
@@ -190,8 +199,9 @@ def _drive_step(vv, ds, v_star, m, k, grade, cla, cda, mu, rolling, eff, ice_w, 
 @njit(cache=True)
 def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, ice_w, mguk_w,
               half_rho, traction, rear, v_star, n_iter=3, brake_utilisation=1.0, two_track=None, boundaries=None,
-              train=None, pedal=None):
+              train=None, pedal=None, lean=None):
     """Quasi-steady speed on a periodic path, or between a fixed entry and a downstream speed cap.
+    `lean` [m/s^2] is gravity's pull into the turn on a banked road, which the tyres don't have to supply.
     Segment i runs from point i to i+1 with length ds[i].
     Forward passes are power- and grip-limited (straight-mode aero where zoned; `cla_z` and `cda_z` may mix the two
     modes where a segment runs partly in a zone); backward passes are grip-limited braking in corner mode."""
@@ -202,6 +212,8 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         m = mass[i]
         denom = m * k[i] - mu * half_rho * cla_c[i]
         v_corner[i] = VMAX if denom <= 0 else min(np.sqrt(mu * m * G / denom), VMAX)
+        if lean is not None and denom > 0:
+            v_corner[i] = min(np.sqrt(m * (mu * G + lean[i]) / denom), VMAX)
         if two_track is not None:
             v_corner[i] = ggv.corner_speed(k[i], m, half_rho*cla_c[i], mu, two_track, VMAX)
         v[i] = v_corner[i]
@@ -214,23 +226,28 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
         first, last = 1, n-2
     gear = 0
     share = 1.0  # the driver's pedal, which a lap hands on to the next pass
-    for _ in range(n_iter):
+    for sweep in range(n_iter):
         if train is not None:
             gear = drivetrain.gear_at(v[first - 1], train)
         for i in range(first, n):
             j = i - 1 if i > 0 else n - 1
+            pull = None if lean is None else lean[j]
             v2 = _drive_step(v[j], ds[j], v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], mu, rolling[j], eff,
-                             ice_w, mguk_w[j], half_rho, traction, rear, two_track, train, gear, 0.0, share)
+                             ice_w, mguk_w[j], half_rho, traction, rear, two_track, train, gear, 0.0, share, pull)
             if train is not None and v2 >= train.upshift_ms[gear] ** 2:
                 crank = drivetrain.crank_w(v[j], gear, v[j] < v_star, ice_w, mguk_w[j], train)
                 v2 = _drive_step(v[j], ds[j], v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], mu, rolling[j], eff,
                                  ice_w, mguk_w[j], half_rho, traction, rear, two_track, train, gear,
-                                 drivetrain.upshift_energy(gear, crank, train) / ds[j], share)
+                                 drivetrain.upshift_energy(gear, crank, train) / ds[j], share, pull)
                 gear += 1
             reach = np.sqrt(max(v2, VMIN * VMIN))
             v[i] = min(v[i], reach, v_corner[i])
-            if pedal is not None:
-                share = press(share, v[j], v[i], v[i] < reach, ds[j], pedal)
+            if pedal is not None and sweep > 0:  # speeds only fall from pass to pass, so wait until braking is known
+                gain = (v[i] * v[i] - v[j] * v[j]) / (2.0 * ds[j])
+                asked = _drive_accel(v[j], v[j] < v_star, mass[j], k[j], grade[j], cla_z[j], cda_z[j], np.inf,
+                                     rolling[j], eff, ice_w, mguk_w[j], half_rho, False, rear, None, train, gear, 0.0,
+                                     share, pull)
+                share = press(share, v[i], gain, asked, 2.0 * ds[j] / (v[j] + v[i]), pedal)
             if train is not None:
                 gear = drivetrain.gear_at(v[i], train, gear)
         for i in range(last, first - 1, -1):
@@ -239,6 +256,8 @@ def qss_speed(k, grade, ds, cla_c, cda_c, cla_z, cda_z, mass, mu, rolling, eff, 
             m = mass[i]
             f_grip = mu * (m * G + half_rho * cla_c[j] * vv * vv)
             f_lat = m * vv * vv * k[j]
+            if lean is not None:
+                f_lat -= m * lean[j]
             f_long = brake_utilisation * np.sqrt(max(f_grip * f_grip - f_lat * f_lat, 0.0))
             if two_track is not None:
                 f_long = brake_utilisation * ggv.longitudinal(vv, k[j], m, half_rho*cla_c[j], mu, two_track, False)
@@ -272,6 +291,17 @@ def kernel_args(car: Car, zones: np.ndarray, loads=None, axle: RearAxle | None =
     rolling = car.crr * mass * G if train is None else np.zeros(len(zones))  # a drivetrain brings its own
     return ((cla_c + press).astype(float), cda_c.astype(float), (cla_z + press).astype(float), cda_z.astype(float),
             mass, car.mu, rolling, car.driveline_eff, car.ice_w, mguk_w, 0.5 * car.rho, axle is not None, rear)
+
+
+def banked(kappa, bank, rise=None):
+    """What a cross-slope `bank` (the slope's tangent, rising to the right) does on a path of signed curvature `kappa`:
+    gravity's pull into the turn [m/s^2], and `rise` with the load the turn presses into the slope added (`road_press`).
+    Exact for the tyres at any slope. The wings' load should be divided by the slope's cosine, which would add 4% at
+    Zandvoort's 30%. A flat road gives None and `rise` as it was."""
+    if bank is None:
+        return None, rise
+    inward = np.asarray(bank, float) * np.sign(kappa)
+    return G * inward, np.abs(kappa) * inward + (0.0 if rise is None else rise)
 
 
 def _path_steps(line, step_m):
@@ -308,9 +338,12 @@ def _speeds(line, car, zones, v_star, braking_model, ds, grade, loads, axle, win
     """Speeds, and how far open the closing wings are at each point (None when they close at once). Braking moves
     where the wings start to close, and the closing changes the braking, so the two are solved together."""
     k = np.abs(line.kappa)
+    lean, rise = banked(line.kappa, line.bank, rise)
+    if lean is not None and two_track is not None:
+        raise ValueError("the two-track car has no banking")
     args = kernel_args(car, zones, loads, axle, rise, train)
     v = qss_speed(k, grade, ds, *args, v_star, brake_utilisation=braking_model.utilisation, two_track=two_track,
-                  train=train, pedal=pedal)
+                  train=train, pedal=pedal, lean=lean)
     if wing_close_s <= 0:
         return v, None
     for _ in range(WING_PASSES):
@@ -320,7 +353,7 @@ def _speeds(line, car, zones, v_star, braking_model, ds, grade, loads, axle, win
         moving = opened > 0
         v = qss_speed(k, grade, ds, cla_w, cda_w, np.where(moving, cla_w, args[2]), np.where(moving, cda_w, args[3]),
                       *args[4:], v_star, brake_utilisation=braking_model.utilisation, two_track=two_track,
-                      train=train, pedal=pedal)
+                      train=train, pedal=pedal, lean=lean)
     return v, opened
 
 
@@ -349,8 +382,10 @@ def _flows(line, car, zones, v_star, braking_model, ds, grade, loads=None, axle=
         engine, motor = car.ice_w, 1.0
         braking = np.maximum(-f_req, 0.0) * v_mid
     else:
+        lean, rise = banked(line.kappa, line.bank, rise)
         *_, mass, _, _, _, ice_w, mguk_w, half_rho, _, rear = kernel_args(car, zones, loads, axle, rise, train)
-        crank, engine, braking = drivetrain.demand(v, ds, v_star, mass, np.abs(line.kappa), grade,
+        k = np.abs(line.kappa) - (0.0 if lean is None else lean / v_mid ** 2)
+        crank, engine, braking = drivetrain.demand(v, ds, v_star, mass, k, grade,
                                                    cla + road_press(mass, rise, car.rho), cda, ice_w, mguk_w, half_rho,
                                                    rear, train)
         motor = train.motor
@@ -420,10 +455,11 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
     """Lap with an energy-neutral deployment threshold, one that spends `budget_mj`, or at a given one. With `axle`,
     the rear axle's grip also limits the drive force. With `wing_close_s`, the wings take that long to close out of
     straight mode instead of closing at once. With `train`, gears, spinning parts and tyre losses replace the fixed
-    driveline efficiency and rolling resistance. With `hills`, crests and dips change the tyres' load. With `pedal`,
+    driveline efficiency and rolling resistance. With `hills`, or on a track
+    that says it has `dips`, crests and dips change the tyres' load. With `pedal`,
     the driver feeds the power in after each corner instead of asking for all of it at once."""
     ds, grade = _path_steps(line, step_m)
-    rise = line.rise() * (line.ds / ds) ** 2 if hills else None
+    rise = line.rise() * (line.ds / ds) ** 2 if hills or line.dips else None
     if v_star is None:
         v_star = deploy_threshold(line, car, zones, braking_model=braking_model, step_m=step_m, loads=loads,
                                   budget_mj=budget_mj, axle=axle, wing_close_s=wing_close_s, two_track=two_track,
@@ -443,7 +479,7 @@ def simulate(line: Track, car: Car, zones: np.ndarray, v_star: float | None = No
         net = (tr.regen_kw - tr.deploy_kw).to_numpy() * tr.t_step.to_numpy() / 1000
         soc = np.r_[0., np.cumsum(net)]
         tr["soc_mj"] = soc[:-1] - soc.min()
-        if np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
+        if loads.hold_store and np.ptp(soc) > car.rules["power_unit"]["energy_store_mj"]:
             raise ValueError("race replay exceeds the usable battery window")
     if loads is not None and loads.cool_discs:
         heat, cooling = disc_heat(tr.front_brake_kw.to_numpy(), tr.t_step.to_numpy(),

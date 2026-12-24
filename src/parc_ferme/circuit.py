@@ -1,4 +1,5 @@
-"""Circuit geometry: corners and outline from the timing feed, centreline and width from TUMFTM."""
+"""Circuit geometry: corners and outline from the timing feed, centreline and width from TUMFTM, lap length from the
+FIA's circuit maps."""
 
 import json
 from dataclasses import dataclass
@@ -8,11 +9,14 @@ import numpy as np
 import pandas as pd
 import requests
 
+from .core.car import rules
 from .paths import centreline_path, circuit_path
 
 CIRCUIT_INFO = "https://api.multiviewer.app/api/v1/circuits/{key}/{year}"
 TUMFTM = "https://raw.githubusercontent.com/TUMFTM/racetrack-database/master/tracks/{name}.csv"
-TUMFTM_NAMES = {15: "Catalunya", 19: "Spielberg"}
+TUMFTM_NAMES = {2: "Silverstone", 4: "Budapest", 7: "Spa", 9: "Austin", 10: "Melbourne", 12: "Sepang", 14: "SaoPaulo",
+                15: "Catalunya", 19: "Spielberg", 23: "Montreal", 39: "Monza", 46: "Suzuka", 49: "Shanghai",
+                55: "Zandvoort", 65: "MexicoCity", 70: "YasMarina"}
 FEED_UNITS_PER_M = 10.0
 
 
@@ -27,7 +31,10 @@ def fetch_circuit(circuit_key: int, year: int) -> dict:
     return json.loads(path.read_text())
 
 
-def fetch_centreline(circuit_key: int) -> pd.DataFrame:
+def fetch_centreline(circuit_key: int) -> pd.DataFrame | None:
+    """The centreline database's table, or None for a circuit it doesn't cover."""
+    if circuit_key not in TUMFTM_NAMES:
+        return None
     name = TUMFTM_NAMES[circuit_key]
     path = centreline_path(name)
     if not path.exists():
@@ -51,10 +58,11 @@ class Circuit:
     year: int
     name: str
     corners: pd.DataFrame
-    outline: pd.DataFrame
-    centreline: pd.DataFrame
+    outline: pd.DataFrame | None
+    centreline: pd.DataFrame | None
     pit_loss: dict
     rotation: float
+    fia_length_m: float | None = None
 
     @property
     def outline_length_m(self) -> float:
@@ -66,22 +74,34 @@ class Circuit:
         c = self.centreline
         return closed_length(c.x_m.to_numpy(), c.y_m.to_numpy())
 
+    @property
+    def length_m(self) -> float:
+        """One lap: the FIA's length where circuits_2026.toml has it, otherwise the centreline database's."""
+        return self.fia_length_m or self.centreline_length_m
+
 
 def load_circuit(circuit_key: int, year: int) -> Circuit:
-    info = fetch_circuit(circuit_key, year)
-    corners = pd.DataFrame(
-        {
-            "number": c["number"],
-            "letter": c.get("letter", ""),
-            "angle_deg": c["angle"],
-            "x_m": c["trackPosition"]["x"] / FEED_UNITS_PER_M,
-            "y_m": c["trackPosition"]["y"] / FEED_UNITS_PER_M,
-        }
-        for c in info["corners"]
-    )
-    outline = pd.DataFrame(
-        {"x": np.asarray(info["x"]) / FEED_UNITS_PER_M, "y": np.asarray(info["y"]) / FEED_UNITS_PER_M}
-    )
+    """A circuit's geometry. Corners go by number, so lettered ones (Hungaroring's 1A and 12A) are left out."""
+    table = rules()["circuits"].get(str(circuit_key), {})
+    if "corners" in table:  # MultiViewer has no file for these
+        info = {"circuitName": table["name"]}
+        corners = pd.DataFrame(table["corners"], columns=["number", "x_m", "y_m"]).assign(letter="", angle_deg=0.0)
+        outline = None
+    else:
+        info = fetch_circuit(circuit_key, year)
+        corners = pd.DataFrame(
+            {
+                "number": c["number"],
+                "letter": c.get("letter", ""),
+                "angle_deg": c["angle"],
+                "x_m": c["trackPosition"]["x"] / FEED_UNITS_PER_M,
+                "y_m": c["trackPosition"]["y"] / FEED_UNITS_PER_M,
+            }
+            for c in info["corners"] if not c.get("letter")
+        )
+        outline = pd.DataFrame(
+            {"x": np.asarray(info["x"]) / FEED_UNITS_PER_M, "y": np.asarray(info["y"]) / FEED_UNITS_PER_M}
+        )
     return Circuit(
         key=circuit_key,
         year=year,
@@ -91,4 +111,5 @@ def load_circuit(circuit_key: int, year: int) -> Circuit:
         centreline=fetch_centreline(circuit_key),
         pit_loss=info.get("pitLoss") or {},
         rotation=float(info.get("rotation", 0.0)),
+        fia_length_m=table.get("length_m"),
     )

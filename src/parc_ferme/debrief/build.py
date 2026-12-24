@@ -221,8 +221,9 @@ def build(s: Session) -> dict:
         "code": code_version(),
         "generated_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M"),
     }
-    zones = rules()["active_aero"]["zones"]
-    if s.meta["year"] == 2026 and str(s.meta["circuit_key"]) in zones and all(c.passed or not c.gating for c in checks):
+    # Every 2026 circuit has wing zones now, but these two panels have only been checked at Barcelona and Spielberg.
+    checked = s.meta["year"] == 2026 and int(s.meta["circuit_key"]) in (15, 19)
+    if checked and all(c.passed or not c.gating for c in checks):
         d["state_fit"] = state.study(s.car_data, t, g.model, sim_car, d["car_model"])
         try:
             d["energy_fit"] = energy.study(s, channels.SIM_FUEL_KG, d["code"])

@@ -12,7 +12,7 @@ from parc_ferme.models import pedal as pedal_model
 from parc_ferme.models.pedal import exits, law
 from parc_ferme.sim.drivetrain import Drivetrain
 from parc_ferme.sim.lapsim import VMAX, simulate
-from parc_ferme.sim.pedal import Pedal
+from parc_ferme.sim.pedal import GAINING, Pedal, press
 
 TRAIN = Drivetrain.of(GEARING)
 GRIPPY = replace(Car(), mu=2.2)  # the tyres allow full power sooner than these drivers ask for it
@@ -63,7 +63,9 @@ def test_the_pedal_comes_in_at_the_drivers_rate_from_the_slowest_point(track, tr
         steady = np.gradient(pressed) < 0.05  # an upshift's lost drive shows as a one-sample spike
         assert (pressed <= np.minimum(allowed, 1) + 0.015)[steady].all()
         foot_limits = steady & (since > 1.2) & (allowed < 1)  # before that the tyres allow less than the foot asks for
-        assert np.abs(pressed - allowed)[foot_limits].max() < 0.015
+        begins = since[np.argmax(np.gradient(out.v_kph / 3.6, since) > GAINING)]  # when the full rate has set in
+        assert (pressed > allowed - SLOW_FOOT.per_s * begins - 0.015)[foot_limits].all()
+        assert np.polyfit(since[foot_limits], pressed[foot_limits], 1)[0] == pytest.approx(SLOW_FOOT.per_s, abs=0.01)
 
 
 def test_a_slower_foot_costs_time_but_no_corner_speed(track):
@@ -88,6 +90,31 @@ def test_running_out_of_power_on_a_straight_is_not_a_lift():
     fading = (np.roll(v, -1) < v) & (plain.trace.throttle > 99).to_numpy()
     assert fading.sum() > 50
     assert lap.trace.throttle[fading].min() > 99
+
+
+@pytest.mark.parametrize("opens", [0.99, 0.97, 0.95])
+def test_a_ripple_too_small_to_feel_hardly_changes_the_lap(opens):
+    """Long corners that open by a few percent, with ripples in their radius worth a few tenths of a km/h. A line
+    search compares lines that differ by such ripples, so none may set the driver back to the start of the exit."""
+    s = np.arange(0, 3000, 0.5)
+    bend = np.interp(s % 1500, [0, 1000, 1050, 1250, 1300], [0, 0, 1, opens, 0])
+    heading = np.cumsum(bend * np.pi / (bend.sum() / 4)) * 0.5
+    smooth = T.build("long corners", np.cumsum(np.cos(heading)) * 0.5, np.cumsum(np.sin(heading)) * 0.5, ds=2.0)
+    foot = Pedal(start=-0.08, per_ms=0.013, per_s=0.2)
+    for wave_m in (30, 60):
+        times = [drive(replace(smooth, kappa=smooth.kappa * (1 + size * np.sin(2 * np.pi * smooth.s / wave_m))), foot,
+                       TRAIN).lap_time for size in (0.0, 0.00025, 0.0005, 0.001, 0.002)]
+        assert np.ptp(times) < 0.03
+
+
+def test_a_foot_held_by_a_corner_settles_and_a_freed_one_feeds_in():
+    foot, v = Pedal(start=0.1, per_ms=0.01, per_s=0.2), 50.0  # an exit from 50 m/s starts at 0.6
+    held = freed = 0.9
+    for _ in range(10):
+        held, freed = press(held, v, 0.0, 5.0, 0.05, foot), press(freed, v, 3.0, 5.0, 0.05, foot)
+    assert held == pytest.approx(0.6, abs=0.01) and freed == pytest.approx(1.0)
+    assert press(0.7, v, 0.1, 0.1, 0.05, foot) == pytest.approx(0.71)  # nothing holds it: the pedal asks for no more
+    assert press(1.0, v, -1.0, -1.0, 0.05, foot) == 1.0  # out of power, not held
 
 
 FOOT = Pedal(start=0.02, per_ms=0.010, per_s=0.30)

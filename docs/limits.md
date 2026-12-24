@@ -15,11 +15,19 @@ session 11307) unless stated, and estimates are marked as such.
    radius cancels). For drag the closest pair is two teammates, who share the car, engine and fuel, so their
    disagreement measures the estimator's noise. Cars that share an engine can use different fuel, so even engine
    power may not cancel, and battery use doesn't: comparing their drag resolved nothing at Barcelona (S4 below).
+   Comparing them only where the battery's power is known, over 20 circuits, [does](team-drag.md).
 4. **Bench before page.** A parameter goes on the page only if the test bench recovers it and its stated interval
    covers the true value at the stated rate, with the confounders below switched on: deployment strategies,
    clipping, lift-and-coast, fuel, tyre wear, track evolution, traffic.
 5. **Effective, not physical.** Fitted quantities are named for what they are (effective cornering grip, not tyre
    friction coefficient), and wide intervals are shown, not hidden.
+6. **Measured inputs are never tuned to laps.** Road position, width, banking, dips, car weight, power limits and air
+   density come from surveys, rules and weather. If a measured input makes the fit worse, look for the error it uncovered.
+7. **Published ranges are alarms.** Tyre grip and downforce have [ranges from published sources](barcelona-road.md#published-ranges-for-grip-and-downforce).
+   A fit outside them means something else is wrong. It is reported, never clipped to the edge.
+8. **One car across circuits.** Tyres and car behaviour are shared. Each track gets one small grip adjustment and its own
+   downforce, because teams change wings.
+9. **The pass mark is a circuit the fit has never seen.** Held-out laps at a circuit already used are a check, not a pass.
 
 ## 1. Parameter coupling (S3–S6)
 
@@ -29,7 +37,7 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 | Wanted | Confounded with | What separates it | What is reported |
 |---|---|---|---|
 | Tyre grip vs downforce (S3) | Each other | Speed dependence: slow corners mostly tyre grip, fast corners grip × downforce | Grip in slow and fast corners, about 1% (done). The split only where its interval excludes zero (Audi at Barcelona) |
-| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h (355 with Overtake), terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
+| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h (355 with Overtake), terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). Over 20 circuits, teams with the same engine are [told apart](team-drag.md) where the battery's power is known. A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
 | Deployment (S4) | Drag | As above | Where each team deploys, harvests and clips, per straight. Total energy as an interval |
 | Fuel effect (S5) | Track evolution | Nothing in the data: both follow race lap for every car | Fixed from physics, labelled a model estimate. What's left of the race-lap trend is track evolution |
 | Tyre degradation (S6) | Fuel and evolution within a stint, where tyre age and race lap rise together | Pit stops reset tyre age while race lap keeps rising; cars on the same compound at different points of the race | Performance loss per compound per team, net of the physics fuel effect. Thermal and wear are not separated (no temperatures), so it is one curve |
@@ -38,10 +46,12 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 Bull Ford: Red Bull Racing, Racing Bulls. Honda: Aston Martin. Audi: Audi. Customers receive the same power-unit
 specification, so comparing drag within a family cancels the engine power if the fuel is the same too. Suppliers can
 differ within a family, so equal power is an assumption, carried as an interval. Even granted, it doesn't make
-relative drag measurable: on the bench the engine is about a quarter of each car's drag error, and most of the
-rest is its battery use, set by team strategy and driver, which doesn't cancel (measured, S4 below). At Barcelona
-teams sharing an engine differ no more than teammates do. That could be equal drag, or battery use hiding a
-difference. Across families, drag and engine power can't be told apart from speed traces.
+relative drag measurable from S4's windows: on the bench the engine is about a quarter of each car's drag error, and
+most of the rest is its battery use, set by team strategy and driver, which doesn't cancel (measured, S4 below). At
+Barcelona teams sharing an engine differ no more than teammates do. That could be equal drag, or battery use hiding a
+difference. Reading cars only while the battery is off or at its limit leaves that out, and does
+[tell teams with the same engine apart](team-drag.md). Across families, drag and engine power can't be told apart from
+speed traces.
 
 **Evidence at Barcelona.**
 
@@ -55,10 +65,16 @@ difference. Across families, drag and engine power can't be told apart from spee
   fitted car). Burn per lap is 0.6–0.9 kg, from full-throttle time (35% of a green lap) and throttle-weighted time
   against the 3,000 MJ/h fuel-energy cap. So fuel is worth 0.011–0.016 s a lap, against a raw within-stint Hard
   slope of +0.066 s a lap: 16–25% of the raw slope, which is why it's fixed from physics rather than fitted.
+- Race corner speeds include what drivers hold back. Barcelona's race was 12.7% slower through the corners than its
+  qualifying, the most of any 2026 weekend with a dry qualifying. The others run from 3.9% (Baku) to 11.9% (Spielberg). In
+  corners qualified at over 150 km/h Barcelona's gap was 16.9%, against a median of 10.2% elsewhere. So S3's grip and
+  downforce describe the car as it was raced there, not its limit.
 - More circuits widen the spread of corner speeds, which helps separate tyre grip from downforce, but only under an
   assumption: teams change wing level from circuit to circuit, so downforce isn't constant across circuits. The
   split across circuits holds mechanical grip per team fixed within an upgrade window and lets downforce vary per
-  circuit. The bench has to show that this recovers known values before it's used.
+  circuit. The bench has to show that this recovers known values before it's used. Holding both fixed isn't enough: one tyre
+  grip and one downforce fitted to 21 circuits at once (2.10 and 2.7 m²) miss the corner speeds of the one left out by
+  12.4 km/h on average, on roads measured from photos and maps ([every circuit](circuits.md)).
 
 ## 2. The quasi-steady point-mass sim
 
@@ -447,7 +463,7 @@ published widths were 0.599 m² and 251.0 kW, and only 4 of the 21 drag interval
 ### S4 against the field's drag
 
 The field's straight-mode drag can also be read at the moments when a car's battery power is known,
-because it is off or at the FIA's limit. That gives 0.98 m² at Barcelona and 0.97 m² over 20 circuits,
+because it is off or at the FIA's limit. That gives [0.98 m² at Barcelona](straight-mode-drag.md) and 0.97 m² over 20 circuits,
 with a 400 kW engine and the drivetrain's losses counted. S4 leaves those losses out, which makes drag
 read [0.16 m² too high](missing-effects.md#what-real-laps-say-so-far), so the value to compare it with
 is about 1.14 m². All 21 intervals hold both 0.98 and 1.14. Nothing in S4 was set from either.
@@ -486,6 +502,10 @@ It can bind only where cars run untowed well above 345 km/h: Mexico City (676 ra
 each gives its Detection Line.
 
 ### Drag against same-engine cars (measured: not resolved at Barcelona)
+
+**Since resolved over 20 circuits, another way.** What follows is S4's attempt, which has to guess how each car uses its
+battery. Read only where the battery's power is known, teams that share an engine are [told apart](team-drag.md) to about
+±0.016 m².
 
 Two cars with the same engine, at the same point of a straight, satisfy
 
@@ -526,7 +546,7 @@ mean's own uncertainty and one degree of freedom lost per family. Both are not r
 intervals the second still isn't. The midpoints don't follow how fast each car got: their rank correlation with
 the car's 95th-percentile window exit speed is 0.00.
 
-More circuits would help only if battery use changed between them. In a simulation with the bench's error drawn
+More circuits would help S4 only if battery use changed between them. In a simulation with the bench's error drawn
 afresh at each circuit, a 5% spread between teams is found 75% of the time after 5 circuits and 92% after 10, if
 relative drag holds (changing wing levels break that). A battery habit that a team keeps would still look like
 drag.

@@ -36,6 +36,25 @@ def lap_trace(car_data: pd.DataFrame, start: pd.Timestamp, duration: float) -> p
     return tr
 
 
+def reckoned_positions(car_data: pd.DataFrame, laps: pd.DataFrame, line) -> pd.DataFrame:
+    """Positions for a session whose own the feed lost: each timed lap's samples put along `line`, the line driven in
+    another session at the circuit, by adding up the car's speed. On sessions that have positions this lands 7 to 13 m
+    rms from them. `laps` needs driver_number, date_start and lap_duration."""
+    from .core.track import FEED_UNITS_PER_M
+
+    by, parts = dict(list(car_data.groupby("driver_number"))), []
+    for w in laps.dropna(subset=["date_start", "lap_duration"]).itertuples():
+        tr = lap_trace(by.get(w.driver_number, car_data.iloc[:0]), w.date_start, w.lap_duration)
+        if len(tr) > 100:
+            s = line.start_s + tr.distance / tr.distance.iloc[-1] * line.length
+            at = {k: np.interp(s, line.s, getattr(line, k), period=line.length) for k in "xyz"}
+            parts.append(pd.DataFrame({"driver_number": w.driver_number,
+                                       "date": w.date_start + pd.to_timedelta(tr.t, unit="s")}).assign(**at))
+    out = pd.concat(parts, ignore_index=True)
+    out[["x", "y", "z"]] *= FEED_UNITS_PER_M
+    return out.sort_values(["driver_number", "date"], ignore_index=True)
+
+
 def on_distance(trace: pd.DataFrame, grid: np.ndarray) -> pd.DataFrame:
     """Resample a lap trace onto a distance grid. Time is interpolated so deltas can be taken."""
     d = trace["distance"].to_numpy()

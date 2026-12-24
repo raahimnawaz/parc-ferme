@@ -6,6 +6,8 @@ from functools import cached_property
 import pandas as pd
 
 from .circuit import Circuit, load_circuit
+from .core.car import rules
+from .laps import stops
 from .paths import session_dir
 
 
@@ -36,6 +38,28 @@ class Session:
     @cached_property
     def circuit(self) -> Circuit:
         return load_circuit(self.meta["circuit_key"], self.meta["year"])
+
+    @cached_property
+    def location(self) -> pd.DataFrame:
+        """Car positions: the feed's, or for a race whose positions it lost, reckoned from speed along the line of the
+        session circuits_2026.toml names."""
+        other = rules()["circuits"].get(str(self.meta["circuit_key"]), {}).get("positions", {}).get(str(self.key))
+        if other is None:
+            return self.table("location")
+        from .core.track import driven_line
+        from .telemetry import moving_fixes, reckoned_positions
+        from .warmup import laps
+
+        healthy = Session(other)
+        table = laps(healthy)
+        line, _ = driven_line(self.circuit.name, moving_fixes(healthy.location), table[table.green])
+        return reckoned_positions(self.car_data, self.laps, line)
+
+    @cached_property
+    def pit(self) -> pd.DataFrame:
+        """The pit log; a race's is checked against the timing's out-laps (`laps.stops`)."""
+        log = self.table("pit")
+        return stops(log, self.table("laps")) if self.meta["session_name"] == "Race" and len(log) else log
 
     @cached_property
     def acronyms(self) -> dict[int, str]:

@@ -17,3 +17,7 @@ def circuit_path(circuit_key: int, year: int) -> Path:
 
 def centreline_path(name: str) -> Path:
     return DATA / "tracks" / f"{name}.csv"
+
+
+def road_path(circuit_key) -> Path:
+    return DATA / "roads" / f"road_{circuit_key}.csv"

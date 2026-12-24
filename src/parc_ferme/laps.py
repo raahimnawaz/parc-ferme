@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 OUTLIER_FACTOR = 1.07
+WET_TYRES = ("INTERMEDIATE", "WET")
 LAP_KEY = ["driver_number", "lap_number"]
 TIMING_COLUMNS = {"lap_duration": "lap_time", "duration_sector_1": "s1", "duration_sector_2": "s2",
                   "duration_sector_3": "s3"}
@@ -57,6 +58,27 @@ def lap_neutralisations(table, periods):
     return phases, seconds
 
 
+def stops(pit: pd.DataFrame, laps: pd.DataFrame) -> pd.DataFrame:
+    """A race's pit log with one entry for every out-lap the timing flags, on the lap before it. An entry is logged
+    during the out-lap, so its time says which stop it is even when its lap number is wrong. Entries from any other lap
+    are dropped, and a stop the log missed gets its out-lap's start and no durations. A log that already agrees with
+    the out-laps is returned as it is."""
+    out = laps[laps.is_pit_out_lap.fillna(False).astype(bool) & laps.lap_number.gt(1)]
+    out = out[[*LAP_KEY, "date_start"]].assign(lap_number=out.lap_number - 1)
+    wanted = pd.MultiIndex.from_frame(out[LAP_KEY])
+    if set(wanted) == set(zip(*(pit[k] for k in LAP_KEY), strict=True)):
+        return pit
+    running = pd.merge_asof(pit.drop(columns="lap_number").sort_values("date"),
+                            laps[[*LAP_KEY, "date_start"]].dropna().sort_values("date_start"),
+                            left_on="date", right_on="date_start", by="driver_number").dropna(subset=["lap_number"])
+    running["lap_number"] = running.lap_number.astype(int) - 1
+    found = running[pd.MultiIndex.from_frame(running[LAP_KEY]).isin(wanted)].drop_duplicates(LAP_KEY)
+    missed = out[~wanted.isin(pd.MultiIndex.from_frame(found[LAP_KEY]))]
+    same = {k: pit[k].iloc[0] for k in ("session_key", "meeting_key") if k in pit}
+    rows = pd.concat([found, missed.assign(date=missed.date_start, **same)])
+    return rows.sort_values("date", ignore_index=True)[pit.columns]
+
+
 def reconcile_stints(stints: pd.DataFrame, pit: pd.DataFrame, laps: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Stint boundaries rebuilt from pit-in laps, compounds kept from the stints table.
 
@@ -100,6 +122,7 @@ def lap_table(laps: pd.DataFrame, stints: pd.DataFrame, pit: pd.DataFrame,
     t["neutralised"] = t.neutralised_s.gt(0)
 
     clean = (t.lap_number > 1) & ~t.pit_in & ~t.pit_out & ~t.neutralised & t.lap_time.notna()
+    clean &= ~t.compound.isin(WET_TYRES)
     median = t[clean].groupby("driver_number").lap_time.transform("median")
     t["green"] = clean & (t.lap_time < OUTLIER_FACTOR * median.reindex(t.index))
     t["green"] = t["green"].fillna(False).astype(bool)

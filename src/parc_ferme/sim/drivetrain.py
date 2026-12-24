@@ -26,6 +26,9 @@ from ..core.ers import deploy_fraction
 
 TEAMS_FILE = Path(__file__).resolve().parents[1] / "core" / "gears_2026.toml"
 KEEP = 0.97  # a car changes down once it has fallen to this share of the speed it changed up at
+# Drag areas [m²] that go with the losses below and a 400 kW engine. Straight mode is read from the field's laps
+# (`bench.straight_drag`). Corner mode is 0.30 more, the default car's gap, which isn't measured.
+DRAG = {"cda_straight": 0.98, "cda_corner": 1.28}
 
 
 class Drivetrain(NamedTuple):
