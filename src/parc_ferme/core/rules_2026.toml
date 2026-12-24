@@ -17,7 +17,8 @@ mgu_k_kw = 350.0              # FIA C5.2.7 (absolute DC power, deploying or harv
 # Deployment against speed is FIA C5.2.8, coded in core/ers.py: 350 kW to 290 km/h, 100 kW at 340, zero from
 # 345 km/h (Overtake: zero from 355). Harvesting has no speed limit.
 energy_store_mj = 4.0         # state-of-charge window, FIA C5.2.9
-harvest_per_lap_mj = 8.5      # FIA C5.2.10 (7 at circuits the FIA names; +0.5 under B7.2)
+harvest_per_lap_mj = 8.5      # FIA C5.2.10 (7 at circuits the FIA names)
+overtake_harvest_mj = 0.5     # more on a race lap that starts with Overtake on, FIA B7.2.1 b v
 rev_limit_rpm = 15000.0
 
 [power_unit_families]
@@ -39,6 +40,8 @@ length_m = 4657.0             # FIA Barcelona-Catalunya Doc 8, 11 June 2026
 lap_start_m = 40.0            # how far past the control line our laps start: OpenF1's lap starts are approximate.
                               # Measured from the sector loops, at 1,619 and 3,384 m on the map, whose speeds the car
                               # feed shows 1,564 and 3,320 m along our 4,623 m lap
+detection_m = 4047.0          # where the gap that allows Overtake is measured: Turn 13's apex
+activation_m = 4271.0         # where Overtake turns on or off: the entry to Turn 14. Both FIA Doc 31, 13 June 2026
 
 [active_aero]
 # Straight mode is allowed only inside zones the FIA sets per circuit, each given here as the corners it runs

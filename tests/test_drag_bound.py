@@ -1,7 +1,8 @@
 import numpy as np
 
 from parc_ferme.core.car import G
-from parc_ferme.models.drag_bound import LIMITS, bound, road_gaps
+from parc_ferme.models.drag_bound import LIMITS, bound
+from parc_ferme.models.overtake import road_gaps
 
 RHO = 1.14
 

@@ -21,6 +21,7 @@ from ..core.car import G, air_density
 from ..core.ers import LIMIT_KW, deploy_fraction_array
 from ..core.track import driven_line
 from ..telemetry import placed_samples
+from .overtake import DETECTION_GAP_S, road_gaps
 
 LIMITS = dict(
     ice_kw=430.0,         # estimate, not a rule: 51.6% brake efficiency on the 3000 MJ/h fuel flow (C5.2.3)
@@ -31,7 +32,6 @@ LIMITS = dict(
 )
 MIN_KPH = 345.0
 TOW_GAP_S = 3.0
-DETECTION_GAP_S = 1.0     # secondary sources; the FIA sets it per circuit (Sporting B7.2.1 b vii)
 CLEAR_LAPS = 1.5
 
 
@@ -48,21 +48,6 @@ def bound(t, v, z, wind_ms, rho, overtake=False, limits=LIMITS):
     used = (light if per_kg > 0 else heavy) * per_kg
     air = rho / 2 * np.sum(np.maximum(slow - wind_ms, 0.0) ** 2 * slow * dt)
     return (np.sum(drive * dt) - used) / air
-
-
-def road_gaps(tracks, driver, t, s, length):
-    """Seconds since another car was last at the same point of the lap: the time gap to the car ahead on the road,
-    whatever lap it is on. `tracks` maps each driver to (time, race distance) arrays, both increasing."""
-    t, s = np.asarray(t, float), np.asarray(s, float)
-    gap = np.full(len(t), np.inf)
-    for other, (to, ro) in tracks.items():
-        if other == driver:
-            continue
-        at = np.interp(t, to, ro)
-        target = s + np.floor((at - s) / length) * length
-        seen = (t >= to[0]) & (t <= to[-1]) & (target >= ro[0])
-        gap = np.where(seen, np.minimum(gap, t - np.interp(target, ro, to)), gap)
-    return gap
 
 
 def runs(session, limits=LIMITS):

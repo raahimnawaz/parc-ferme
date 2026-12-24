@@ -9,6 +9,7 @@ from ..core.car import Car, G, air_density, rules
 from ..core.track import Registration, driven_line
 from ..sim.lapsim import inside, straight_zones
 from ..telemetry import placed_samples
+from .overtake import overtake_possible, race_tracks
 
 
 def power_balance(t, v, z, car):
@@ -22,14 +23,16 @@ def power_balance(t, v, z, car):
     return (kinetic + road) / duration / 1000, aero / duration / 1000
 
 
-def windows(samples, ref, zones, car):
-    """Disjoint stretches inside one zone and pedal phase. Skip transitions and feed gaps."""
+def windows(samples, ref, zones, car, overtake=False):
+    """Disjoint stretches inside one zone and pedal phase. Skip transitions and feed gaps. `overtake` says for all
+    samples, or for each, whether the car may have Overtake's battery limit."""
     position = samples.s.to_numpy()
     zone = zones[np.rint(position / ref.ds).astype(int) % len(zones)]
     pedal = np.select([samples.throttle.between(99, 100), samples.throttle == 0], [1, 2])
     phase = np.where((samples.brake == 0) & (zone > 0), pedal, 0)
     t, v = samples.t.to_numpy(), samples.v.to_numpy()
     z = np.interp(position, ref.s, ref.z, period=ref.length)
+    overtake = np.broadcast_to(overtake, len(t))
     dt = np.diff(t)
     breaks = (np.diff(phase) != 0) | (np.diff(zone) != 0) | (dt > 0.55) | (dt <= 0)
     rows = []
@@ -44,7 +47,8 @@ def windows(samples, ref, zones, car):
                              start_s=t[i], end_s=t[j], entry_kph=v[i] * 3.6, exit_kph=v[j] * 3.6,
                              base_kw=base, drag_kw_per_m2=slope, entry_m=position[i],
                              track_m=ref.length, grade=(z[j] - z[i]) / trapezoid(v[i:j + 1], t[i:j + 1]),
-                             cap_kw=trapezoid(car.mguk_limit_w(v[i:j + 1]), t[i:j + 1])
+                             overtake=bool(overtake[i:j + 1].any()),
+                             cap_kw=trapezoid(car.mguk_limit_w(v[i:j + 1], overtake[i:j + 1]), t[i:j + 1])
                              / (t[j] - t[i]) / 1000))
             i = j
     return rows
@@ -77,14 +81,18 @@ def analyse(session, fuel_kg, *, multi_lap=False, battery_laps=None):
     car = Car(fuel_kg=fuel_kg, rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
     selected = green if multi_lap else green.loc[green.groupby("driver_number").lap_time.idxmin()]
     samples = placed_samples(session.car_data, loc, selected, ref)
-    durations = selected.set_index(["driver", "lap_number"]).lap_time
+    timing = selected.set_index(["driver", "lap_number"])
+    origin = session.laps.date_start.min()
+    tracks = race_tracks(loc, ref, origin)
     records = []
     for (driver, lap), group in samples.groupby(["driver", "lap_number"]):
-        straight = windows(group, ref, zones, car)
+        clock = (timing.date_start.loc[driver, lap] - origin).total_seconds() + group.t.to_numpy()
+        overtake = overtake_possible(tracks, group.driver_number.iloc[0], clock, ref.length, session.meta)
+        straight = windows(group, ref, zones, car, overtake)
         if battery_laps is not None:
             from .battery import segments
 
-            battery_laps[driver, lap] = segments(group, ref, straight, car, durations.loc[driver, lap])
+            battery_laps[driver, lap] = segments(group, ref, straight, car, timing.lap_time.loc[driver, lap])
         for row in straight:
             row["zone_id"] = row["zone"]
             pair = config[row["zone"] - 1]

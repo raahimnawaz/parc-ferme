@@ -77,10 +77,11 @@ def predict(train, test, cda, car):
     baseline = entry + duration * local(raw_rate)
     electric = local(train.electric_kw) * 1000
     road = G * (car.crr + local(train.grade))
+    overtake = test.overtake.to_numpy()
     v = entry / 3.6
     # The inferred electric channel is a window average. Limit instantaneous power as speed rises.
     for _ in range(32):
-        power = car.driveline_eff * (car.ice_w + np.minimum(electric, car.mguk_limit_w(v)))
+        power = car.driveline_eff * (car.ice_w + np.minimum(electric, car.mguk_limit_w(v, overtake)))
         v = v + duration / 32 * ((power / v - .5*car.rho*cda*v*v) / car.mass - road)
     return v * 3.6, baseline
 

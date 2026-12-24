@@ -77,7 +77,8 @@ def test_joint_fit_holds_out_whole_laps_and_rolls_without_teacher_forcing():
             rows.append(dict(zone="main", driver="A", lap=lap, phase="full throttle",
                              start_s=1.6*i, end_s=1.6*(i+1), entry_kph=250+i*12+lap*.1,
                              exit_kph=262+i*12+lap*.1, entry_m=120*i, track_m=4600., grade=.003,
-                             base_kw=190-i*60, drag_kw_per_m2=270+i*35, cap_kw=300-i*20))
+                             base_kw=190-i*60, drag_kw_per_m2=270+i*35, cap_kw=300-i*20,
+                             overtake=False))
     df = pd.DataFrame(rows)
     scales = dict(drag_m2=1, deployment_kw=1)
     p, held, runs, skipped = evaluate(df, scales, Car())
@@ -114,3 +115,41 @@ def test_a_shared_engine_level_leaves_every_other_draw_alone():
     assert experiment(12345, "clip", True) == experiment(12345, "clip", True, ice_level=level)
     shifted = experiment(12345, "clip", True, ice_level=level + 30)
     assert [r["estimate"] for r in shifted] != [r["estimate"] for r in experiment(12345, "clip", True)]
+
+
+def test_windows_use_overtakes_limit_where_it_may_be_on():
+    """At 330 km/h the battery may give 150 kW, or all 350 with Overtake."""
+    x = np.arange(400.)
+    ref = Track("straight", x, x, x*0, x*0, x*0, x*0, 1., z=x*0)
+    t = np.arange(16) / 4
+    tr = pd.DataFrame(dict(s=t*330/3.6, t=t, v=330/3.6, throttle=100, brake=0))
+    for on, cap in ((False, 150.), (True, 350.)):
+        rows = windows(tr, ref, np.ones(400, int), Car(), on)
+        assert [r["overtake"] for r in rows] == [on, on]
+        assert [r["cap_kw"] for r in rows] == pytest.approx([cap, cap])
+    # Overtake comes on partway through the second window.
+    before, during = windows(tr, ref, np.ones(400, int), Car(), t > 2.)
+    assert (before["overtake"], during["overtake"]) == (False, True)
+    assert before["cap_kw"] == pytest.approx(150.) and 150. < during["cap_kw"] < 350.
+
+
+def test_prediction_gives_each_window_its_own_limit():
+    from parc_ferme.models.energy_fit import predict
+
+    train = pd.DataFrame(dict(entry_m=[0., 40., 80.], entry_kph=330., exit_kph=336., start_s=0., end_s=1.6,
+                              track_m=4600., grade=0., electric_kw=320.))
+    held = pd.DataFrame(dict(entry_m=40., entry_kph=330., start_s=0., end_s=1.6, overtake=[False, True]))
+    speed, _ = predict(train, held, .9, Car())
+    assert speed[1] > speed[0] + 3
+
+
+def test_drag_reads_low_when_close_laps_are_taken_as_normal():
+    """Cars within a second of the next may use Overtake. Both fits below see the same laps."""
+    from parc_ferme.bench.energy import STRATEGIES, experiment
+
+    def held(gaps):
+        fits = [r for i in range(40) for r in experiment(40000 + i, STRATEGIES[i % 4], gaps=gaps)]
+        return np.mean([r["low"] <= r["truth"] <= r["high"] for r in fits if r.get("quantity") == "drag_m2"])
+
+    assert held(gaps=True) >= .95
+    assert held(gaps=False) < .7

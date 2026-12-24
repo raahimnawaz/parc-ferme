@@ -123,6 +123,12 @@ def constants(car):
             WHEEL_ALLOWANCE_KW, AERO_FRACTION)
 
 
+def recharge_limit(car):
+    """The most a lap may recover [MJ]. Overtake adds to it, and the ledger allows every lap to have had it."""
+    unit = car.rules["power_unit"]
+    return unit["harvest_per_lap_mj"] + unit["overtake_harvest_mj"]
+
+
 def blocks(laps, linked):
     """A free initial charge at each break in the observed training lap numbers."""
     ids = np.array(sorted(laps), int)
@@ -150,7 +156,7 @@ def block_path(low, high, regen, capacity, budget, ends):
 
 def linked_ledger(laps, cda, car):
     ice, eta, regen, capacity, allowance, frac = constants(car)
-    budget = car.rules["power_unit"]["harvest_per_lap_mj"]
+    budget = recharge_limit(car)
     records = []
     for ids, parts, ends in blocks(laps, True):
         low, high = shaft_bounds(parts, cda, cda, ice, eta, allowance, frac)
@@ -168,7 +174,7 @@ def linked_ledger(laps, cda, car):
 def drag_range(laps, low, high, car, linked=False):
     """Hull of drag values with a feasible store on >=95% of training laps, allowing isolated bad laps."""
     args = constants(car)
-    limit = car.rules["power_unit"]["harvest_per_lap_mj"]
+    limit = recharge_limit(car)
 
     groups = list(blocks(laps if isinstance(laps, dict) else dict(enumerate(laps)), linked))
 
@@ -197,12 +203,12 @@ def ledger(laps, cda, car):
     data = []
     for lap, parts in laps.items():
         harvest, soc = trajectory(parts, cda, *constants(car))
-        passed = 0 <= harvest <= car.rules["power_unit"]["harvest_per_lap_mj"] + 1e-9
+        passed = 0 <= harvest <= recharge_limit(car) + 1e-9
         row = dict(lap=lap, feasible=passed, duration_s=parts[:, 0].sum(), cda_m2=cda)
         if passed:
             ice, eta, regen, capacity, allowance, frac = constants(car)
             low, high = shaft_bounds(parts, cda, cda, ice, eta, allowance, frac)
-            budget = car.rules["power_unit"]["harvest_per_lap_mj"]
+            budget = recharge_limit(car)
             for code, name in ((None, "total"), (STRAIGHT, "straight"), (COAST, "lift_coast"), (BRAKING, "braking")):
                 sel = np.ones(len(parts), bool) if code is None else parts[:, 1] == code
                 if code is not None:
@@ -267,7 +273,7 @@ def flow_optimum(low, high, weight_d, weight_h, regen, capacity, budget, ends=No
 def zone_power_ranges(laps, low_area, high_area, car, linked=False):
     """Outer bounds on each zone's time-weighted training mean after enforcing the lap balance."""
     ice, eta, regen, capacity, allowance, frac = constants(car)
-    budget = car.rules["power_unit"]["harvest_per_lap_mj"]
+    budget = recharge_limit(car)
     totals = {}
     for _, parts, ends in blocks(laps, linked):
         low, high = shaft_bounds(parts, low_area, high_area, ice, eta, allowance, frac)

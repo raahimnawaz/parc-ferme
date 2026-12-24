@@ -87,9 +87,9 @@ class Car:
     def mguk_w(self) -> float:
         return 1e3 * self.rules["power_unit"]["mgu_k_kw"]
 
-    def mguk_limit_w(self, v: np.ndarray) -> np.ndarray:
-        """MGU-K deployment cap at speed v [m/s] (FIA C5.2.8, Overtake not active)."""
-        return self.mguk_w * deploy_fraction_array(v)
+    def mguk_limit_w(self, v: np.ndarray, overtake=False) -> np.ndarray:
+        """MGU-K deployment cap at speed v [m/s], with or without Overtake (FIA C5.2.8)."""
+        return self.mguk_w * deploy_fraction_array(v, overtake)
 
     def aero(self, straight: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return (np.where(straight, self.cda_straight, self.cda_corner),

@@ -26,10 +26,9 @@ def deploy_fraction(v_ms, overtake=False):
     return min(max(p / LIMIT_KW, 0.0), 1.0)
 
 
-def deploy_fraction_array(v_ms, overtake: bool = False) -> np.ndarray:
+def deploy_fraction_array(v_ms, overtake=False) -> np.ndarray:
+    """The same for arrays of speeds. `overtake` is one flag for all of them or one each."""
     kph = 3.6 * np.asarray(v_ms, float)
-    if overtake:
-        p = np.where(kph < 355.0, 7100.0 - 20.0 * kph, 0.0)
-    else:
-        p = np.select([kph < 340.0, kph < 345.0], [1800.0 - 5.0 * kph, 6900.0 - 20.0 * kph], 0.0)
+    normal = np.select([kph < 340.0, kph < 345.0], [1800.0 - 5.0 * kph, 6900.0 - 20.0 * kph], 0.0)
+    p = np.where(overtake, np.where(kph < 355.0, 7100.0 - 20.0 * kph, 0.0), normal)
     return np.clip(p / LIMIT_KW, 0.0, 1.0)

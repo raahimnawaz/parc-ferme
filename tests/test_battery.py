@@ -98,3 +98,13 @@ def test_recovery_cap_resets_without_resetting_charge():
     assert bat.block_path(work, work, 1., 4., 2., ends) is not None
     work = np.array([-3., 3., -1., 1.])
     assert bat.block_path(work, work, 1., 4., 2., ends) is None
+
+
+@pytest.mark.parametrize("swing_mj, feasible", [(2.2, True), (2.3, False)])
+def test_a_lap_may_recover_half_a_megajoule_more_with_overtake(swing_mj, feasible):
+    # Four forced swings of the store. A race lap may recover 8.5 MJ, or 9 if Overtake is on as it starts.
+    car = Car()
+    harvest, deploy = 100*swing_mj/car.regen_eff, 100*swing_mj
+    swing = [[10., bat.OTHER, 0, 0, -harvest, harvest, -1], [10., bat.OTHER, 0, 0, deploy, -deploy, -1]]
+    row, = bat.linked_ledger({1: np.array(swing*4)}, .8, car)
+    assert row["feasible"] == feasible

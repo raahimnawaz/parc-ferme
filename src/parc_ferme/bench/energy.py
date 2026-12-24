@@ -13,6 +13,7 @@ from ..core.ers import deploy_fraction
 from ..core.track import Track
 from ..models.energy import held_out, windows
 from ..models.energy_fit import profile
+from ..models.overtake import DETECTION_GAP_S, GAP_MARGIN_S, GAP_SE_S
 from . import coverage as cv
 
 RESULTS = Path(__file__).with_name("energy_coverage.json")
@@ -22,7 +23,7 @@ def fingerprint():
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
     for name in ("bench/energy.py", "bench/coverage.py", "models/energy.py", "models/energy_fit.py",
-                 "models/battery.py", "core/car.py", "core/ers.py", "core/rules_2026.toml"):
+                 "models/battery.py", "models/overtake.py", "core/car.py", "core/ers.py", "core/rules_2026.toml"):
         digest.update((root / name).read_bytes())
     return digest.hexdigest()
 
@@ -43,13 +44,13 @@ STRATEGIES = ("clip", "early_taper", "harvest", "partial")
 
 @njit(cache=True)
 def drive_sector(entry, soc, recovered, mass, ice, grade, aero, wind, strength, knee, harvest, lift, mode, apex,
-                 dt, capacity, budget, eta, regen, machine):
+                 dt, capacity, budget, eta, regen, machine, overtake):
     """Forward dynamics. The caller carries speed and store charge across every timing line."""
     v, s, energy = np.empty(341), np.zeros(341), np.zeros(341)
     v[0] = entry
     for i in range(340):
         time, speed = i*dt, v[i]
-        cap = machine * deploy_fraction(speed)
+        cap = machine * deploy_fraction(speed, overtake)
         if mode == 0:
             k = strength*cap*(time < knee)
         elif mode == 1:
@@ -80,12 +81,14 @@ def drive_sector(entry, soc, recovered, mass, ice, grade, aero, wind, strength, 
     return v, s, energy, soc, recovered
 
 
-def experiment(seed, strategy, paired=False, ice_level=None):
+def experiment(seed, strategy, paired=False, ice_level=None, gaps=True):
     """Four sequential straights, lifts, braking and exits per lap; carry the hidden store through all four.
-    `ice_level` [kW] replaces the car's own engine level, so two cars can share one engine."""
+    `ice_level` [kW] replaces the car's own engine level, so two cars can share one engine. Without `gaps` the fit
+    takes every lap as a normal one."""
     from ..models.battery import segments
 
     rng = np.random.default_rng(seed)
+    traffic = np.random.default_rng([seed, 1])  # its own stream, so traffic leaves every other draw alone
     car = Car(fuel_kg=20, rho=1.142)
     laps = int(rng.integers(8, 46))
     lap_ids = np.arange(1, laps + 1)
@@ -95,6 +98,11 @@ def experiment(seed, strategy, paired=False, ice_level=None):
     mass = car.mass - car.fuel_kg + (72 - 68*lap_ids/laps) + rng.uniform(-2, 2)
     capacity = car.rules["power_unit"]["energy_store_mj"]
     budget = car.rules["power_unit"]["harvest_per_lap_mj"]
+    extra = car.rules["power_unit"]["overtake_harvest_mj"]
+    # On none to all of its laps a car is within the Detection Gap of another and has Overtake.
+    close = traffic.random(laps) < traffic.uniform()
+    gap = np.where(close, traffic.uniform(0, DETECTION_GAP_S, laps), DETECTION_GAP_S + traffic.exponential(2, laps))
+    possible = gaps & (gap + traffic.normal(0, GAP_SE_S, laps) < DETECTION_GAP_S + GAP_MARGIN_S)
     soc = rng.uniform(.1, capacity)
     dt = .05
     t = np.arange(341) * dt
@@ -118,7 +126,8 @@ def experiment(seed, strategy, paired=False, ice_level=None):
             v, s, energy, soc, recovered = drive_sector(
                 entry, soc, recovered, mass[j], ice[j], grades[zone]+car.crr, .5*car.rho*cda*tow, wind,
                 rng.uniform(.65, 1), knees[zone]+rng.normal(0, 1.2), rng.uniform(70, 260), lift, mode,
-                rng.uniform(42, 48), dt, capacity, budget, car.driveline_eff, car.regen_eff, car.mguk_w/1000)
+                rng.uniform(42, 48), dt, capacity, budget + extra*close[j], car.driveline_eff, car.regen_eff,
+                car.mguk_w/1000, bool(close[j]))
             entry = v[-1]
             if held_out(lap):
                 continue
@@ -127,7 +136,7 @@ def experiment(seed, strategy, paired=False, ice_level=None):
             throttle = np.where(t[tick] >= 14., 75, 100*(t[tick] < lift))
             sample = pd.DataFrame(dict(s=np.rint(s[tick]), t=t[tick], v=np.rint(v[tick]*3.6)/3.6,
                                        brake=100*((t[tick] >= 10.5) & (t[tick] < 14.)), throttle=throttle))
-            straight = windows(sample, ref, mask, car)
+            straight = windows(sample, ref, mask, car, possible[j])
             for row in straight:
                 row["zone"] = zone
             if paired:
