@@ -38,6 +38,17 @@ Then the saved draws answer whether any one car would do (`shared`): tyre grip a
 the one they are scored on, held to the same pass mark, and to rule 2's count against Barcelona's car. That was written
 after the race on today's road had been read, and part of the race on the measured ones.
 
+`slice_corners` shows where in each corner the race car goes wrong on `road`, as `bench.slices` does at Barcelona, and
+`downforce_asked` how much downforce each corner's real speed asks of it.
+
+One more case was added after all of that had been read. Tracing why the car crawled through Shanghai's hairpins showed
+that the search starts from a line that hugs the inside of them:
+
+    settled     `road`, with the start solved to the end (`track.smoothest_offsets`), in Barcelona and everywhere else
+
+Rule 3 holds it against `road`. Written before it ran: Shanghai's corners under 120 km/h, 15 km/h too slow on average on
+`road`, should come within the 9 km/h that every other circuit's average is.
+
     python -m parc_ferme.bench.circuits OUT [workers] [CIRCUIT ...]
 """
 
@@ -48,6 +59,7 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from importlib.resources import files
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -58,12 +70,15 @@ from .. import warmup
 from ..core.car import Car, air_density
 from ..core.road import MEASURED, PARTS, survey
 from ..models import grip
+from ..models.state import MAX_GAP_S
 from ..session import Session
 from ..sim.barcelona import RACE
 from ..sim.barcelona_backtest import split_laps
 from ..sim.lapsim import simulate
 from ..sim.model import circuit_model
-from .road import SEEDS
+from ..telemetry import placed_samples
+from .road import SEEDS, model_lap
+from .slices import PHASES, part, pooled
 
 # Every race but Barcelona's, and its qualifying. Hungary's race feed repeats speeds and freezes positions: its second
 # practice stands in. Interlagos had a wet qualifying.
@@ -76,11 +91,12 @@ SESSIONS = {"Melbourne": (11234, 11230), "Shanghai": (11245, 11241), "Suzuka": (
             "Lusail": (11428, 11424), "Yas Marina": (11436, 11432)}
 QUALIFYING = 11303       # Barcelona's
 QUALIFYING_FUEL_KG = 8.0  # as bench.straight_drag assumes
-CASES = {"now": (), "road": PARTS[:1], "whole": PARTS, "quali": (), "quali_road": PARTS[:1]}
-AGAINST = {"road": "now", "whole": "now", "quali": "now", "quali_road": "road"}  # what each case is compared with
+CASES = {"now": (), "road": PARTS[:1], "whole": PARTS, "quali": (), "quali_road": PARTS[:1], "settled": PARTS[:1]}
+AGAINST = {"road": "now", "whole": "now", "quali": "now", "quali_road": "road", "settled": "road"}  # compared with
 CARS = ("frozen", "flat", "grip", "own")
 PASS_KPH = 8.14  # docs/barcelona-road.md, `now` on the final stints
 NO_WING = 1e-6   # downforce area [m^2] of the car without any
+LADDER = (NO_WING, *np.arange(0.5, 8.01, 0.25))  # downforce areas [m^2] tried by `downforce_asked`
 
 
 def parts_at(case, circuit_key):
@@ -129,7 +145,8 @@ def home(case, seed):
     target = speeds.target
 
     def search(car):
-        return circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed)
+        return circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed,
+                             settled=case == "settled")
 
     model, field = grip.fit_field_car(shape, search, Car(fuel_kg=fuel, rho=air(scored[0])), target, speeds.on)
     car = grip.fit_car(model.line, model.zones, field.car, speeds.on(model), target).car
@@ -152,7 +169,8 @@ def visit(circuit, case, cars, out: Path):
     target, rows = speeds.target, []
     for seed, (car, flat) in cars.items():
         car, flat = replace(car, rho=rho), replace(flat, rho=rho)
-        model = circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed)
+        model = circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed,
+                              settled=case == "settled")
         windows = speeds.on(model)
         driven = {"frozen": car, "flat": flat, "grip": best_grip(model, car, windows, target),
                   "own": grip.fit_car(model.line, model.zones, car, windows, target).car}
@@ -190,6 +208,55 @@ def shared(out: Path, case, seed):
         rows.append((n, case, seed, *np.exp(others), np.linalg.norm(errors(others, [n])),
                      np.linalg.norm(errors(best, [n]))))
     return pd.DataFrame(rows, columns=["circuit", "case", "seed", "mu", "cla", "left_out", "all"])
+
+
+def slice_corners(circuit, case, out: Path):
+    """The frozen car's race speed through every scored corner against the field's, in 100 slices (`bench.slices`),
+    averaged over the saved draws."""
+    session = Session(SESSIONS[circuit][0])
+    laps = warmup.laps(session)
+    draws = [pickle.loads((out / f"{circuit}-{case}-{seed}.pkl").read_bytes()) for seed in SEEDS]
+    model = draws[0][0]
+    reference = model.reference
+    apex = grip.corner_speeds(session, laps, model).apex
+    samples = placed_samples(session.car_data, session.location, laps[laps.green], reference,
+                             max_location_gap_s=MAX_GAP_S)
+    laps_run = [model_lap(SimpleNamespace(model=m), driven["frozen"], reference) for m, _, _, driven in draws]
+    apexes = {n: (model.corner_fraction[n] + offset / reference.length) % 1.0 for n, offset in apex.items()}
+    kph = np.mean([speed for _, speed in laps_run], axis=0)
+    return pooled(samples, apexes, reference, {"frozen": kph}).assign(circuit=circuit)
+
+
+def downforce_asked(circuit, case, out: Path):
+    """The downforce area [m^2] at which the frozen car, its tyre grip kept, takes each corner at the field's speed, on
+    every line saved for it. Infinite where 8 m^2 is still too slow."""
+    found = {}
+    for seed in SEEDS:
+        saved = out / f"{circuit}-{case}-{seed}.pkl"
+        if not saved.exists():
+            return None
+        model, windows, target, driven = pickle.loads(saved.read_bytes())
+        speeds = [grip.sim_corner_minima(model.line, replace(driven["frozen"], cla_corner=area), model.zones, windows)
+                  .reindex(target.index) for area in LADDER]
+        climb = np.maximum.accumulate(np.array(speeds))
+        found[seed] = pd.Series([np.interp(real, v, LADDER, right=np.inf) for real, v in
+                                 zip(target, climb.T, strict=True)], target.index)
+    return pd.DataFrame(found).rename_axis("corner").median(axis=1).rename("asked_m2").reset_index().assign(
+        circuit=circuit, case=case)
+
+
+def corners(rows, sliced, asked):
+    """One line per corner of the race [km/h]: the field's lowest speed, the frozen car's error there on each road, its
+    average error in each part of the corner (`slice_corners`), and the downforce the real speeds ask for
+    (`downforce_asked`) in the race and in qualifying."""
+    g = rows[~rows.case.str.startswith("quali")].groupby(["circuit", "corner", "case"])[["observed_kph", "frozen_kph"]]
+    speed = g.mean()
+    error = (speed.frozen_kph - speed.observed_kph).unstack("case").reindex(columns=["now", "road", "whole"])
+    parts = (sliced.frozen - sliced.real_kph).groupby([sliced.circuit, sliced.corner, part(sliced).astype(str)]).mean()
+    lowest = speed.observed_kph.groupby(level=["circuit", "corner"]).first().rename("lowest_kph")
+    areas = asked.set_index(["circuit", "corner", "case"]).asked_m2.unstack("case").reindex(lowest.index)
+    areas = areas.reindex(columns=["road", "quali_road"]).set_axis(["race_asks_m2", "quali_asks_m2"], axis=1)
+    return pd.concat([lowest, error, parts.unstack()[list(PHASES)], areas], axis=1)
 
 
 def misses(rows):
@@ -258,9 +325,15 @@ if __name__ == "__main__":
         found = [r for r in pool.map(visit, *zip(*jobs, strict=True)) if r is not None]
         fits = [(out, case, s) for case in CASES if case != "whole" for s in SEEDS]
         one = pd.concat(pool.map(shared, *zip(*fits, strict=True)), ignore_index=True)
+        sliced = pd.concat(pool.map(slice_corners, *zip(*[(n, "road", out) for n in circuits], strict=True)))
+        asks = [(n, case, out) for case in ("road", "quali_road") for n in circuits]
+        asked = pd.concat(pool.map(downforce_asked, *zip(*asks, strict=True)), ignore_index=True)
     rows = pd.concat(found, ignore_index=True)
     rows.to_csv(out / "circuits.csv", index=False)
     one.to_csv(out / "shared.csv", index=False)
+    sliced.to_csv(out / "slices.csv", index=False)
+    corners(rows, sliced, asked).round(1).to_csv(out / "corners.csv")
+    asked.to_csv(out / "asked.csv", index=False)
     table = summary(rows)
     print(table.round(2).to_string())
     print(verdicts(misses(rows)).to_string(index=False))

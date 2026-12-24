@@ -31,6 +31,25 @@ def cut(distance):
     return np.where((k >= 0) & (k < SLICES), k, -1)
 
 
+def pooled(samples, apexes, reference, speed):
+    """Every slice around every apex (corner to lap fraction): the median real speed of `samples`, and each modelled
+    speed [km/h] of `speed`, which has one at every point of the reference."""
+    f = reference.lap_distance(reference.s) / reference.length
+    rows = []
+    for corner, apex in apexes.items():
+        seen = samples.assign(slice=cut(from_apex(samples.f, apex, reference.length))).query("slice >= 0")
+        real = seen.groupby("slice").agg(n=("v", "size"), real_kph=("v", lambda v: 3.6 * v.median()),
+                                         throttle=("throttle", "median"))
+        here = pd.DataFrame(speed).groupby(cut(from_apex(f, apex, reference.length))).mean()
+        here = here.reindex(range(SLICES)).interpolate(limit_direction="both")
+        rows.append(real[real.n >= MIN_SAMPLES].join(here).reset_index().assign(corner=corner))
+    table = pd.concat(rows, ignore_index=True)
+    table["from_apex_m"] = (table.slice - SLICES // 2 + 0.5) * SLICE_M
+    for c in speed:  # negative: the model gains time
+        table[f"{c}_ms"] = 3600 * SLICE_M * (1 / table[c] - 1 / table.real_kph)
+    return table
+
+
 def breakdown(out: Path, cases):
     draws = {c: [pickle.loads((out / f"{c}-{q}.pkl").read_bytes()) for q in SEEDS] for c in cases}
     first = draws[cases[0]][0][0]
@@ -40,25 +59,16 @@ def breakdown(out: Path, cases):
     samples = placed_samples(session.car_data, session.location, laps[~laps.split.eq("train")], reference,
                              max_location_gap_s=MAX_GAP_S)
     speed = {c: np.mean([model_lap(fit, field.car, reference)[1] for fit, field in draws[c]], axis=0) for c in cases}
-    f = reference.lap_distance(reference.s) / reference.length
-    rows = []
-    for corner, apex in first.reference_windows.items():
-        seen = samples.assign(slice=cut(from_apex(samples.f, apex, reference.length))).query("slice >= 0")
-        real = seen.groupby("slice").agg(n=("v", "size"), real_kph=("v", lambda v: 3.6 * v.median()),
-                                         throttle=("throttle", "median"))
-        here = pd.DataFrame(speed).groupby(cut(from_apex(f, apex, reference.length))).mean()
-        here = here.reindex(range(SLICES)).interpolate(limit_direction="both")
-        rows.append(real[real.n >= MIN_SAMPLES].join(here).reset_index().assign(corner=corner))
-    table = pd.concat(rows, ignore_index=True)
-    table["from_apex_m"] = (table.slice - SLICES // 2 + 0.5) * SLICE_M
-    for c in cases:  # negative: the model gains time
-        table[f"{c}_ms"] = 3600 * SLICE_M * (1 / table[c] - 1 / table.real_kph)
-    return table
+    return pooled(samples, first.reference_windows, reference, speed)
+
+
+def part(table):
+    """The part of the corner (`PHASES`) each slice is in."""
+    return pd.cut(table.from_apex_m, [-150, *(b for _, b in PHASES.values())], labels=list(PHASES))
 
 
 def by_phase(table, cases):
-    phase = pd.cut(table.from_apex_m, [-150, *(b for _, b in PHASES.values())], labels=list(PHASES))
-    return table.groupby(["corner", phase], observed=False)[[f"{c}_ms" for c in cases]].sum().unstack()
+    return table.groupby(["corner", part(table)], observed=False)[[f"{c}_ms" for c in cases]].sum().unstack()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """The 2026 circuit table, and the bench that drives Barcelona's car on every circuit."""
 
 import pickle
+from dataclasses import replace
 from importlib.resources import files
 from types import SimpleNamespace
 
@@ -9,6 +10,7 @@ import pandas as pd
 import pytest
 
 from parc_ferme.bench import circuits as bench
+from parc_ferme.bench import slices
 from parc_ferme.bench.fake import GEARING, render
 from parc_ferme.circuit import TUMFTM_NAMES
 from parc_ferme.core import road
@@ -16,6 +18,7 @@ from parc_ferme.core import track as T
 from parc_ferme.core.car import Car, rules
 from parc_ferme.models import grip
 from parc_ferme.sim.lapsim import simulate, straight_zones
+from parc_ferme.sim.model import CircuitModel
 
 TABLE = rules()["circuits"]
 IN_THE_RULES = {"15", "19"}  # Barcelona and Spielberg
@@ -134,6 +137,45 @@ def test_one_car_is_found_again_from_every_circuit_but_the_one_it_is_scored_on(f
     assert found.mu.to_numpy() == pytest.approx(field.car.mu, rel=0.01)
     assert found.cla.to_numpy() == pytest.approx(field.car.cla_corner, rel=0.03)
     assert found[["left_out", "all"]].to_numpy().max() < 0.2
+
+
+def test_the_slices_show_where_in_the_corner_a_wrong_car_is_wrong(field, tmp_path, monkeypatch):
+    """The field's own car matches in every slice. One that puts down half the power matches at the apex and is slow
+    out of the corner."""
+    monkeypatch.setattr(slices, "MIN_SAMPLES", 1)  # six laps, where a race has hundreds
+    monkeypatch.setattr(bench, "SESSIONS", {"square": (1, None)})
+    monkeypatch.setattr(bench, "Session", lambda key: field.session)
+    monkeypatch.setattr(bench.warmup, "laps", lambda session: field.laps)
+    m = field.model
+    model = CircuitModel(m.reference, m.line, m.line, m.corner_s, m.corner_fraction, m.zones, {})
+    parts = {}
+    for case, car in {"right": field.car, "weak": replace(field.car, driveline_eff=0.5)}.items():
+        for seed in bench.SEEDS:
+            saved = (model, None, None, {"frozen": car})
+            (tmp_path / f"square-{case}-{seed}.pkl").write_bytes(pickle.dumps(saved))
+        sliced = bench.slice_corners("square", case, tmp_path)
+        rows = pd.DataFrame({"circuit": "square", "corner": [1, 2, 3, 4], "case": "road", "observed_kph": 100.0,
+                             "frozen_kph": 95.0})
+        asked = pd.DataFrame({"circuit": "square", "corner": [1, 2, 3, 4], "case": "road", "asked_m2": 2.4})
+        parts[case] = bench.corners(rows, sliced, asked)
+    assert parts["right"][list(slices.PHASES)].abs().to_numpy().max() < 3
+    assert parts["weak"].apex.abs().max() < 3 and parts["weak"].away.max() < -10
+    assert parts["weak"].road.tolist() == [-5.0] * 4 and parts["weak"].lowest_kph.tolist() == [100.0] * 4
+    assert parts["weak"].race_asks_m2.tolist() == [2.4] * 4 and parts["weak"].quali_asks_m2.isna().all()
+
+
+def test_each_corner_asks_for_the_downforce_the_field_has(field, tmp_path):
+    """However much the frozen car has. A corner no downforce could make that fast asks for an endless amount."""
+    m, true, windows = field.model, field.car, field.model.corner_fraction
+    target = grip.sim_corner_minima(m.line, true, m.zones, windows)
+    target.loc[4] = 200.0
+    for seed in bench.SEEDS:
+        saved = (m, windows, target, {"frozen": replace(true, cla_corner=1.0 + 0.2 * seed)})
+        (tmp_path / f"square-road-{seed}.pkl").write_bytes(pickle.dumps(saved))
+    asked = bench.downforce_asked("square", "road", tmp_path).set_index("corner").asked_m2
+    np.testing.assert_allclose(asked[[1, 2, 3]], true.cla_corner, rtol=0.01)
+    assert asked[4] == np.inf
+    assert bench.downforce_asked("round", "road", tmp_path) is None
 
 
 def test_a_road_with_nothing_more_measured_is_not_driven_twice(tmp_path, monkeypatch):
