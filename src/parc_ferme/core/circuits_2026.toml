@@ -97,7 +97,7 @@ zones = [
 
 [151]  # Miami
 length_m = 5412
-width_m = 12.0     # placeholder
+width_m = 11.9     # median between the white lines in Miami-Dade's aerial photo; 9.8 to 15.2 round the lap
 zones = [
     {after = 19, before = 1, opens_m = 103, kph = 277, closes_m = 69},
     {after = 8, before = 11, opens_m = 170, kph = 236, closes_m = 91},
@@ -106,7 +106,7 @@ zones = [
 
 [22]  # Monaco
 length_m = 3337
-width_m = 10.0     # placeholder
+width_m = 9.5      # median from kerb to kerb where IGN's aerial photo shows both, 595 m of the lap; no race barriers in it
 positions = {11299 = 11293}  # the race's positions stop after six and a half minutes; second practice's don't
 zones = []
 

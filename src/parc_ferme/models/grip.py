@@ -312,6 +312,40 @@ def with_dirty_air(minima: pd.DataFrame, laps: pd.DataFrame) -> pd.DataFrame:
 
 
 @dataclass
+class CornerSpeeds:
+    """The field's lowest speeds through a circuit's corners, in windows on the field's own apexes."""
+    samples: pd.DataFrame
+    every: pd.DataFrame    # `corner_minima` at every corner
+    limited: pd.DataFrame  # and at the corners a car's grip sets: drivers lift for them, and they have an apex
+    apex: dict[int, float]  # distance [m] from each of those corners' markers to its apex
+
+    @property
+    def target(self) -> pd.Series:
+        """The field's median lowest speed [m/s] at each grip-limited corner."""
+        return self.limited.groupby("corner").v.median()
+
+    def on(self, model) -> dict[int, float]:
+        """Lap fraction of each apex on the line of a `circuit_model`."""
+        return {n: ((model.line.lap_distance(model.corner_s[n]) + offset) / model.line.length) % 1.0
+                for n, offset in self.apex.items()}
+
+
+def corner_speeds(s, laps: pd.DataFrame, shape) -> CornerSpeeds:
+    """The field's lowest corner speeds on the green ones of `laps`, along the reference of `shape` (`circuit_model`).
+    Windows sit on the field's apex, real and simulated alike. Corners without one aren't grip-limited here."""
+    from ..telemetry import placed_samples
+
+    samples = placed_samples(s.car_data, s.location, laps[laps.green], shape.reference)
+    length = shape.reference.length
+    apex = apex_offsets(samples, shape.corner_fraction, length)
+    every = corner_minima(samples, {n: (fc + apex.get(n, 0.0) / length) % 1.0
+                                    for n, fc in shape.corner_fraction.items()})
+    limited = grip_limited(every)
+    limited = limited[limited.corner.isin(apex)]
+    return CornerSpeeds(samples, every, limited, {n: apex[n] for n in sorted(limited.corner.unique())})
+
+
+@dataclass
 class GripAnalysis:
     rho: float
     field: FieldFit
@@ -338,32 +372,20 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     from ..core.car import air_density
     from ..sim.drivetrain import DRAG
     from ..sim.model import circuit_model
-    from ..telemetry import placed_samples
 
     wx = s.weather
     rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
     car = Car(fuel_kg=FUEL_AVG_KG, rho=rho, **({} if driving is None else DRAG))
     shape = circuit_model(s, None, laps, surveyed=surveyed, driving=driving)
-    samples = placed_samples(s.car_data, s.location, laps[laps.green], shape.reference)
-    # Windows sit on the field's apex, real and simulated alike. Corners without one stay out of the fit.
-    ref_len = shape.reference.length
-    apex = apex_offsets(samples, shape.corner_fraction, ref_len)
-    all_minima = corner_minima(samples, {n: (fc + apex.get(n, 0.0) / ref_len) % 1.0
-                                         for n, fc in shape.corner_fraction.items()})
-    lifted = grip_limited(all_minima)
-    minima = lifted[lifted.corner.isin(apex)]
-    if "gap_ahead" in laps:
-        minima = with_dirty_air(minima, laps)
-    v_ref = minima.groupby("corner").v.median()
-    guard = {n: apex[n] for n in v_ref.index}
-
-    def apexes(m):
-        return {n: ((m.line.lap_distance(m.corner_s[n]) + apex[n]) / m.line.length) % 1.0 for n in v_ref.index}
+    speeds = corner_speeds(s, laps, shape)
+    minima = with_dirty_air(speeds.limited, laps) if "gap_ahead" in laps else speeds.limited
+    v_ref = speeds.target
 
     def search(c):
-        return circuit_model(s, c, laps, guard=guard, seed=seed, method=method, surveyed=surveyed, driving=driving)
+        return circuit_model(s, c, laps, guard=speeds.apex, seed=seed, method=method, surveyed=surveyed,
+                             driving=driving)
 
-    model, field = fit_field_car(shape, search, car, v_ref, apexes)
+    model, field = fit_field_car(shape, search, car, v_ref, speeds.on)
     w, rel = team_grip(minima, v_ref, field, rho)
 
     clean = None
@@ -375,11 +397,13 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
 
     anchors = straight_anchors(model.reference)
     sections = pd.DataFrame({"from_m": model.reference.s[anchors][:-1], "to_m": model.reference.s[anchors][1:],
-                             "driven_m": path_lengths(samples, model.reference.s[anchors], model.reference.length),
+                             "driven_m": path_lengths(speeds.samples, model.reference.s[anchors],
+                                                      model.reference.length),
                              "line_m": line_lengths(model.line, model.reference, anchors)})
     sections["line_short_m"] = sections.driven_m - sections.line_m
-    flat = sorted(int(c) for c in set(all_minima.corner) - set(lifted.corner))
-    corner_kph = 3.6 * all_minima.groupby("corner").v.median()
-    ref_windows = {n: (shape.corner_fraction[n] + guard[n] / ref_len) % 1.0 for n in guard}
+    flat = sorted(int(c) for c in set(speeds.every.corner) - set(grip_limited(speeds.every).corner))
+    corner_kph = 3.6 * speeds.every.groupby("corner").v.median()
+    ref_windows = {n: (shape.corner_fraction[n] + offset / shape.reference.length) % 1.0
+                   for n, offset in speeds.apex.items()}
     return GripAnalysis(rho, field, rel, w, minima, flat, sections, model, clean, corner_kph,
-                        apexes(model), ref_windows)
+                        speeds.on(model), ref_windows)

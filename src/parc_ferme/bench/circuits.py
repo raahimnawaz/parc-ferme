@@ -1,0 +1,269 @@
+"""Does Barcelona's car reach the corner speeds of circuits it has never seen?
+
+Each draw of the line search fits the field car to Barcelona's training laps, as `bench.road` does, and freezes it. It
+then drives every other 2026 circuit, in that race's air, on a line searched for it there. Four cars are scored on that
+line against the field's median lowest speed at each corner:
+
+    frozen  Barcelona's car as it is
+    flat    Barcelona's best car without downforce: one sideways g for every corner
+    grip    the frozen car with its tyre grip scaled to this circuit, one number fitted here
+    own     tyre grip and downforce both fitted here, so what's left is the road, the line and the model, not the car
+
+on up to three roads:
+
+    now     laid around the timing feed's line
+    road    the white lines: from photos, or a published width on the centre of the FIA's map (docs/circuits.md)
+    whole   and the dips and cross-slope, at the circuits that have been surveyed
+
+and on two of them with nobody saving tyres, the car fitted to each driver's best lap in Barcelona's qualifying and
+scored on their best laps elsewhere:
+
+    quali       on `now`'s road
+    quali_road  on `road`'s
+
+A miss is the RMS over a circuit's corners, averaged over the draws. The rules were written before the first run:
+
+    1  A circuit passes if the frozen car misses by no more than it does on Barcelona's own final stints (PASS_KPH).
+    2  The car's downforce earns its place if `frozen` misses by less than `flat` at more circuits than luck explains:
+       so many that a coin would do it less than 1 time in 20 (`needed`), 16 of 22.
+    3  A road is better than `now` if the frozen car misses by less on it at that many of the circuits that have it.
+
+Two more were added while the first run was going, before any result was read. The grip a circuit needs should rise with
+softer tyres (`tyres`). And `quali` is the fairer test if the frozen car misses by less there than in the race at that
+many of the circuits with a dry qualifying: the field held back 12.7% of its corner speed in Barcelona's race, more than
+anywhere else. `quali_road` was added after the race had been read and before any qualifying lap was: `now`'s road lets
+the car cut chicanes. It is held to the same rule against the race on `road`.
+
+Then the saved draws answer whether any one car would do (`shared`): tyre grip and downforce fitted to every circuit but
+the one they are scored on, held to the same pass mark, and to rule 2's count against Barcelona's car. That was written
+after the race on today's road had been read, and part of the race on the measured ones.
+
+    python -m parc_ferme.bench.circuits OUT [workers] [CIRCUIT ...]
+"""
+
+import pickle
+import sys
+import warnings
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from importlib.resources import files
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import least_squares, minimize_scalar
+from scipy.stats import binom, spearmanr, t
+
+from .. import warmup
+from ..core.car import Car, air_density
+from ..core.road import MEASURED, PARTS, survey
+from ..models import grip
+from ..session import Session
+from ..sim.barcelona import RACE
+from ..sim.barcelona_backtest import split_laps
+from ..sim.lapsim import simulate
+from ..sim.model import circuit_model
+from .road import SEEDS
+
+# Every race but Barcelona's, and its qualifying. Hungary's race feed repeats speeds and freezes positions: its second
+# practice stands in. Interlagos had a wet qualifying.
+SESSIONS = {"Melbourne": (11234, 11230), "Shanghai": (11245, 11241), "Suzuka": (11253, 11249), "Miami": (11280, 11276),
+            "Montreal": (11291, 11287), "Monaco": (11299, 11295), "Spielberg": (11315, 11311),
+            "Silverstone": (11326, 11322), "Spa": (11334, 11330), "Hungaroring": (11336, 11338),
+            "Zandvoort": (11353, 11349), "Monza": (11361, 11357), "Madring": (11369, 11365), "Baku": (11377, 11373),
+            "Sepang": (11731, 11730), "Singapore": (11388, 11384), "Austin": (11396, 11392),
+            "Mexico City": (11404, 11400), "Interlagos": (11412, None), "Las Vegas": (11420, 11416),
+            "Lusail": (11428, 11424), "Yas Marina": (11436, 11432)}
+QUALIFYING = 11303       # Barcelona's
+QUALIFYING_FUEL_KG = 8.0  # as bench.straight_drag assumes
+CASES = {"now": (), "road": PARTS[:1], "whole": PARTS, "quali": (), "quali_road": PARTS[:1]}
+AGAINST = {"road": "now", "whole": "now", "quali": "now", "quali_road": "road"}  # what each case is compared with
+CARS = ("frozen", "flat", "grip", "own")
+PASS_KPH = 8.14  # docs/barcelona-road.md, `now` on the final stints
+NO_WING = 1e-6   # downforce area [m^2] of the car without any
+
+
+def parts_at(case, circuit_key):
+    """The surveyed parts of the road a case drives on here; None if it would be the same road as the case before."""
+    if case != "whole":
+        return CASES[case]
+    have = survey(circuit_key)
+    parts = tuple(p for p in PARTS if MEASURED[p] in have)
+    return parts if len(parts) > 1 else None
+
+
+def best_grip(model, car, windows, target):
+    """`car` with the tyre grip that fits the corner speeds best on the model's line, and nothing else changed."""
+    def misfit(log_mu):
+        v = grip.sim_corner_minima(model.line, replace(car, mu=float(np.exp(log_mu))), model.zones, windows)
+        return float(np.sum((v.reindex(target.index) - target) ** 2))
+
+    found = minimize_scalar(misfit, bounds=tuple(np.log([0.5, 8.0])), method="bounded", options={"xatol": 1e-4})
+    return replace(car, mu=float(np.exp(found.x)))
+
+
+def best_laps(key):
+    """A qualifying session, and its lap table with each driver's best lap as the only green one."""
+    session = Session(key)
+    laps = warmup.laps(session)
+    best = laps[laps.green].groupby("driver_number").lap_time.idxmin()
+    return session, laps.assign(green=laps.index.isin(best))
+
+
+def air(session):
+    wx = session.weather
+    return air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
+
+
+def home(case, seed):
+    """Barcelona's field car on one draw, refitted on the line it ends on, and its best car without downforce."""
+    warnings.filterwarnings("ignore", "All-NaN slice")
+    session = Session(RACE)
+    laps = split_laps(session)
+    laps, surveyed, fuel = laps[laps.split.eq("train")], CASES[case], grip.FUEL_AVG_KG
+    scored = session, laps
+    if case.startswith("quali"):
+        scored, fuel = best_laps(QUALIFYING), QUALIFYING_FUEL_KG
+    shape = circuit_model(session, None, laps, surveyed=surveyed)
+    speeds = grip.corner_speeds(*scored, shape)
+    target = speeds.target
+
+    def search(car):
+        return circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed)
+
+    model, field = grip.fit_field_car(shape, search, Car(fuel_kg=fuel, rho=air(scored[0])), target, speeds.on)
+    car = grip.fit_car(model.line, model.zones, field.car, speeds.on(model), target).car
+    flat = best_grip(model, replace(car, cla_corner=NO_WING, cla_straight=NO_WING), speeds.on(model), target)
+    return case, seed, car, flat
+
+
+def visit(circuit, case, cars, out: Path):
+    """One circuit on one road: each draw's frozen cars on a line of their own, and the cars fitted to that line."""
+    warnings.filterwarnings("ignore", "All-NaN slice")
+    race, qualifying = SESSIONS[circuit]
+    session = Session(race)
+    surveyed, on_best = parts_at(case, session.meta["circuit_key"]), case.startswith("quali")
+    if surveyed is None or on_best and qualifying is None:
+        return None
+    laps = warmup.laps(session)
+    scored = best_laps(qualifying) if on_best else (session, laps)
+    speeds = grip.corner_speeds(*scored, circuit_model(session, None, laps, surveyed=surveyed))
+    rho, lap_s = air(scored[0]), scored[1].lap_time[scored[1].green].median()
+    target, rows = speeds.target, []
+    for seed, (car, flat) in cars.items():
+        car, flat = replace(car, rho=rho), replace(flat, rho=rho)
+        model = circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=surveyed)
+        windows = speeds.on(model)
+        driven = {"frozen": car, "flat": flat, "grip": best_grip(model, car, windows, target),
+                  "own": grip.fit_car(model.line, model.zones, car, windows, target).car}
+        (out / f"{circuit}-{case}-{seed}.pkl").write_bytes(pickle.dumps((model, windows, target, driven)))
+        kph = {f"{name}_kph": 3.6 * grip.sim_corner_minima(model.line, c, model.zones, windows).reindex(target.index)
+               for name, c in driven.items()}
+        rows.append(pd.DataFrame({"corner": target.index, "observed_kph": 3.6 * target, **kph}).assign(
+            circuit=circuit, case=case, seed=seed, mu=car.mu, cla=car.cla_corner, grip_mu=driven["grip"].mu,
+            own_mu=driven["own"].mu, own_cla=driven["own"].cla_corner, line_m=model.line.length,
+            lap_s=simulate(model.line, car, model.zones).lap_time, observed_lap_s=lap_s))
+    return pd.concat(rows, ignore_index=True)
+
+
+def shared(out: Path, case, seed):
+    """One car for every circuit, on the lines one draw found for Barcelona's: the tyre grip and downforce that fit all
+    of them best, each circuit weighing the same. `left_out` is a circuit's miss [km/h] with the car fitted to the
+    others (`mu`, `cla`), `all` its miss with the car fitted to every one."""
+    paths = {n: out / f"{n}-{case}-{seed}.pkl" for n in SESSIONS}
+    visits = {n: pickle.loads(path.read_bytes()) for n, path in paths.items() if path.exists()}
+
+    def errors(p, names):
+        off = []
+        for model, windows, target, driven in (visits[n] for n in names):
+            car = replace(driven["frozen"], mu=float(np.exp(p[0])), cla_corner=float(np.exp(p[1])))
+            v = grip.sim_corner_minima(model.line, car, model.zones, windows).reindex(target.index)
+            off.append(3.6 * (v - target).to_numpy() / np.sqrt(len(target)))
+        return np.concatenate(off)
+
+    def fit(names, start):
+        return least_squares(errors, start, args=(names,), diff_step=0.01, xtol=1e-4).x
+
+    best, rows = fit(list(visits), np.log([2.0, 3.0])), []
+    for n in visits:
+        others = fit([k for k in visits if k != n], best)
+        rows.append((n, case, seed, *np.exp(others), np.linalg.norm(errors(others, [n])),
+                     np.linalg.norm(errors(best, [n]))))
+    return pd.DataFrame(rows, columns=["circuit", "case", "seed", "mu", "cla", "left_out", "all"])
+
+
+def misses(rows):
+    """RMS corner-speed miss [km/h] of every car, averaged over the draws, by road and circuit."""
+    squares = rows.assign(**{c: (rows[f"{c}_kph"] - rows.observed_kph) ** 2 for c in CARS})
+    draws = np.sqrt(squares.groupby(["case", "circuit", "seed"])[list(CARS)].mean())
+    return draws.groupby(level=["case", "circuit"]).mean()
+
+
+def needed(n):
+    """How many of n circuits have to agree before a coin would do it less than 1 time in 20."""
+    return int(binom.isf(0.05, n, 0.5)) + 1
+
+
+def verdicts(table):
+    """The rules on a table of `misses`: what was counted, out of how many, and whether it is enough."""
+    counts, ran = {}, [c for c in CASES if c in table.index]
+    for case in ran:
+        here = table.loc[case]
+        counts[f"1 {case}: circuits passed"] = int(here.frozen.le(PASS_KPH).sum()), len(here), None
+        counts[f"2 {case}: frozen beats flat"] = int(here.frozen.lt(here.flat).sum()), len(here), needed(len(here))
+    for case in [c for c in ran if AGAINST.get(c) in ran]:
+        here = table.loc[case]
+        better = here.frozen.lt(table.loc[AGAINST[case]].frozen[here.index])
+        counts[f"3 {case} beats {AGAINST[case]}"] = int(better.sum()), len(here), needed(len(here))
+    return pd.DataFrame([(k, n, of, need, None if need is None else n >= need) for k, (n, of, need) in counts.items()],
+                        columns=["rule", "count", "of", "needed", "holds"])
+
+
+def held_back(rows):
+    """How much slower [%] the field took each circuit's corners in the race than in qualifying."""
+    speed = rows[rows.case.isin(["now", "quali"])].groupby(["case", "circuit", "corner"]).observed_kph.first()
+    ratio = np.log(speed.loc["now"] / speed.loc["quali"]).dropna()
+    return 100 * (1 - np.exp(ratio.groupby("circuit").mean()))
+
+
+def summary(rows):
+    """One line per circuit and road: the misses, the frozen car's average error, the grip it would take to remove it,
+    the car fitted there, and the lap."""
+    g = rows.assign(error=rows.frozen_kph - rows.observed_kph, grip_pct=100 * (rows.grip_mu / rows.mu - 1),
+                    lap_error_s=rows.lap_s - rows.observed_lap_s).groupby(["case", "circuit"])
+    return misses(rows).join(g[["error", "grip_pct", "own_mu", "own_cla", "lap_error_s", "observed_lap_s"]].mean())
+
+
+def tyres(table, case="now"):
+    """The rank correlation between the grip each circuit needs, from `summary`, and the C-number of Pirelli's hard tyre
+    there; and the value chance would pass 1 time in 20."""
+    needs = table.loc[case].grip_pct
+    hard = pd.read_csv(files("parc_ferme.core").joinpath("tyres_2026.csv"), comment="#").set_index("circuit").hard
+    limit = t.isf(0.05, len(needs) - 2)
+    return spearmanr(needs, hard[needs.index]).statistic, limit / np.hypot(limit, np.sqrt(len(needs) - 2))
+
+
+if __name__ == "__main__":
+    out, workers = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 4
+    circuits = sys.argv[3:] or list(SESSIONS)
+    out.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(workers) as pool:
+        cars: dict = {case: {} for case in CASES}
+        for case, seed, *pair in pool.map(home, *zip(*[(c, s) for c in CASES for s in SEEDS], strict=True)):
+            cars[case][seed] = pair
+        frozen = pd.DataFrame([(case, car.mu, car.cla_corner, flat.mu) for case, pairs in cars.items()
+                               for car, flat in pairs.values()], columns=["case", "mu", "cla", "flat_mu"])
+        print(frozen.groupby("case").mean().round(3).to_string())
+        jobs = [(n, case, cars[case], out) for case in CASES for n in circuits]
+        found = [r for r in pool.map(visit, *zip(*jobs, strict=True)) if r is not None]
+        fits = [(out, case, s) for case in CASES if case != "whole" for s in SEEDS]
+        one = pd.concat(pool.map(shared, *zip(*fits, strict=True)), ignore_index=True)
+    rows = pd.concat(found, ignore_index=True)
+    rows.to_csv(out / "circuits.csv", index=False)
+    one.to_csv(out / "shared.csv", index=False)
+    table = summary(rows)
+    print(table.round(2).to_string())
+    print(verdicts(misses(rows)).to_string(index=False))
+    for case in [c for c in CASES if c != "whole"]:
+        print(case, "grip rises with softer tyres: {:.2f}, chance passes {:.2f}".format(*tyres(table, case)))
+    print(one.groupby(["case", "circuit"])[["mu", "cla", "left_out", "all"]].mean().round(2).to_string())

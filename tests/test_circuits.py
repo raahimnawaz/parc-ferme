@@ -1,0 +1,193 @@
+"""The 2026 circuit table, and the bench that drives Barcelona's car on every circuit."""
+
+import pickle
+from importlib.resources import files
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from parc_ferme.bench import circuits as bench
+from parc_ferme.bench.fake import GEARING, render
+from parc_ferme.circuit import TUMFTM_NAMES
+from parc_ferme.core import road
+from parc_ferme.core import track as T
+from parc_ferme.core.car import Car, rules
+from parc_ferme.models import grip
+from parc_ferme.sim.lapsim import simulate, straight_zones
+
+TABLE = rules()["circuits"]
+IN_THE_RULES = {"15", "19"}  # Barcelona and Spielberg
+
+
+def test_every_race_of_2026_has_a_length_and_zones():
+    assert len(TABLE) == 21 and not IN_THE_RULES & set(TABLE)
+    assert IN_THE_RULES | set(TABLE) <= set(rules()["active_aero"]["zones"])
+    assert {"15"} | set(TABLE) <= set(rules()["fia_map"])  # Spielberg's length is the centreline database's
+    keys = [key for pair in bench.SESSIONS.values() for key in pair if key is not None]
+    assert len(bench.SESSIONS) == 22 and len(set(keys)) == len(keys) == 43  # Interlagos had a wet qualifying
+
+
+@pytest.mark.parametrize("key", sorted(TABLE, key=int))
+def test_a_circuits_numbers_are_possible(key):
+    c = TABLE[key]
+    assert 3300 < c["length_m"] < 7100  # Monaco's 3,337 m to Spa's 7,004
+    assert int(key) in TUMFTM_NAMES or 9 < c["width_m"] <= 15
+    assert (key == "22") == (not c["zones"])  # Monaco is the only one without straight mode
+    for z in c["zones"]:
+        assert 0 < z["opens_m"] < 300 and 0 < z["closes_m"] < 300 and 150 < z["kph"] < 330
+    # Zones run in the lap's order, one after another. Only one from the last corner to the first may cross the line.
+    spans = sorted((z["after"], z["before"]) for z in c["zones"])
+    across = [s for s in spans if s[0] > s[1]]
+    assert len(across) <= 1 and across == spans[len(spans) - len(across):]
+    inside = spans[:len(spans) - len(across)]
+    assert all(a < b for a, b in inside) and all(p[1] <= q[0] for p, q in zip(inside, inside[1:], strict=False))
+    assert not across or not inside or (across[0][1] <= inside[0][0] and inside[-1][1] <= across[0][0])
+
+
+def test_the_drawn_corners_are_numbered_without_gaps():
+    drawn = {key: [n for n, *_ in c["corners"]] for key, c in TABLE.items() if "corners" in c}
+    assert drawn == {"153": list(range(1, 23)), "12": list(range(1, 16))}
+
+
+def test_a_new_circuits_zones_are_measured_from_its_corners():
+    """Monza, on a round lap of its length with made-up corners. The flaps are half open `half_open_s` past the FIA's
+    line. A zone ends 150 m before the next corner, or where the FIA ends it if that is earlier: 275 m before T11."""
+    a = np.linspace(0, 2 * np.pi, 4000, endpoint=False)
+    radius = TABLE["39"]["length_m"] / (2 * np.pi)
+    corners = {n: 480.0 * n for n in range(1, 12)}
+    zones = {tuple(z): (start, end) for z, start, end in
+             straight_zones(T.build("circle", radius * np.cos(a), radius * np.sin(a)), corners, 39)}
+    late = rules()["active_aero"]["half_open_s"]
+    assert list(zones) == [(11, 1), (3, 4), (7, 8), (10, 11)]
+    assert zones[11, 1] == pytest.approx((corners[11] + 249 + late * 272 / 3.6, corners[1] - 150))
+    assert zones[10, 11] == pytest.approx((corners[10] + 136 + late * 266 / 3.6, corners[11] - 275))
+
+
+def square(side=500.0, radius=60.0):
+    """A square lap with four equal corners."""
+    a = np.linspace(0, np.pi / 2, 60)
+    points, at = [], np.zeros(2)
+    for k in range(4):
+        c, s = np.cos(k * np.pi / 2), np.sin(k * np.pi / 2)
+        turn = np.array([[c, -s], [s, c]])
+        straight = np.c_[np.linspace(0, side, 100, endpoint=False), np.zeros(100)]
+        arc = np.c_[side + radius * np.sin(a), radius * (1 - np.cos(a))]
+        points.append(at + np.r_[straight, arc[:-1]] @ turn.T)
+        at = at + arc[-1] @ turn.T
+    x, y = np.concatenate(points).T
+    return T.build("square", x, y)
+
+
+@pytest.fixture(scope="module")
+def field():
+    """A field of three equal cars, two laps each, on the square, as a session and the model of its road."""
+    track, car = square(), Car(fuel_kg=35.0, mu=1.6, cla_corner=2.4)
+    middle = [(k + 1) * 500 + (k + 0.5) * 60 * np.pi / 2 for k in range(4)]
+    model = SimpleNamespace(reference=track, line=track, zones=np.zeros(len(track.s), bool),
+                            corner_s=dict(enumerate(middle, 1)),
+                            corner_fraction={n: s / track.length for n, s in enumerate(middle, 1)})
+    lap = simulate(track, car, model.zones)
+    rng, start = np.random.default_rng(3), pd.Timestamp("2026-03-01 14:00", tz="UTC")
+    data, places, laps = [], [], []
+    for number in (1, 2, 3):
+        for n in (1, 2):
+            cd, loc = render(lap, GEARING, start, number, np.array([0.2, 0.24, 0.28]), rng)
+            data.append(cd)
+            places.append(loc)
+            laps.append({"driver_number": number, "driver": "ABC"[number - 1], "team": "one", "lap_number": n,
+                         "date_start": start, "lap_time": lap.lap_time, "green": True})
+            start += pd.Timedelta(seconds=lap.lap_time)
+    session = SimpleNamespace(car_data=pd.concat(data, ignore_index=True),
+                              location=pd.concat(places, ignore_index=True))
+    return SimpleNamespace(session=session, laps=pd.DataFrame(laps), model=model, car=car, lap=lap)
+
+
+def test_the_fields_corner_speeds_are_read_at_its_apexes(field):
+    speeds = grip.corner_speeds(field.session, field.laps, field.model)
+    assert list(speeds.target.index) == [1, 2, 3, 4] == list(speeds.apex)
+    windows = speeds.on(field.model)
+    simulated = grip.sim_corner_minima(field.model.line, field.car, field.model.zones, windows)
+    # The feed's samples are a few metres apart, so the slowest one is a little faster than the slowest point.
+    assert speeds.target.to_numpy() == pytest.approx(simulated.to_numpy(), rel=0.01)
+
+
+def test_one_number_of_grip_is_found_again(field):
+    windows = field.model.corner_fraction
+    target = grip.sim_corner_minima(field.model.line, field.car, field.model.zones, windows)
+    start = Car(fuel_kg=35.0, mu=1.2, cla_corner=2.4)
+    found = bench.best_grip(field.model, start, windows, target)
+    assert found.mu == pytest.approx(1.6, rel=1e-3) and found.cla_corner == 2.4
+
+
+def test_one_car_is_found_again_from_every_circuit_but_the_one_it_is_scored_on(field, tmp_path):
+    start = Car(fuel_kg=35.0, mu=1.2, cla_corner=1.0)
+    for name, radius in zip(bench.SESSIONS, (40.0, 90.0, 150.0), strict=False):
+        line = square(radius=radius)
+        model = SimpleNamespace(line=line, zones=np.zeros(len(line.s), bool))
+        windows = field.model.corner_fraction
+        target = grip.sim_corner_minima(line, field.car, model.zones, windows)
+        (tmp_path / f"{name}-road-3.pkl").write_bytes(pickle.dumps((model, windows, target, {"frozen": start})))
+    found = bench.shared(tmp_path, "road", 3)
+    assert found.circuit.tolist() == list(bench.SESSIONS)[:3] and (found.seed == 3).all()
+    assert found.mu.to_numpy() == pytest.approx(field.car.mu, rel=0.01)
+    assert found.cla.to_numpy() == pytest.approx(field.car.cla_corner, rel=0.03)
+    assert found[["left_out", "all"]].to_numpy().max() < 0.2
+
+
+def test_a_road_with_nothing_more_measured_is_not_driven_twice(tmp_path, monkeypatch):
+    monkeypatch.setattr(road, "road_path", lambda key: tmp_path / f"road_{key}.csv")
+    table = pd.DataFrame({"x_m": [0.0, 1.0], "y_m": 0.0, "width_m": 12.0})
+    table.to_csv(tmp_path / "road_1.csv", index=False)
+    table.assign(right_up=0.01).to_csv(tmp_path / "road_2.csv", index=False)
+    table.assign(right_up=0.01, height_m=3.0).to_csv(tmp_path / "road_3.csv", index=False)
+    assert [bench.parts_at("whole", k) for k in (1, 2, 3)] == [None, ("road", "banking"), ("road", "dips", "banking")]
+    assert bench.parts_at("now", 1) == () and bench.parts_at("road", 1) == ("road",)
+
+
+def test_the_rules_need_more_wins_than_luck():
+    assert [bench.needed(n) for n in (22, 10, 9, 8)] == [16, 9, 8, 7]
+
+
+def test_the_grip_a_circuit_needs_is_ranked_against_its_tyres():
+    """Every race has a Pirelli sheet, and the bench's circuits are named as they are there."""
+    sheets = pd.read_csv(files("parc_ferme.core").joinpath("tyres_2026.csv"), comment="#").set_index("circuit")
+    assert set(sheets.index) == set(bench.SESSIONS) | {"Barcelona"}
+    assert set(sheets.circuit_key.astype(str)) == IN_THE_RULES | set(TABLE)
+    assert sheets.hard.isin([1, 2, 3]).all() and sheets.psi_front.between(22, 31).all()
+    needs = pd.concat({"now": pd.DataFrame({"grip_pct": 2.0 * sheets.hard.drop("Barcelona")})})
+    found, chance = bench.tyres(needs)
+    assert found == pytest.approx(1.0) and chance == pytest.approx(0.36, abs=0.005)
+
+
+def test_misses_average_the_draws_and_the_rules_count_circuits():
+    def drawn(case, circuit, seed, frozen):
+        return pd.DataFrame({"case": case, "circuit": circuit, "seed": seed, "corner": [1, 2], "observed_kph": 100.0,
+                             "frozen_kph": [100 + frozen, 100 - frozen], "flat_kph": 110.0, "grip_kph": 100.0,
+                             "own_kph": 100.0})
+
+    rows = [drawn("now", f"c{i}", seed, 6.0 + 2 * seed) for i in range(8) for seed in (0, 1)]
+    rows += [drawn("road", f"c{i}", seed, 5.0 if i else 9.0) for i in range(8) for seed in (0, 1)]
+    table = bench.misses(pd.concat(rows, ignore_index=True))
+    assert table.loc[("now", "c3"), "frozen"] == pytest.approx(7.0)  # the mean of 6 and 8, not their RMS
+    rule = bench.verdicts(table).set_index("rule")
+    assert rule.loc["1 now: circuits passed", "count"] == 8
+    assert rule.loc["2 now: frozen beats flat", "holds"]
+    assert tuple(rule.loc["3 road beats now", ["count", "of", "needed", "holds"]]) == (7, 8, 7, True)
+
+
+def test_holding_back_is_the_race_against_qualifying_at_the_same_corners():
+    race = pd.DataFrame({"case": "now", "circuit": "c", "seed": [0, 0, 0, 1], "corner": [1, 2, 3, 1],
+                         "observed_kph": [90.0, 180.0, 50.0, 90.0]})
+    quali = pd.DataFrame({"case": "quali", "circuit": "c", "seed": 0, "corner": [1, 2], "observed_kph": [100.0, 200.0]})
+    assert bench.held_back(pd.concat([race, quali])).to_dict() == pytest.approx({"c": 10.0})
+
+
+def test_qualifying_is_scored_on_one_lap_a_driver(monkeypatch):
+    laps = pd.DataFrame({"driver_number": [1, 1, 1, 2, 2], "lap_time": [80.0, 78.0, 70.0, 79.0, 81.0],
+                         "green": [True, True, False, True, True]}, index=[4, 5, 6, 7, 8])
+    monkeypatch.setattr(bench, "Session", lambda key: key)
+    monkeypatch.setattr(bench.warmup, "laps", lambda session: laps)
+    session, best = bench.best_laps(11303)
+    assert session == 11303 and list(best.index[best.green]) == [5, 7]

@@ -294,9 +294,10 @@ def kernel_args(car: Car, zones: np.ndarray, loads=None, axle: RearAxle | None =
 
 
 def banked(kappa, bank, rise=None):
-    """What a cross-slope `bank` (rising to the right) does on a path of signed curvature `kappa`: gravity's pull into
-    the turn [m/s^2], and `rise` with the load the turn presses into the slope added (`road_press`). Slopes are a few
-    percent, so their sines are the slopes and their cosines are 1. A flat road gives None and `rise` as it was."""
+    """What a cross-slope `bank` (the slope's tangent, rising to the right) does on a path of signed curvature `kappa`:
+    gravity's pull into the turn [m/s^2], and `rise` with the load the turn presses into the slope added (`road_press`).
+    Exact for the tyres at any slope. The wings' load should be divided by the slope's cosine, which would add 4% at
+    Zandvoort's 30%. A flat road gives None and `rise` as it was."""
     if bank is None:
         return None, rise
     inward = np.asarray(bank, float) * np.sign(kappa)

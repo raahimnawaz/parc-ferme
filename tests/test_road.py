@@ -4,12 +4,13 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
+from parc_ferme.core import road
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car, G
 from parc_ferme.core.road import on_surveyed_road, survey
 from parc_ferme.sim.drivetrain import Drivetrain
 from parc_ferme.sim.ggv import TwoTrack
-from parc_ferme.sim.lapsim import simulate
+from parc_ferme.sim.lapsim import banked, simulate
 from parc_ferme.sim.raceline import OffsetLapTime
 
 CAR = Car(mu=1.6, cla_corner=2.5)
@@ -118,7 +119,14 @@ def test_barcelonas_survey_is_the_official_length_and_leans_into_its_corners():
     assert 0.03 < np.mean(np.abs(t.bank[tight])) < 0.05
 
 
-def test_the_survey_refuses_other_layouts_and_unknown_parts():
+@pytest.fixture
+def roads(tmp_path, monkeypatch):
+    """An empty folder in place of the data folder's surveys."""
+    monkeypatch.setattr(road, "road_path", lambda key: tmp_path / f"road_{key}.csv")
+    return tmp_path
+
+
+def test_the_survey_refuses_other_layouts_and_unknown_parts(roads):
     t = surveyed_centre()
     with pytest.raises(ValueError, match="from the surveyed"):
         on_surveyed_road(replace(t, x=t.x + 500), 15)
@@ -126,3 +134,32 @@ def test_the_survey_refuses_other_layouts_and_unknown_parts():
         survey(19)
     with pytest.raises(ValueError, match="a surveyed road has"):
         on_surveyed_road(t, 15, ("bumps",))
+
+
+def test_a_survey_in_the_data_folder_offers_only_what_was_measured(roads):
+    t = surveyed_centre()
+    survey(15)[["x_m", "y_m", "width_m"]].to_csv(roads / "road_19.csv", index=False)
+    here, there = (on_surveyed_road(t, key, ("road",)) for key in (19, 15))
+    np.testing.assert_array_equal(here.width_left, there.width_left)
+    with pytest.raises(ValueError, match="no dips or banking in the survey of circuit 19"):
+        on_surveyed_road(t, 19)
+
+
+@pytest.mark.parametrize("slope", [0.06, 0.30])
+def test_steep_banking_is_exact_for_the_tyres_and_within_one_percent_with_wings(slope):
+    """Zandvoort's steepest corner is 0.30. There the wings press 4% harder than `banked` allows for."""
+    radius, angle = R, np.arctan(slope)
+    sin, cos = np.sin(angle), np.cos(angle)
+
+    def speeds(mu, cla):
+        lean, press = banked(1 / radius, slope)
+        q = 0.5 * CAR.rho * cla / CAR.mass
+        model = np.sqrt((mu * G + lean) / (1 / radius - mu * (q + press)))
+        # Along the slope, m v^2 cos / R - m g sin = mu N, with N = m g cos + m v^2 sin / R + m q v^2.
+        exact = np.sqrt(G * (mu * cos + sin) / ((cos - mu * sin) / radius - mu * q))
+        return model, exact
+
+    model, exact = speeds(1.2, 0.0)
+    assert model == pytest.approx(exact, rel=1e-12)
+    model, exact = speeds(1.2, 2.5)
+    assert model == pytest.approx(exact, rel=0.01)
