@@ -29,7 +29,7 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 | Wanted | Confounded with | What separates it | What is reported |
 |---|---|---|---|
 | Tyre grip vs downforce (S3) | Each other | Speed dependence: slow corners mostly tyre grip, fast corners grip × downforce | Grip in slow and fast corners, about 1% (done). The split only where its interval excludes zero (Audi at Barcelona) |
-| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h, terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
+| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h (355 with Overtake), terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
 | Deployment (S4) | Drag | As above | Where each team deploys, harvests and clips, per straight. Total energy as an interval |
 | Fuel effect (S5) | Track evolution | Nothing in the data: both follow race lap for every car | Fixed from physics, labelled a model estimate. What's left of the race-lap trend is track evolution |
 | Tyre degradation (S6) | Fuel and evolution within a stint, where tyre age and race lap rise together | Pit stops reset tyre age while race lap keeps rising; cars on the same compound at different points of the race | Performance loss per compound per team, net of the physics fuel effect. Thermal and wear are not separated (no temperatures), so it is one curve |
@@ -38,10 +38,10 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 Bull Ford: Red Bull Racing, Racing Bulls. Honda: Aston Martin. Audi: Audi. Customers receive the same power-unit
 specification, so comparing drag within a family cancels the engine power if the fuel is the same too. Suppliers can
 differ within a family, so equal power is an assumption, carried as an interval. Even granted, it doesn't make
-relative drag measurable: at Barcelona the engine was about a sixth of each car's drag uncertainty, and most of the
-rest is its battery use, set by team strategy and driver, which differs from car to car and doesn't cancel
-(measured, S4 below). Teammates show it: same car, engine and fuel, and their estimates still disagree by more
-than teams sharing an engine do. Across families, drag and engine power can't be told apart from speed traces.
+relative drag measurable: on the bench the engine is about a quarter of each car's drag error, and most of the
+rest is its battery use, set by team strategy and driver, which doesn't cancel (measured, S4 below). At Barcelona
+teams sharing an engine differ no more than teammates do. That could be equal drag, or battery use hiding a
+difference. Across families, drag and engine power can't be told apart from speed traces.
 
 **Evidence at Barcelona.**
 
@@ -308,9 +308,10 @@ check reconstruction at known drag. The multi-lap fit uses the same window balan
 configured zones. One effective straight-mode CdA is shared across each car's training
 laps. Each window has its own signed electric shaft power. The model assumes 400 kW of
 combustion power, 95% driveline efficiency, 20 kg of fuel by default, a 350 kW harvest
-limit and the deployment cap against speed of FIA Art. C5.2.8 (`core/ers.py`). A 50 kW wheel-work
-allowance and a 15% aero-work allowance represent sensitivity to fuel, shifts, wind,
-traffic and the engine map. These allowances are modelling choices.
+limit and the deployment cap against speed of FIA Art. C5.2.8 (`core/ers.py`), with Overtake on
+the laps that may have it (next section). A 50 kW wheel-work allowance and a 15% aero-work
+allowance represent sensitivity to fuel, shifts, wind, traffic and the engine map. These
+allowances are modelling choices.
 
 For each candidate CdA, the work balance determines the required signed electric power.
 The electric limits bound the candidate area in each window. Take the tightest bounds
@@ -319,12 +320,42 @@ the fit. The midpoint gives one admissible trade-off for prediction. The per-zon
 quantity is time-weighted mean signed shaft kW over observed full-throttle training
 windows. The battery balance constrains those windows using the rest of the lap.
 
+### Laps close behind another car
+
+Such a lap can be fast for two reasons besides the car's own drag.
+
+**Overtake.** A car less than 1.0 s behind any other car at the Detection Line (Turn 13's apex) may
+use Overtake from the Activation Line (the entry to Turn 14) until it next reaches that line. It then
+has 350 kW up to 337 km/h, where the normal cap is down to 115 kW, and may recover 0.5 MJ more (FIA
+Section B, B7.2, and the FIA's Barcelona event document 31). The feed doesn't show who has it.
+`models/overtake.py` measures the gap from the position feed, to about 0.1 s, and allows Overtake
+unless the gap is over 1.3 s. Against the timing loops this misses none of the 448 training-lap
+crossings under 1.0 s and lets in 239 of the other 2,028. Overtake is possible on at least part of 36%
+of training laps.
+
+**The tow.** At 330–345 km/h a car 1.0–1.6 s behind another shows about 7% less drag than on its own
+clear laps, and under 15% less on 95% of laps, which the 15% allowance covers. Less than 0.5 s behind,
+the cut passes 32% on one lap in 20. In the packed opening laps three cars showed 39–48%, two of them
+read against other cars' clear laps because they had none of their own. Where Overtake is possible the
+fit allows for 40%. On the bench it still holds 281 of 300 cars when tows reach 48%, but only 196 when
+they reach 56%.
+
+| Close laps taken as | Bench cars whose interval holds their drag | Median top of the interval at Barcelona |
+| --- | ---: | ---: |
+| Normal laps | 59/300 | 0.75 m² |
+| Laps that may have Overtake | 166/300 | 1.13 m² |
+| Laps that may have Overtake and a strong tow (as fitted) | 299/300 | 1.24 m² |
+
+Only Barcelona's lines are in `core/rules_2026.toml`. At any other circuit every lap gets both
+allowances, which makes the intervals wider still.
+
 ### Full-lap battery balance
 
 The ledger covers the timing line to the timing line. At each segment the store gains
 85% of harvested shaft work or spends deployed shaft work (unit discharge efficiency).
-Charge stays within the configured 4 MJ window and recovered energy within the configured
-8.5 MJ per lap (FIA Art. C5.2.9 and C5.2.10). The independent-lap control has free start and end charges on every lap. The linked fit has
+Charge stays within the configured 4 MJ window and recovered energy within 9.0 MJ per lap: 8.5 MJ,
+plus the 0.5 MJ that Overtake may add, allowed on every lap (FIA Art. C5.2.9 and C5.2.10, Section B
+B7.2.1). The independent-lap control has free start and end charges on every lap. The linked fit has
 free endpoints only at the ends of a consecutive sequence. Inside it, the end charge of
 one lap is the start charge of the next. The recovery budget resets at every timing line.
 
@@ -353,15 +384,17 @@ cars with hidden strategies (clipping, early taper, full-throttle harvest or par
 deployment). Each drives 8–45 synthetic laps with a hidden store carried through four
 successive straights, lifts, braking zones and exits and across the timing line into the next lap. The generator clips its policy
 at an empty or full store and at the recovery cap. Combustion power,
-fuel burn, wind, tow, shifts, lift points and deployment vary. The estimator sees sampled,
-rounded speeds with timing jitter and dropouts. Scoring uses the true shaft work over
-the exact time windows accepted by the estimator. For each quantity the interval scales
-by the largest finite-sample 95% calibration quantile across the four strategies. For
+fuel burn, wind, tow, shifts, lift points and deployment vary. On anywhere from none to all of its laps
+a car is within 1.0 s of another, with Overtake and a tow of 4–40% on every straight. The estimator sees
+that gap with the position feed's error, and sampled, rounded speeds with timing jitter and dropouts.
+Scoring uses the true shaft work over the exact time windows accepted by the estimator. For each quantity
+the interval scales by the largest finite-sample 95% calibration quantile across the four strategies. For
 deployment the calibration score is the worst of the car's four zone errors.
 
 A disjoint 300-car audit includes 60 cars that switch strategy between straights and laps.
-The independent and linked fits each covered drag on **287/300** cars (95.7%) and all
-four deployment zones on **293/300** cars (97.7%). Each has its own calibration on the
+The independent and linked fits each covered drag on **299/300** cars and all four deployment
+zones on **300/300**. That is above the stated 95%, because the hardest strategy sets the scale:
+the intervals are wider than they need to be for most cars. Each fit has its own calibration on the
 same cars. The truth for zone power is evaluated only over the windows used for the fit.
 Per-strategy coverage, interval widths and signed errors are in
 `src/parc_ferme/bench/energy_coverage.json`.
@@ -371,32 +404,32 @@ Per-strategy coverage, interval widths and signed errors are in
 Laps **7–9, 22–24, 37–39 and 52–54** were reserved for every car before fitting the
 reference geometry, drag or deployment. A driver’s training sequence breaks at a missing
 lap, a non-green lap (including pit-in and pit-out) or a held-out block. Within a
-sequence the solver enforces the 4 MJ store continuously and the 8.5 MJ recovery cap
+sequence the solver enforces the 4 MJ store continuously and the 9.0 MJ recovery cap
 separately on each lap. A sequence counts as feasible only if every lap admits the same
 trajectory; the drag fit requires feasible sequences covering at least 95% of the
 training laps. The known-answer test includes three laps whose upper drag endpoint
 would exhaust the store despite being feasible on each isolated lap.
 
-21 cars supplied 839 training car-laps. All 143 sequences admitted a feasible trajectory
-at their car’s representative drag, across **696 timing-line crossings**, with up to 12
+21 cars supplied 823 training car-laps. All 142 sequences admitted a feasible trajectory
+at their car’s representative drag, across **681 timing-line crossings**, with up to 12
 laps in one sequence. Stroll had fewer than five training laps.
 
 | Median calibrated 95% interval width | Independent laps | Linked laps | Intervals narrowed |
 | --- | ---: | ---: | ---: |
-| Effective drag area | 0.600 m² | 0.600 m² | 0/21 |
-| Zone-average signed electric power | 239.4 kW | 239.4 kW | 0/84 |
+| Effective drag area | 1.076 m² | 1.076 m² | 0/21 |
+| Zone-average signed electric power | 344.4 kW | 344.4 kW | 0/84 |
 
-All drag intervals share an overlap. In 78 of 84 driver-zone intervals, both harvest and
-deployment remain plausible. Raw widths also agreed to numerical precision. Compare the
-two columns on this split: the earlier individual-lap holdout at `bf8c778` used a different
-training sample and calibration.
+The drag intervals start between 0.09 and 0.34 m² and end between 1.15 and 1.45 m², so all of
+them overlap. In 80 of 84 driver-zone intervals, both harvest and deployment remain plausible.
+Raw widths also agreed to numerical precision. Compare the two columns on this split: the earlier
+individual-lap holdout at `bf8c778` used a different training sample and calibration.
 
 | Held-out exit-speed check | Linked fit MAE | Local speed-gain MAE |
 | --- | ---: | ---: |
-| 1,928 window endpoints across 210 car-laps | 1.97 km/h | 2.05 km/h |
-| 588 uninterrupted runs of two or more windows | 3.16 km/h | 3.37 km/h |
+| 1,643 window endpoints across 209 car-laps | 1.95 km/h | 2.02 km/h |
+| 378 uninterrupted runs of two or more windows | 3.76 km/h | 4.09 km/h |
 
-The independent-lap model also scored 1.97 km/h on the same endpoints. The prediction
+The independent-lap model also scored 1.95 km/h on the same endpoints. The prediction
 starts from measured speed at entry and uses the observed full-throttle duration. The
 speed test holds out blocks of laps; its prediction horizon is the straight-line window
 or uninterrupted run.
@@ -407,8 +440,24 @@ endpoints and rollouts to `reports/11307/`. In `energy_linked_balance.csv`, each
 records the sequence, start and end charge, and recovered and spent energy for **one
 feasible history**. `energy_lap_balance.csv` retains the independent-lap phase limits at
 the representative drag. The fit, split and exclusions are in `energy_fit.json`.
-Widths are from `ff959d1`, after the deployment curve and fuel heating value were taken from
-the FIA text (they were 0.532 m² and 229.0 kW with the press-reported linear taper to 355 km/h).
+Intervals are from the bench at `28c9715`. Until 23 December every lap was taken as a normal one. The
+published widths were 0.599 m² and 251.0 kW, and only 4 of the 21 drag intervals held the field's
+0.98 m² (next section).
+
+### S4 against the field's drag
+
+The field's straight-mode drag can also be read at the moments when a car's battery power is known,
+because it is off or at the FIA's limit. That gives 0.98 m² at Barcelona and 0.97 m² over 20 circuits,
+with a 400 kW engine and the drivetrain's losses counted. S4 leaves those losses out, which makes drag
+read [0.16 m² too high](missing-effects.md#what-real-laps-say-so-far), so the value to compare it with
+is about 1.14 m². All 21 intervals hold both 0.98 and 1.14. Nothing in S4 was set from either.
+
+**Known error.** 1.14 m² sits high in every interval: 91% of the way up in the median car, and never
+below 74%. On the bench only 19 of 300 cars have their true drag as high as that median. So S4 may
+still read low, or real cars may use more battery power than the bench's do. The more a bench car
+uses, the higher its true drag sits: 68% of the way up for the quarter using least, 82% for the
+quarter using most. S4's midpoints (0.65–0.85 m²) aren't estimates of drag: on the bench they read
+0.21 m² low in the median car.
 
 ### Drag upper bound above the MGU-K cutoff (measured: not binding at Barcelona)
 
@@ -420,33 +469,21 @@ estimate: 51.6% brake efficiency on the 3000 MJ/h fuel flow), 97% driveline, rol
 coefficient 0.008, 768 kg (848 kg when the car slows), speeds 1 km/h off in the loosening
 direction, and the station's highest wind within 3 minutes taken as a full tailwind. Runs
 closer than 3 s behind any car on the road are left out, since a tow lowers drag below the
-car's own. Overtake is active on a lap only if the car crossed the Detection Line less than
-the Detection Gap behind another car (Sporting B7.2.3 c). The line's position isn't public,
-so a run counts as normal mode only if the car stayed more than 1 s behind every car for the
-1.5 laps before it; otherwise the Overtake curve is allowed. `parc-ferme energy 11307 --fit`
-prints the check and writes `reports/11307/drag_bound.csv`; `models/drag_bound.py` has the
-estimator and `tests/test_drag_bound.py` checks it holds on 300 synthetic runs with harvest,
-part load, wind and rounding, and is tight within 2% when every unknown sits at its limit.
+car's own. The Overtake curve is allowed unless the car's gap at the Detection Line rules it out,
+as in the fit. `parc-ferme energy 11307 --fit` prints the check and writes
+`reports/11307/drag_bound.csv`; `models/drag_bound.py` has the estimator and
+`tests/test_drag_bound.py` checks it holds on 300 synthetic runs with harvest, part load, wind
+and rounding, and is tight within 2% when every unknown sits at its limit.
 
 Cars almost only exceed 345 km/h in a tow: of 1,656 samples, the median gap to the car ahead is
-0.6 s and 45 are more than 3 s clear. They form six runs (BEA, BOR, GAS, HUL, PER, SAI). All six
-had been within 1 s of another car in the 1.5 laps before, mostly while being lapped, so
-Overtake can't be ruled out.
+0.6 s and 12 are more than 3 s clear. Eight of those make the only run long enough to use, GAS on
+lap 36, 11 s behind the next car. It had crossed the Detection Line 0.5 s behind LAW, who then
+pitted, so Overtake is allowed and the bound is 1.44 m² (1.02 m² on the normal cap). S4's interval
+for GAS ends at 1.22 m², so the bound narrows nothing here.
 
-| Car | Bound, Overtake allowed | Bound if normal mode | S4 95% upper end |
-| --- | ---: | ---: | ---: |
-| BOR (Audi) | 1.08 m² | 0.84 m² | 0.56 m² |
-| PER (Cadillac) | 1.29 m² | 0.97 m² | 0.74 m² |
-| SAI (Williams) | 1.35 m² | 0.96 m² | 0.78 m² |
-| HUL (Audi) | 1.39 m² | 0.97 m² | 0.69 m² |
-| GAS (Alpine) | 1.45 m² | 1.07 m² | 0.66 m² |
-| BEA (Haas) | 1.48 m² | 1.11 m² | 0.67 m² |
-
-The bound holds and S4 sits below it for every car, so S4's drag isn't too high, but it
-narrows no interval here even if normal mode were confirmed. It can bind only where cars run
-untowed well above 345 km/h and S4's intervals are wider: Mexico City (676 race samples at
-355 km/h or more) and Las Vegas (155) are the places to retry it. The FIA's event notes for a
-circuit give the Detection Line, which would settle the Overtake question per run.
+It can bind only where cars run untowed well above 345 km/h: Mexico City (676 race samples at
+355 km/h or more) and Las Vegas (155) are the places to retry it. The FIA's power unit document for
+each gives its Detection Line.
 
 ### Drag against same-engine cars (measured: not resolved at Barcelona)
 
@@ -461,33 +498,38 @@ Honda (Aston Martin) and Audi.
 
 What the cancellation is worth, measured three ways:
 
-- On the real fit, moving the assumed engine from 370 to 430 kW shifts every car's raw drag interval by
-  0.10–0.14 m², nearly the same for all cars, against a median raw width of 0.69 m². The rest of the width
-  is each car's battery freedom, which a difference carries from both cars.
-- On the S4 bench, engine power explains 17% of the variance of the drag error. Most of the error is the
-  hidden deployment strategy: the midpoint reads 0.13 (harvest) to 0.29 m² (clip) low depending on it.
-  `parc-ferme bench --energy-only` now also audits 150 same-engine pairs, each car with its own hidden
+- On the real fit, moving the assumed engine from 370 to 430 kW shifts the middle of each car's raw drag
+  interval by 0.11–0.15 m², against a median raw width of 1.24 m². The rest of the width is mostly each
+  car's battery freedom, which a difference carries from both cars.
+- On the S4 bench, engine power explains 24% of the variance of the drag error and the hidden deployment
+  strategy 44%: the midpoint reads 0.13 (harvest) to 0.27 m² (early taper) low depending on it.
+  `parc-ferme bench --energy-only` also audits 150 same-engine pairs, each car with its own hidden
   strategy: the difference's interval, the two calibrated per-car intervals combined in quadrature, covered
-  150/150 (error ÷ stated 0.37, median width 1.35 m²). The bench's actual 95% error on a difference is
-  0.233 m².
-- Teammates drive the same car. Their S4 estimates differ by 0.011–0.290 m² (RMS 0.155; Red Bull 0.290,
-  Racing Bulls 0.286, Mercedes 0.228), which puts the estimator's real per-car noise at 0.110 m², more than
-  the bench implies. Teams sharing an engine differ by less: the spread of team means about their family's
-  mean is 0.055 m², F = 0.51 on 6 and 10 degrees of freedom, p = 0.79. Simulated on this layout (families of
-  4, 3, 2 and 1 teams, noise from the teammates), a true spread between teams of 3–5% of 0.6 m² is found
-  6–7% of the time at a 5% false-alarm rate, 13% (0.08 m²) 25% and 20% (0.12 m²) 50%.
+  150/150 (error ÷ stated 0.34, median width 1.38 m²). The bench's actual 95% error on a difference is
+  0.208 m².
+- Teammates drive the same car. Their S4 midpoints differ by 0.003–0.072 m² (RMS 0.030), which puts the
+  per-car noise at 0.021 m². That is less than the bench's, probably because teammates use their batteries
+  alike and the bench's pairs don't. Teams sharing an engine differ no more than teammates do: the spread of
+  team means about their family's mean is 0.016 m², F = 1.13 on 6 and 10 degrees of freedom, p = 0.41. If
+  those teams also used their batteries alike, a true 5% spread in drag (0.06 m²) would have been found 96%
+  of the time. S4 can't show that they do.
+
+Between engine makers the midpoints do differ. Team means average 0.68 m² with Mercedes engines, 0.71 with Red
+Bull Ford and 0.78 with Ferrari. Of the 1,260 ways to split those nine teams into groups of that size, this one
+separates them best. S4 gives every car 400 kW, so a stronger engine, or more battery power late on the
+straight, reads as less drag: 10 kW is worth about 0.02 m². This was noticed in the results, not predicted.
 
 Model health's identifiability table carries both: "Drag area, each car" and "Drag area against same-engine
 cars", each car's calibrated 95% interval read as ±1.96 standard errors, relative values with the reference
-mean's own uncertainty and one degree of freedom lost per family. Both are not resolved (typical ± 0.15 m²
-against spreads of 0.10 and 0.09 m²). Re-tested with the bench's actual pair error instead of the stated
-intervals, the chi-square gives p = 0.03 ("interval only"), but that error is smaller than the teammates
-show, and the teammate test above, which assumes only that teammates share a car, finds nothing. The midpoints
-mostly encode where each car's ceiling binds: they correlate with the car's 95th-percentile window exit
-speed at ρ = −0.75 (its interval's top end at −0.82), and not with how often it ran in a tow (ρ = −0.02).
-At one circuit this route is closed, and pooling circuits doesn't reopen it: even if each team's relative
-drag held across circuits (changing wing levels break that), a 5% difference would be found 48% of the time
-after 15 circuits and 80% only after about 40, more than a season (simulated on the same layout).
+mean's own uncertainty and one degree of freedom lost per family. Both are not resolved (typical ± 0.27 and
+0.25 m² against spreads of 0.06 and 0.02 m²). With the bench's actual pair error in place of the stated
+intervals the second still isn't. The midpoints don't follow how fast each car got: their rank correlation with
+the car's 95th-percentile window exit speed is 0.00.
+
+More circuits would help only if battery use changed between them. In a simulation with the bench's error drawn
+afresh at each circuit, a 5% spread between teams is found 75% of the time after 5 circuits and 92% after 10, if
+relative drag holds (changing wing levels break that). A battery habit that a team keeps would still look like
+drag.
 
 ### S5 fuel and longitudinal acceleration
 
