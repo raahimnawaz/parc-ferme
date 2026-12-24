@@ -68,6 +68,10 @@ The even start is the line with the least curvature to the eighth power, instead
 tighter than the rest. It uses only the white lines, and gains 0.36–0.65 s on every draw without being shown where real cars
 drive.
 
+The search's own start isn't the smoothest line either. It is one solve from the timing feed's path, which hugs the inside
+of [hairpins elsewhere](circuits.md#the-test). Solving it to the end doesn't free T14: the same car goes from 26 to 24 km/h too
+slow there on the measured road. Its lap is quicker on all eight draws, by 0.14 s on average.
+
 The search did the same on the old road, where [an earlier step](barcelona-energy-split.md#6-a-global-line-search) found it leaves
 T14 on its starting arc on every draw. The quicker line a global search found there matched the drivers' corner speeds worse at
 other corners, so a better search isn't sure to pass here.

@@ -62,10 +62,16 @@ than teams sharing an engine do. Across families, drag and engine power can't be
   fitted car). Burn per lap is 0.6–0.9 kg, from full-throttle time (35% of a green lap) and throttle-weighted time
   against the 3,000 MJ/h fuel-energy cap. So fuel is worth 0.011–0.016 s a lap, against a raw within-stint Hard
   slope of +0.066 s a lap: 16–25% of the raw slope, which is why it's fixed from physics rather than fitted.
+- Race corner speeds include what drivers hold back. Barcelona's race was 12.7% slower through the corners than its
+  qualifying, the most of any 2026 weekend with a dry qualifying. The others run from 3.9% (Baku) to 11.9% (Spielberg). In
+  corners qualified at over 150 km/h Barcelona's gap was 16.9%, against a median of 10.2% elsewhere. So S3's grip and
+  downforce describe the car as it was raced there, not its limit.
 - More circuits widen the spread of corner speeds, which helps separate tyre grip from downforce, but only under an
   assumption: teams change wing level from circuit to circuit, so downforce isn't constant across circuits. The
   split across circuits holds mechanical grip per team fixed within an upgrade window and lets downforce vary per
-  circuit. The bench has to show that this recovers known values before it's used.
+  circuit. The bench has to show that this recovers known values before it's used. Holding both fixed isn't enough: one tyre
+  grip and one downforce fitted to 21 circuits at once (2.10 and 2.7 m²) miss the corner speeds of the one left out by
+  12.4 km/h on average, on roads measured from photos and maps ([every circuit](circuits.md)).
 
 ## 2. The quasi-steady point-mass sim
 

@@ -34,7 +34,7 @@ What limits this result:
 - On unseen drivers nearly all the gain is T1 itself: without it the miss goes from 5.80 to 5.69 km/h. On final stints the other corners gain too, 8.14 to 6.79.
 - Banking's own share is not established. Added to the moved road and dips, it wins 3 of 8 draws on unseen drivers and 6 of 8 on final stints.
 - T14 is still 11.5 km/h too slow, and T7 and T12 miss by about 6.
-- The model can now use the measured road, off by default. The same code places the road at every circuit, but the size of the error elsewhere is not measured. The width database could supply the centre there, though its fit to the feed is up to 39 m out where Barcelona was rebuilt, so that fit has to be fixed first.
+- The model can now use the measured road, off by default. The same code placed the road at every other circuit too, and there the error was larger: it lets the model cut chicanes. All 22 now have [a road of their own](circuits.md), centred on the FIA's map.
 
 [Every draw and corner](barcelona-road-position.csv)
 

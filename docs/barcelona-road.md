@@ -80,11 +80,12 @@ Time error on the surveyed road, in milliseconds. Negative means the model gains
 | Quantity | Range | Source |
 |---|---|---|
 | Peak sideways tyre grip | 1.80 at 2,000 N per tyre, 1.45 at 6,000 N | [Perantoni and Limebeer](https://ora.ox.ac.uk/objects/uuid:ce1a7106-0a2c-41af-8449-41541220809f), parameter table |
-| Downforce area in corners, 2026 | about 3.2–4.3 m² | Low end: the same paper's 3.0 × 1.5 m², less the 30% [the rules aim for](https://www.redbull.com/ca-en/f1-new-rules-regulations). High end: 2.8 × 1.55 m² from [a 2026 lap study](https://nhsjs.com/2026/quantifying-the-impact-of-2026-formula-one-technical-regulations-on-lap-performance-and-optimal-electrical-energy-deployment-strategy/), which also uses 2.5 |
+| Peak sideways tyre grip | 2.0 at 3,000 N, less 0.05 per 1,000 N more: the mean of 1.85 at the front and 2.15 at the rear | [TUM's F1 car](https://github.com/TUMFTM/laptime-simulation/blob/master/laptimesim/input/vehicles/F1_Shanghai.ini) |
+| Downforce area in corners, 2026 | about 3.2–4.3 m² | Low end: the same paper's 3.0 × 1.5 m², less the 30% [the rules aim for](https://www.redbull.com/ca-en/f1-new-rules-regulations). TUM's car, less the same 30%, gives 3.4. High end: 2.8 × 1.55 m² from [a 2026 lap study](https://nhsjs.com/2026/quantifying-the-impact-of-2026-formula-one-technical-regulations-on-lap-performance-and-optimal-electrical-energy-deployment-strategy/), which also uses 2.5 |
 
-The model now fits a downforce area of 2.47 m², outside the range, and grip of 1.81, at its edge. On the whole
-surveyed road both are inside. That supports the road, and says the wrong road was bending the car. The tyre figures are from
-2014 and an older tyre, and the 2026 study is not a team or FIA source, so these are ranges for a warning, not targets.
+The model now fits a downforce area of 2.47 m², outside the range, and grip of 1.81, inside it. On the whole
+surveyed road both are inside. That supports the road, and says the wrong road was bending the car. Both tyre figures are for
+older tyres, and the 2026 study is not a team or FIA source, so these are ranges for a warning, not targets.
 
 ## Pirelli's sheets
 
@@ -101,13 +102,9 @@ checked against. Pirelli calls Barcelona's asphalt [very abrasive](https://www.f
 
 ## Other circuits
 
-The precise scans made for teams and games aren't public. National laser surveys are, and these services answered a
-query on 2026-12-23:
+The precise scans made for teams and games aren't public. National laser surveys are, and eight more circuits have been
+read from them: Zandvoort, Spa, Spielberg, Austin, Miami, Montreal, Monaco and Las Vegas. England's service has Silverstone
+but refused every request as one too many. [Every circuit](circuits.md) has the roads and what they do to the model.
 
-| Circuit | Height survey | Notes |
-|---|---|---|
-| Spielberg | Styria, 1 m | **Next.** Its race, width database and Pirelli sheet are already here. An aerial photo is public too |
-| Zandvoort | Netherlands, 0.5 m, and a public photo | Its two steep corners break the model's small-slope banking |
-| Austin, Miami, Las Vegas | US 3DEP, 1 m | Returned heights at a test point |
-| Spa, Montreal | Wallonia, Canada | Service lists terrain data; no heights read yet |
-| Silverstone | England, 1 m | Lists the data, but refused the test query as too many requests |
+Steep corners are safe to use. The model's banking is exact for the tyres at any slope; only the wings' share is
+approximate, which at Zandvoort's 30% moves the corner speed by less than 1%.
