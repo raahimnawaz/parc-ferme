@@ -290,7 +290,7 @@ own [battery power, pedal and drivetrain losses](barcelona-exits.md) should put 
   tyre grip, and a downforce for each circuit, since teams change wings. That downforce can be read from practice and
   tested on the race. Drive it the way the field drives, from the finished start: driven that way, the model prefers the
   lines that match the real corner speeds better. This is S10's gate, the tyre and downforce split. Slopes stay out of
-  it until they help at a circuit the car hasn't seen.
+  it until they help at a circuit the car hasn't seen. Its rules are in [the season car](season-car.md).
 - Use the roads. They stay off until a car that fits them exists.
 - The FIA's energy limits for each race, engine-part use and penalties.
 - Laps with car damage, which still count as green.
