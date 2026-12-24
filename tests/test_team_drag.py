@@ -157,9 +157,9 @@ def test_the_report_has_every_team_and_what_other_choices_give(tmp_path):
     sessions = [{"as read": race(k, given).assign(race=k > 0)} for k in range(3)]
     found, tables = team_drag.report(sessions, tmp_path)
     assert {f.name for f in tmp_path.iterdir()} == {"team_drag.json"} | {f"team_drag_{n}.csv" for n in tables}
-    assert sorted(tables["teams"].index) == TEAMS and tables["teams"].notna().all(axis=None)
+    assert sorted(tables["teams"].index) == TEAMS and tables["teams"].drag.dropna().index.tolist() == RIVALS
     assert set(tables["cases"]) == {"as read", "engine speed taken out", *team_drag.SUBSETS}
-    assert np.allclose(tables["cases"]["as read"], tables["teams"].drag)
+    assert np.allclose(tables["cases"]["as read"], tables["teams"].drag[RIVALS])
     assert list(tables["revs"].index) == list(team_drag.REVS) and len(found["power_share"]) == 2
     assert tables["circuits"].shape == (3, len(TEAMS)) and len(tables["tow"]) == len(team_drag.TOW_S)
 

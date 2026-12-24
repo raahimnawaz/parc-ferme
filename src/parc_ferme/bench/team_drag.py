@@ -389,13 +389,16 @@ def report(sessions, out):
     found, table, evidence, tow = judge(t)
     found["power_share"] = power_share(whole["engine speed taken out"])
     table = table.assign(engine=table.index.map(ENGINES), teammates=teammates(evidence))
+    alone = table.index[table.circuits == 0]  # nobody shares their engine
+    table.loc[alone, ["drag", "low", "high"]] = np.nan
     field = season_drag(fit(t, engines=False)[0], "team")
     names, A, b, _ = pieces(evidence, "team")
     seen = A.diagonal(axis1=1, axis2=2) > 1
     bands = [f"{a:g}-{b:g} s" for a, b in zip(TOW_S, TOW_S[1:], strict=False)] + [f"over {TOW_S[-1]:g} s"]
     tables = {
         "teams": table.join(field.add_suffix("_field")),
-        "cases": pd.DataFrame({case: season_drag(fit(q)[0], "team", draws=2).drag for case, q in whole.items()}),
+        "cases": pd.DataFrame({case: season_drag(fit(q)[0], "team", draws=2).drag for case, q in whole.items()}
+                              ).drop(index=alone),
         "circuits": pd.DataFrame(solve(A, b), sorted({e.circuit for e in evidence}, key=str), names).where(seen),
         "tow": pd.DataFrame({"drag_m2": tow}, bands), "revs": pd.DataFrame({"kw": kw}, REVS)}
     for name, rows in tables.items():
