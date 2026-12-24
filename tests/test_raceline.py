@@ -8,6 +8,7 @@ from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
 from parc_ferme.models.grip import FUEL_AVG_KG, sim_corner_minima
 from parc_ferme.sim.lapsim import deploy_threshold, simulate
+from parc_ferme.sim.model import circuit_model
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
     mask_runs,
@@ -38,6 +39,65 @@ def test_basis_is_a_partition_of_unity():
 def test_pattern_search_handles_kinks():
     p, f, _ = pattern_search(lambda q: abs(q[0] - 1.3) + abs(q[1] + 2.2), np.zeros(2))
     assert f < 0.15 and abs(p[0] - 1.3) < 0.15 and abs(p[1] + 2.2) < 0.15
+
+
+def test_the_smoothest_way_round_a_circle_is_the_widest_one():
+    """Squared curvature summed round a circle is 2 pi / R. One solve from the middle moves to the inside instead."""
+    a = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    ring = T.build("ring", 50 * np.cos(a), 50 * np.sin(a), np.full(400, 6.0), np.full(400, 6.0))
+    lo, _ = T.offset_bounds(ring, 1.9)
+    assert T.min_curvature_offsets(ring, 1.9).min() > 1
+    np.testing.assert_allclose(T.smoothest_offsets(ring, 1.9), lo, atol=1e-3)
+    bend, _ = T.bends(ring, lo)
+    assert bend @ bend == pytest.approx(2 * np.pi / (50 + 6 - 1.9 / 2 - 0.3), rel=1e-3)
+
+
+def test_the_smoothest_line_opens_a_hairpin_whichever_line_describes_the_road():
+    """A 14 m road round 10 m hairpins, described by its middle and by a line that is already half way to the answer."""
+    def edges(line):
+        """The widths from `line` to the same two edges, 3 m and 17 m from the stadium's spine."""
+        across, (nx, ny), widths = np.arange(0.0, 20.0, 0.01), line.normals(), []
+        for side in (across, -across):  # the inside is to the left
+            x, y = line.x[:, None] + nx[:, None] * side, line.y[:, None] + ny[:, None] * side
+            out = np.hypot(np.maximum(np.abs(x) - 150.0, 0.0), y)
+            widths.append(across[np.argmax((out <= 3.0) | (out >= 17.0), axis=1)])
+        return replace(line, width_left=widths[0], width_right=widths[1])
+
+    middle = short_stadium(radius=10.0, width=7.0)
+    half_way = edges(T.line_from_offsets(middle, T.smoothest_offsets(middle, 1.9) / 2, "half way"))
+    apex, bent = {}, {}
+    for offsets in (T.min_curvature_offsets, T.smoothest_offsets):
+        a = [offsets(road, 1.9) for road in (middle, half_way)]
+        apex[offsets] = [1 / np.abs(T.line_from_offsets(r, q, "line").kappa).max() for r, q in
+                         zip((middle, half_way), a, strict=True)]
+        bent[offsets] = [np.sum(T.bends(r, q)[0] ** 2) for r, q in zip((middle, half_way), a, strict=True)]
+    assert apex[T.min_curvature_offsets][0] < 8
+    assert apex[T.smoothest_offsets] == pytest.approx([13.0, 13.0], rel=0.02)
+    assert bent[T.smoothest_offsets][1] == pytest.approx(bent[T.smoothest_offsets][0], rel=2e-3)
+    assert min(bent[T.min_curvature_offsets]) > 1.01 * bent[T.smoothest_offsets][0]
+
+
+def test_the_search_starts_from_the_settled_line_only_when_asked():
+    ref, car = short_stadium(radius=10.0, width=7.0), Car()
+    zones = np.zeros(len(ref.s), bool)
+    once, settled = (min_time_line(ref, car, zones, 1.9, spacings_m=(40.0,), settled=s) for s in (False, True))
+    for found, offsets in ((once, T.min_curvature_offsets), (settled, T.smoothest_offsets)):
+        assert np.array_equal(found.min_curvature.x, T.line_from_offsets(ref, offsets(ref, 1.9), "start").x)
+    with pytest.raises(ValueError, match="start to settle"):
+        circuit_model(None, None, settled=True)
+
+
+def test_a_line_that_runs_back_over_itself_is_unfolded():
+    road = short_stadium()
+    assert T.unfolded(road) is road
+    x, i = road.x.copy(), 130
+    ahead = np.sign(x[i + 5] - x[i - 5])
+    x[i + 1:i + 3] = x[i] - ahead * np.array([1.9, 0.9])  # two points 2 m back, on a straight
+    folded = replace(road, x=x, z=np.linspace(0, 1, len(x)))
+    fixed = T.unfolded(folded)
+    steps = np.diff(fixed.x[i - 20:i + 20]) * ahead
+    assert steps.min() > 1.5 and np.abs(fixed.kappa[i - 20:i + 20]).max() < 1e-3
+    assert fixed.length == pytest.approx(road.length, rel=1e-3) and len(fixed.z) == len(fixed.x)
 
 
 def test_offset_objective_matches_the_built_line():

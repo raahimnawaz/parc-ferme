@@ -32,6 +32,7 @@ from ..core.track import (
     periodic_savgol,
     periodic_smooth,
     smooth_closed,
+    smoothest_offsets,
 )
 from ..models.grip import lap_window
 from .lapsim import VMAX, banked, deploy_threshold, kernel_args, qss_speed, simulate
@@ -198,16 +199,19 @@ def pattern_search(f, p: np.ndarray, steps=(2.0, 1.0, 0.5, 0.25, 0.1), max_sweep
 
 
 def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, margin: float = 0.3,
-                  spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None, driving=None) -> LineResult:
+                  spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None, driving=None,
+                  settled: bool = False) -> LineResult:
     """Start from the minimum-curvature line and refine the offsets against lap time, coarse sections first.
     `zones` is the straight-mode mask on the reference track's points; `corners`, lap fractions of the corners
     whose lowest speeds straightening the zones may not move. The search stops short of the fastest line, at a
     point that depends on the order it tries the controls in: `seed` draws that order at random, so a set of seeds
     gives the spread of any number that depends on the line; with none it is the same fixed order every time. With
-    `driving` (`models.driving`) the line is the fastest for a car driven the way the field was measured to drive."""
+    `driving` (`models.driving`) the line is the fastest for a car driven the way the field was measured to drive.
+    The start is one solve from the reference, which hugs the inside of hairpins; `settled` solves it to the end
+    (`smoothest_offsets`)."""
     rng = None if seed is None else np.random.default_rng(seed)
     lo, hi = offset_bounds(ref, car_width, margin)
-    a = min_curvature_offsets(ref, car_width, margin)
+    a = (smoothest_offsets if settled else min_curvature_offsets)(ref, car_width, margin)
     start = line_from_offsets(ref, a, f"{ref.name} min-curvature")
     v_star = VMAX  # measured driving says itself where the battery is used
     if driving is None:

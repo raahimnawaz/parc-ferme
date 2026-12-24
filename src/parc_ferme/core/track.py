@@ -226,6 +226,44 @@ def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, s
     return a
 
 
+def bends(track: Track, a: np.ndarray) -> tuple:
+    """Curvature times the root of the length it holds over, at each point of the path at offsets `a`, and its
+    derivatives by those offsets. The squares sum to the squared curvature round the path."""
+    nx, ny = track.normals()
+    x, y = track.x + a * nx, track.y + a * ny
+    dx, dy = np.roll(x, -1) - x, np.roll(y, -1) - y  # one step per point, to the next
+    size, nx1, ny1 = np.hypot(dx, dy), np.roll(nx, -1), np.roll(ny, -1)
+    turn = np.angle((dx + 1j * dy) * np.conj(np.roll(dx + 1j * dy, 1)))
+    ds = (size + np.roll(size, 1)) / 2
+    n = len(x)
+    to_next = sparse.diags([np.ones(n - 1), [1.0]], [1, 1 - n], format="csr")
+    heading = sparse.diags((dy * nx - dx * ny) / size ** 2) + sparse.diags((dx * ny1 - dy * nx1) / size ** 2) @ to_next
+    length = sparse.diags((dx * nx1 + dy * ny1) / size) @ to_next - sparse.diags((dx * nx + dy * ny) / size)
+    slope = (sparse.diags(ds ** -0.5) @ (heading - to_next.T @ heading)
+             - sparse.diags(turn * ds ** -1.5 / 4) @ (length + to_next.T @ length))
+    return turn * ds ** -0.5, slope.tocsc()
+
+
+def smoothest_offsets(track: Track, car_width: float, margin: float = 0.3, tol_m: float = 0.01,
+                      rounds: int = 100) -> np.ndarray:
+    """Offsets of the path with the least squared curvature round the lap, measured along the path itself.
+    `min_curvature_offsets` measures it at the track's own points. They close up on the inside of a hairpin, so a path
+    that hugs the inside looks smoother than it is, by more the tighter the track itself turns. This starts from that
+    answer and solves again from each new one until no point moves by `tol_m`, so it finds the same path whichever line
+    of the road `track` is."""
+    lo, hi = offset_bounds(track, car_width, margin)
+    a = min_curvature_offsets(track, car_width, margin)
+    bend, slope = bends(track, a)
+    for _ in range(rounds):
+        step = bounded_least_squares(slope, bend - slope @ a, lo, hi, a) - a
+        while (new := bends(track, a + step))[0] @ new[0] > bend @ bend and np.abs(step).max() > tol_m:
+            step /= 2
+        a, (bend, slope) = np.clip(a + step, lo, hi), new
+        if np.abs(step).max() <= tol_m:
+            return a
+    raise RuntimeError("the smoothest line did not settle")
+
+
 def bounded_least_squares(m, b, lo: np.ndarray, hi: np.ndarray, x0: np.ndarray) -> np.ndarray:
     """argmin |m x + b|^2 subject to lo <= x <= hi, by a primal active-set method with sparse solves of the normal
     equations. The problem is badly conditioned along the track, where L-BFGS-B stops short of the optimum."""
@@ -390,6 +428,26 @@ def driven_line(name: str, location, windows, n_bins: int = 2400, ds: float = 2.
     stats = {"laps": used, "length_m": line.length, "median_spread_m": float(np.median(spread)),
              "p95_spread_m": float(np.percentile(spread, 95)), "elevation_range_m": float(np.ptp(zz))}
     return replace(line, z=zz - zz.mean()), stats
+
+
+def unfolded(track: Track) -> Track:
+    """`track` without the points where it runs back over itself, as Spielberg's driven line does for 2 m on the pit
+    straight; the same track where it never does."""
+    p = track.x + 1j * track.y
+    ahead = np.roll(p, -5) - np.roll(p, 5)
+    back = np.flatnonzero(((np.roll(p, -1) - p) * np.conj(ahead)).real < 0)
+    if not len(back):
+        return track
+    keep, n = np.ones(len(p), bool), len(p)
+    for i in back:
+        j = i + 1
+        while ((p[j % n] - p[i]) * np.conj(ahead[i])).real <= 0:
+            keep[j % n] = False
+            j += 1
+    line = build(track.name, track.x[keep], track.y[keep], track.width_left[keep], track.width_right[keep],
+                 ds=track.ds, smooth_m=LINE_SMOOTH_M)
+    return replace(line, z=None if track.z is None else np.interp(
+        line.s / line.length, track.s[keep] / track.length, track.z[keep], period=1.0))
 
 
 def transfer_widths(target: Track, source: Track, max_gap_m: float = 3.0,
