@@ -27,7 +27,7 @@ estimate to a different circuit. Barcelona's car has now been driven at [all 22 
 | S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [11.5 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.5–2.0 and 0.5–2.5 points, including the uncertainty in the field car's downforce. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
-| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag, and most [read too low](docs/limits.md#s4-reads-drag-too-low). The field's is [0.98 m²](docs/straight-mode-drag.md) |
+| S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 0.60 m² wide, because battery use trades off against drag, and most [read too low](docs/limits.md#s4-reads-drag-too-low). The field's is [0.98 m²](docs/straight-mode-drag.md), and teams that share an engine differ by [up to 0.05](docs/team-drag.md) |
 | S5 | Fuel and acceleration | Built | 0.976 kg per typical green lap; fuel interval covers 280 of 299 audit laps |
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
@@ -62,7 +62,9 @@ carries over and its downforce doesn't: corners over 160 km/h need about 3.7 m²
 when a car's battery is switched off or at the FIA's limit, where its power is known, and 20 circuits together give
 0.97 m² ([how](docs/straight-mode-drag.md)). Laps can't give the engine's power, and every 10 kW moves the answer by
 0.026 m².
-Each car's own drag isn't resolved. At Barcelona full-throttle acceleration falls from 7.4 to 2.3 m/s² between 250 and
+The same moments tell teams that share an engine apart, to about ±0.016 m² over the season. McLaren's car has 0.05 m² more
+than Alpine's, and Ferrari's has less than the two teams it supplies ([how](docs/team-drag.md)).
+Each car's drag by itself isn't resolved. At Barcelona full-throttle acceleration falls from 7.4 to 2.3 m/s² between 250 and
 295 km/h as teams cut deployment, and that trades off against drag one for one. Linking the battery from lap to lap,
 bounding drag above the MGU-K's 345 km/h cutoff and comparing cars with the same engine were each tried. The per-car
 estimates that came out [read too low](docs/limits.md#s4-reads-drag-too-low), and teammates' disagree more than those of
@@ -225,6 +227,7 @@ heavy braking changes recovery opportunities, and multiple straights test how a 
 with relative drag across comparable setups. In the same-engine benchmark, a true 5% drag difference was
 detected 48% of the time after 15 simulated circuits and 80% after about 40, assuming relative drag stayed
 fixed. [Same-engine benchmark](docs/limits.md#drag-against-same-engine-cars-measured-not-resolved-at-barcelona)
+Reading cars only where the battery's power is known has since told them apart: [team drag](docs/team-drag.md).
 
 The quadratic drag law gives force as ½ × air density × airspeed² × drag area. The current lap model uses
 ground speed as a proxy for airspeed and a fixed drag area within each aero mode. This assumes still air and

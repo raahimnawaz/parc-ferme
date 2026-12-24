@@ -43,6 +43,8 @@ two states. The right drag puts the most there. A wrong one leaves them at odd p
   No session reads below 0.89.
 - **Barcelona gives 0.98 m² over all race laps**, tow included, and 1.00 in clear air. Qualifying gives 1.02. Only laps the
   backtests train on are read.
+- **Clean air gives about 0.03 m² more.** A car 3 s behind another still saves some drag. In the 27 sessions with enough running
+  more than 10 s behind, that running reads 0.026 ± 0.006 higher ([tow by distance](team-drag.md#how-its-read)).
 - **Simulated cars** with 0.65, 0.80 and 0.98 m² are read back within 0.01.
 
 [Every session](straight-mode-drag.csv).
@@ -67,7 +69,8 @@ engine would have to make about 330 kW (40%), and for 0.65 m² about 280 kW (34%
 - **Drag with the wings closed.** It is set to 1.28 m², which keeps the default car's gap of 0.30 m². The moment the wings open
   only shows the gap is between 0.2 and 0.5. It matters to the battery's energy: with 0.1 m² less, a race lap spends 0.2 MJ
   less and falls 0.3 MJ less short of paying for it.
-- **Each car's own drag.** S4's estimates [read too low](limits.md#s4-reads-drag-too-low).
+- **Each car's own drag.** S4's estimates [read too low](limits.md#s4-reads-drag-too-low). Teams that share an engine are
+  [told apart](team-drag.md), but only against each other.
 - **Spielberg.** It's left out until S9's next test there has been written.
 
 ## What it changes

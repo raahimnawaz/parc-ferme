@@ -15,6 +15,7 @@ session 11307) unless stated, and estimates are marked as such.
    radius cancels). For drag the closest pair is two teammates, who share the car, engine and fuel, so their
    disagreement measures the estimator's noise. Cars that share an engine can use different fuel, so even engine
    power may not cancel, and battery use doesn't: comparing their drag resolved nothing at Barcelona (S4 below).
+   Comparing them only where the battery's power is known, over 20 circuits, [does](team-drag.md).
 4. **Bench before page.** A parameter goes on the page only if the test bench recovers it and its stated interval
    covers the true value at the stated rate, with the confounders below switched on: deployment strategies,
    clipping, lift-and-coast, fuel, tyre wear, track evolution, traffic.
@@ -36,7 +37,7 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 | Wanted | Confounded with | What separates it | What is reported |
 |---|---|---|---|
 | Tyre grip vs downforce (S3) | Each other | Speed dependence: slow corners mostly tyre grip, fast corners grip × downforce | Grip in slow and fast corners, about 1% (done). The split only where its interval excludes zero (Audi at Barcelona) |
-| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h, terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
+| Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h, terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). Over 20 circuits, teams with the same engine are [told apart](team-drag.md) where the battery's power is known. A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
 | Deployment (S4) | Drag | As above | Where each team deploys, harvests and clips, per straight. Total energy as an interval |
 | Fuel effect (S5) | Track evolution | Nothing in the data: both follow race lap for every car | Fixed from physics, labelled a model estimate. What's left of the race-lap trend is track evolution |
 | Tyre degradation (S6) | Fuel and evolution within a stint, where tyre age and race lap rise together | Pit stops reset tyre age while race lap keeps rising; cars on the same compound at different points of the race | Performance loss per compound per team, net of the physics fuel effect. Thermal and wear are not separated (no temperatures), so it is one curve |
@@ -45,10 +46,12 @@ wheel speeds, ride heights, loads, brake pressure or battery state.
 Bull Ford: Red Bull Racing, Racing Bulls. Honda: Aston Martin. Audi: Audi. Customers receive the same power-unit
 specification, so comparing drag within a family cancels the engine power if the fuel is the same too. Suppliers can
 differ within a family, so equal power is an assumption, carried as an interval. Even granted, it doesn't make
-relative drag measurable: at Barcelona the engine was about a sixth of each car's drag uncertainty, and most of the
+relative drag measurable from S4's windows: at Barcelona the engine was about a sixth of each car's drag uncertainty, and most of the
 rest is its battery use, set by team strategy and driver, which differs from car to car and doesn't cancel
 (measured, S4 below). Teammates show it: same car, engine and fuel, and their estimates still disagree by more
-than teams sharing an engine do. Across families, drag and engine power can't be told apart from speed traces.
+than teams sharing an engine do. Reading cars only while the battery is off or at its limit leaves
+that out and does [tell teams with the same engine apart](team-drag.md). Across families, drag and engine power can't be
+told apart from speed traces.
 
 **Evidence at Barcelona.**
 
@@ -481,6 +484,10 @@ circuit give the Detection Line, which would settle the Overtake question per ru
 
 ### Drag against same-engine cars (measured: not resolved at Barcelona)
 
+**Since resolved over 20 circuits, another way.** What follows is S4's attempt, which has to guess how each car uses its
+battery. Read only where the battery's power is known, teams that share an engine are [told apart](team-drag.md) to about
+±0.016 m².
+
 Two cars with the same engine, at the same point of a straight, satisfy
 
     m_A a_A v - m_B a_B v = eta (P_e,A - P_e,B) - rho/2 (CdA_A - CdA_B) v^3 + small terms
@@ -516,7 +523,7 @@ intervals, the chi-square gives p = 0.03 ("interval only"), but that error is sm
 show, and the teammate test above, which assumes only that teammates share a car, finds nothing. The midpoints
 mostly encode where each car's ceiling binds: they correlate with the car's 95th-percentile window exit
 speed at ρ = −0.75 (its interval's top end at −0.82), and not with how often it ran in a tow (ρ = −0.02).
-At one circuit this route is closed, and pooling circuits doesn't reopen it: even if each team's relative
+At one circuit this route is closed, and pooling S4's estimates over circuits doesn't reopen it: even if each team's relative
 drag held across circuits (changing wing levels break that), a 5% difference would be found 48% of the time
 after 15 circuits and 80% only after about 40, more than a season (simulated on the same layout).
 
