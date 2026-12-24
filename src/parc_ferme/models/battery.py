@@ -67,15 +67,15 @@ def segments(samples, ref, straight_windows, car, duration):
 
 
 @njit(cache=True)
-def shaft_bounds(parts, area_low, area_high, ice_kw, eta, allowance, aero_fraction):
-    """Shaft MJ drawn (positive) in each segment over the candidate drag range."""
+def shaft_bounds(parts, area_low, area_high, ice_kw, eta, allowance, tow_fraction, aero_fraction):
+    """Shaft MJ drawn (positive) in each segment over the candidate drag range. Any lap may have had a strong tow."""
     low = np.empty(len(parts))
     high = np.empty(len(parts))
     for i in range(len(parts)):
         dt, phase, base, aero, deploy, harvest, _ = parts[i]
         kmin, kmax = -harvest, deploy
         if phase == STRAIGHT:
-            kmin = min(deploy, max(-harvest, (base+aero*area_low*(1-aero_fraction)-allowance)/eta - ice_kw))
+            kmin = min(deploy, max(-harvest, (base+aero*area_low*(1-tow_fraction)-allowance)/eta - ice_kw))
             kmax = min(deploy, max(-harvest, (base+aero*area_high*(1+aero_fraction)+allowance)/eta - ice_kw))
         low[i], high[i] = kmin*dt/1000, kmax*dt/1000
     return low, high
@@ -111,16 +111,16 @@ def path(kmin, kmax, regen_eff, capacity):
     return recovered, soc
 
 
-def trajectory(parts, cda, ice, eta, regen, capacity, allowance, fraction):
-    low, high = shaft_bounds(parts, cda, cda, ice, eta, allowance, fraction)
+def trajectory(parts, cda, ice, eta, regen, capacity, *loose):
+    low, high = shaft_bounds(parts, cda, cda, ice, eta, *loose)
     return path(low, high, regen, capacity)
 
 
 def constants(car):
-    from .energy_fit import AERO_FRACTION, WHEEL_ALLOWANCE_KW
+    from .energy_fit import AERO_FRACTION, TOW_FRACTION, WHEEL_ALLOWANCE_KW
 
     return (car.ice_w/1000, car.driveline_eff, car.regen_eff, car.rules["power_unit"]["energy_store_mj"],
-            WHEEL_ALLOWANCE_KW, AERO_FRACTION)
+            WHEEL_ALLOWANCE_KW, TOW_FRACTION, AERO_FRACTION)
 
 
 def recharge_limit(car):
@@ -155,11 +155,11 @@ def block_path(low, high, regen, capacity, budget, ends):
 
 
 def linked_ledger(laps, cda, car):
-    ice, eta, regen, capacity, allowance, frac = constants(car)
+    ice, eta, regen, capacity, *loose = constants(car)
     budget = recharge_limit(car)
     records = []
     for ids, parts, ends in blocks(laps, True):
-        low, high = shaft_bounds(parts, cda, cda, ice, eta, allowance, frac)
+        low, high = shaft_bounds(parts, cda, cda, ice, eta, *loose)
         witness = block_path(low, high, regen, capacity, budget, ends)
         for lap, start, end in zip(ids, np.r_[0, ends[:-1]], ends, strict=True):
             row = dict(lap=int(lap), first_lap=int(ids[0]), last_lap=int(ids[-1]), feasible=witness is not None)
@@ -179,10 +179,10 @@ def drag_range(laps, low, high, car, linked=False):
     groups = list(blocks(laps if isinstance(laps, dict) else dict(enumerate(laps)), linked))
 
     def feasible(area):
-        ice, eta, regen, capacity, allowance, frac = args
+        ice, eta, regen, capacity, *loose = args
         count = 0
         for ids, parts, ends in groups:
-            lower, upper = shaft_bounds(parts, area, area, ice, eta, allowance, frac)
+            lower, upper = shaft_bounds(parts, area, area, ice, eta, *loose)
             if block_path(lower, upper, regen, capacity, limit, ends) is not None:
                 count += len(ids)
         return count >= .95 * len(laps)
@@ -206,8 +206,8 @@ def ledger(laps, cda, car):
         passed = 0 <= harvest <= recharge_limit(car) + 1e-9
         row = dict(lap=lap, feasible=passed, duration_s=parts[:, 0].sum(), cda_m2=cda)
         if passed:
-            ice, eta, regen, capacity, allowance, frac = constants(car)
-            low, high = shaft_bounds(parts, cda, cda, ice, eta, allowance, frac)
+            ice, eta, regen, capacity, *loose = constants(car)
+            low, high = shaft_bounds(parts, cda, cda, ice, eta, *loose)
             budget = recharge_limit(car)
             for code, name in ((None, "total"), (STRAIGHT, "straight"), (COAST, "lift_coast"), (BRAKING, "braking")):
                 sel = np.ones(len(parts), bool) if code is None else parts[:, 1] == code
@@ -272,11 +272,11 @@ def flow_optimum(low, high, weight_d, weight_h, regen, capacity, budget, ends=No
 
 def zone_power_ranges(laps, low_area, high_area, car, linked=False):
     """Outer bounds on each zone's time-weighted training mean after enforcing the lap balance."""
-    ice, eta, regen, capacity, allowance, frac = constants(car)
+    ice, eta, regen, capacity, *loose = constants(car)
     budget = recharge_limit(car)
     totals = {}
     for _, parts, ends in blocks(laps, linked):
-        low, high = shaft_bounds(parts, low_area, high_area, ice, eta, allowance, frac)
+        low, high = shaft_bounds(parts, low_area, high_area, ice, eta, *loose)
         for zone in np.unique(parts[:, 6]):
             if zone < 0:
                 continue

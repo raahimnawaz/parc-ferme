@@ -68,10 +68,11 @@ def test_lift_brake_unknown_and_straight_segments_partition_entire_lap():
 
 
 def test_drag_endpoint_rejected_by_long_unbroken_deployment():
-    # At high drag even the least required power drains more than 4 MJ in 20 s.
+    # At high drag even the least required power drains more than 4 MJ in 20 s. With a tow cutting it by 40%, the
+    # most drag that 4 MJ can hold is 1.0 m². The range is rounded out by one grid cell.
     parts = np.array([[20., bat.STRAIGHT, 470., 250., 350., 350., 1.]])
     low, high = bat.drag_range([parts], .1, 1.5, Car())
-    assert low == .1 and .5 < high < 1.5
+    assert low == .1 and 1. <= high < 1.05
 
 
 def test_charge_continuity_excludes_unsustainable_drag_and_breaks_at_missing_laps():

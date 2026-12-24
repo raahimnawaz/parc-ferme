@@ -15,6 +15,9 @@ from .energy import held_out
 # endpoint error in kW, and fractional aero-work difference from still air (wind / tow).
 WHEEL_ALLOWANCE_KW = 50.
 AERO_FRACTION = 0.15
+# Close behind another car, on the laps that may have Overtake, a tow takes off more: up to about 40% on the training
+# laps of Barcelona 2026, against the same car's laps in clear air.
+TOW_FRACTION = 0.4
 
 
 def profile(rows, car, battery_laps=None, linked=False):
@@ -22,8 +25,9 @@ def profile(rows, car, battery_laps=None, linked=False):
     eta = car.driveline_eff
     ice, limit = car.ice_w / 1000, car.mguk_w / 1000
     a, b = rows.drag_kw_per_m2, rows.base_kw
+    tow = np.where(rows.overtake, TOW_FRACTION, AERO_FRACTION)
     lo = (eta * (ice - limit) - WHEEL_ALLOWANCE_KW - b) / (a * (1 + AERO_FRACTION))
-    hi = (eta * (ice + rows.cap_kw) + WHEEL_ALLOWANCE_KW - b) / (a * (1 - AERO_FRACTION))
+    hi = (eta * (ice + rows.cap_kw) + WHEEL_ALLOWANCE_KW - b) / (a * (1 - tow))
     # Enforce the most informative windows within each lap, trim isolated inconsistent laps.
     low = max(0., lo.groupby(rows.lap).max().quantile(.95))
     high = hi.groupby(rows.lap).min().quantile(.05)
@@ -38,7 +42,7 @@ def profile(rows, car, battery_laps=None, linked=False):
     cda = (low + high) / 2
     latent = rows.copy()
     latent["electric_kw"] = ((b + a*cda) / eta - ice).clip(-limit, rows.cap_kw)
-    latent["low_kw"] = ((b + a*low*(1-AERO_FRACTION) - WHEEL_ALLOWANCE_KW) / eta - ice).clip(-limit, rows.cap_kw)
+    latent["low_kw"] = ((b + a*low*(1-tow) - WHEEL_ALLOWANCE_KW) / eta - ice).clip(-limit, rows.cap_kw)
     latent["high_kw"] = ((b + a*high*(1+AERO_FRACTION) + WHEEL_ALLOWANCE_KW) / eta - ice).clip(-limit, rows.cap_kw)
     quantities = []
     for zone, group in latent.groupby("zone"):

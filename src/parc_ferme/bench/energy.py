@@ -120,7 +120,9 @@ def experiment(seed, strategy, paired=False, ice_level=None, gaps=True):
         recovered = 0.
         for zone, ref in enumerate(refs):
             wind = winds[zone] + rng.normal(0, .8)
-            tow = 1 - rng.uniform(.04, .16)*(rng.random() < .30)
+            # In the tow of a car close ahead on every straight, up to 40% off as in the race. Otherwise now and then.
+            u, chance = rng.random(2)
+            tow = 1 - (.04 + .36*u**2 if close[j] else (.04 + .12*u)*(chance < .30))
             lift = rng.uniform(8, 10.3)
             mode = rng.integers(4) if strategy == "switching" else STRATEGIES.index(strategy)
             v, s, energy, soc, recovered = drive_sector(

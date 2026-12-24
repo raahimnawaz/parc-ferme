@@ -143,8 +143,21 @@ def test_prediction_gives_each_window_its_own_limit():
     assert speed[1] > speed[0] + 3
 
 
+def test_a_lap_close_behind_a_car_may_run_in_a_strong_tow():
+    """The same speeds allow more drag, and less battery power, if another car's tow may have cut the drag."""
+    from parc_ferme.models.energy_fit import AERO_FRACTION, TOW_FRACTION, profile
+
+    laps = pd.DataFrame(dict(lap=np.arange(1, 11), start_s=0., end_s=1.6, drag_kw_per_m2=500., cap_kw=300.))
+    rows = pd.concat([laps.assign(zone="pulling", base_kw=250.), laps.assign(zone="slowing", base_kw=-200.)],
+                     ignore_index=True)
+    alone, behind = ({r["zone"]: r for r in profile(rows.assign(overtake=on), Car())[2]} for on in (False, True))
+    assert behind["all"]["high"] / alone["all"]["high"] == pytest.approx((1 - AERO_FRACTION) / (1 - TOW_FRACTION))
+    assert behind["all"]["low"] == alone["all"]["low"]
+    assert behind["pulling"]["low"] < alone["pulling"]["low"] - 40
+
+
 def test_drag_reads_low_when_close_laps_are_taken_as_normal():
-    """Cars within a second of the next may use Overtake. Both fits below see the same laps."""
+    """Cars within a second of the next may use Overtake and run in its tow. Both fits below see the same laps."""
     from parc_ferme.bench.energy import STRATEGIES, experiment
 
     def held(gaps):
