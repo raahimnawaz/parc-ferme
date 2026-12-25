@@ -26,7 +26,9 @@ class Session:
         return self._tables[name]
 
     def __getattr__(self, name: str) -> pd.DataFrame:
-        if name.startswith("_") or not (self.dir / f"{name}.parquet").exists():
+        """A stored table by its name. Python also asks here for `location` or `pit` when repairing it raised an
+        AttributeError, and the feed's own table must not pass for the repaired one."""
+        if name.startswith("_") or hasattr(type(self), name):
             raise AttributeError(name)
         return self.table(name)
 
