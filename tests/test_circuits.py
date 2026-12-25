@@ -141,6 +141,27 @@ def test_one_car_is_found_again_from_every_circuit_but_the_one_it_is_scored_on(f
     assert found[["left_out", "all"]].to_numpy().max() < 0.2
 
 
+def test_one_circuit_has_no_others_to_fit_a_car_to(field, tmp_path):
+    """`circuits OUT 4 Monza` in a new folder."""
+    m, windows = field.model, field.model.corner_fraction
+    target = grip.sim_corner_minima(m.line, field.car, m.zones, windows)
+    saved = (m, windows, target, {"frozen": field.car})
+    (tmp_path / "Monza-road-0.pkl").write_bytes(pickle.dumps(saved))
+    found = bench.shared(tmp_path, "road", 0)
+    assert found.empty and list(found) == ["circuit", "case", "seed", "mu", "cla", "left_out", "all"]
+
+
+def test_a_run_of_one_circuit_keeps_the_others_rows(tmp_path):
+    def rows(value, *circuits):
+        return pd.DataFrame({"circuit": circuits, "asked_m2": value})
+
+    path = tmp_path / "asked.csv"
+    assert len(bench.keep(rows(1.0, "Monza", "Suzuka"), path, list(bench.SESSIONS))) == 2
+    merged = bench.keep(rows(np.inf, "Monza"), path, ["Monza"])
+    assert dict(zip(merged.circuit, merged.asked_m2, strict=True)) == {"Suzuka": 1.0, "Monza": np.inf}
+    pd.testing.assert_frame_equal(pd.read_csv(path), merged)
+
+
 def test_the_slices_show_where_in_the_corner_a_wrong_car_is_wrong(field, tmp_path, monkeypatch):
     """The field's own car matches in every slice. One that puts down half the power matches at the apex and is slow
     out of the corner."""

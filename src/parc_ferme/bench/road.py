@@ -123,11 +123,13 @@ if __name__ == "__main__":
     rows.to_csv(saved, index=False)
     table = scores(rows)
     print(table.groupby(level=0).agg(["mean", "std"]).round(2).to_string())
-    print("draws better than now\n", table.lt(table.now, axis=0).groupby(level=0).sum().to_string())
+    if "now" in table:
+        print("draws better than now\n", table.lt(table.now, axis=0).groupby(level=0).sum().to_string())
     error = rows.assign(e=rows.predicted_kph - rows.observed_kph)[rows.split.eq("driver")]
     print(error.groupby(["corner", "case"]).e.mean().unstack()[list(table)].round(1).to_string())
     after = scores(rows, "exit_kph", "exit_observed_kph").groupby(level=0).mean()
     print(f"{AFTER_M:.0f} m past the apex\n", after.round(2).to_string())
     lap = rows.groupby("case")[["mu", "cla", "line_m", "lap_s", "spent_mj", "recovered_mj"]].mean()
     print(lap.loc[list(table)].round(2).to_string())
-    print("passes the rule:", verdict(table).to_dict())
+    if "now" in table:
+        print("passes the rule:", verdict(table).to_dict())

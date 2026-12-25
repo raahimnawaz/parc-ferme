@@ -195,6 +195,9 @@ def shared(out: Path, case, seed):
     others (`mu`, `cla`), `all` its miss with the car fitted to every one."""
     paths = {n: out / f"{n}-{case}-{seed}.pkl" for n in SESSIONS}
     visits = {n: pickle.loads(path.read_bytes()) for n, path in paths.items() if path.exists()}
+    columns = ["circuit", "case", "seed", "mu", "cla", "left_out", "all"]
+    if len(visits) < 2:  # no others to fit a car to
+        return pd.DataFrame(columns=columns, dtype=float)
 
     def errors(p, names):
         off = []
@@ -212,7 +215,7 @@ def shared(out: Path, case, seed):
         others = fit([k for k in visits if k != n], best)
         rows.append((n, case, seed, *np.exp(others), np.linalg.norm(errors(others, [n])),
                      np.linalg.norm(errors(best, [n]))))
-    return pd.DataFrame(rows, columns=["circuit", "case", "seed", "mu", "cla", "left_out", "all"])
+    return pd.DataFrame(rows, columns=columns)
 
 
 def slice_corners(circuit, case, out: Path):
@@ -268,6 +271,15 @@ def both_starts(circuit, out: Path):
             rows.append({"circuit": circuit, "seed": seed, "case": case,
                          "default_s": simulate(m.line, car, m.zones).lap_time, "measured_s": measured_s})
     return pd.DataFrame(rows)
+
+
+def keep(new, saved: Path, circuits):
+    """`new` rows with the saved ones of the circuits that weren't run again, as `bench.road` keeps its cases."""
+    if saved.exists():
+        old = pd.read_csv(saved)
+        new = pd.concat([old[~old.circuit.isin(circuits)], new], ignore_index=True)
+    new.to_csv(saved, index=False)
+    return new
 
 
 def corners(rows, sliced, asked):
@@ -354,18 +366,19 @@ if __name__ == "__main__":
         asks = [(n, case, out) for case in ("road", "quali_road") for n in circuits]
         asked = pd.concat(pool.map(downforce_asked, *zip(*asks, strict=True)), ignore_index=True)
         starts = pd.concat(pool.map(both_starts, circuits, [out] * len(circuits)), ignore_index=True)
-    rows = pd.concat(found, ignore_index=True)
-    rows.to_csv(out / "circuits.csv", index=False)
-    one.to_csv(out / "shared.csv", index=False)
-    sliced.to_csv(out / "slices.csv", index=False)
+    rows = keep(pd.concat(found, ignore_index=True), out / "circuits.csv", circuits)
+    sliced = keep(sliced, out / "slices.csv", circuits)
+    asked = keep(asked, out / "asked.csv", circuits)
+    starts = keep(starts, out / "starts.csv", circuits)
+    one.to_csv(out / "shared.csv", index=False)  # already fitted to every circuit saved in `out`
     corners(rows, sliced, asked).round(1).to_csv(out / "corners.csv")
-    asked.to_csv(out / "asked.csv", index=False)
-    starts.to_csv(out / "starts.csv", index=False)
     table = summary(rows)
     print(table.round(2).to_string())
     print(verdicts(misses(rows)).to_string(index=False))
     lap = starts.groupby(["case", "circuit"])[["default_s", "measured_s"]].mean()
-    print("circuits where the finished start is faster", (lap.loc["settled"] < lap.loc["road"]).sum().to_dict())
-    for case in [c for c in CASES if c != "whole"]:
+    print("circuits where the finished start is faster", (lap.loc["settled"] < lap.loc["road"]).sum().to_dict(),
+          "of", lap.loc["road"].count().to_dict())
+    ran = table.index.get_level_values("case").value_counts()
+    for case in [c for c in CASES if c != "whole" and ran.get(c, 0) > 2]:
         print(case, "grip rises with softer tyres: {:.2f}, chance passes {:.2f}".format(*tyres(table, case)))
     print(one.groupby(["case", "circuit"])[["mu", "cla", "left_out", "all"]].mean().round(2).to_string())
