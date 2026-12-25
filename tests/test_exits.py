@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from parc_ferme.bench import exits, road
+from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
 from parc_ferme.models.driving import Driving
 from parc_ferme.sim.pedal import Pedal
@@ -33,6 +34,18 @@ def test_exit_speeds_are_read_100_m_past_the_apex_across_the_timing_line():
     found = road.exit_speeds(model, seen, {7: 0.95}, reference).iloc[0]
     assert (found.corner, found.split) == (7, "driver")
     assert found.exit_kph == pytest.approx(150) and found.exit_observed_kph == pytest.approx(3.6 * 41)
+
+
+def test_the_models_speed_is_read_off_the_right_road_where_a_lap_crosses_itself(eight):
+    """At Suzuka the back straight crosses the exit of T9, where cars are 100 km/h slower."""
+    line = T.line_from_offsets(eight, np.full(len(eight.s), 1.5), "line")
+    model = SimpleNamespace(line=line, zones=np.zeros(len(line.s), bool), driven=lambda car: {})
+    lap, kph = road.model_lap(SimpleNamespace(model=model), CAR, eight)
+    crossing = np.hypot(eight.x, eight.y) < 10
+    own = np.interp(eight.s / eight.length, np.r_[lap.trace.s, line.length] / line.length,
+                    np.r_[lap.trace.v_kph, lap.trace.v_kph.iloc[0]])
+    assert crossing.sum() == 20 and np.ptp(own[crossing]) > 15
+    np.testing.assert_allclose(kph[crossing], own[crossing], atol=3)
 
 
 def test_a_case_must_win_both_holdouts_on_average_and_in_six_draws():

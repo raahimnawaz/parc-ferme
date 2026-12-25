@@ -71,6 +71,14 @@ def test_the_battery_share_wraps_at_the_timing_line(road):
     assert drive.shares(ref, np.array([0.0, 0.05, 0.95]) * ref.length) == pytest.approx([0.4, 0.3, 0.5])
 
 
+def test_battery_use_is_read_off_the_right_road_where_a_lap_crosses_itself(eight):
+    """The first pass over the crossing uses 0.9 of the limit, the second 0.1."""
+    drive = replace(DRIVING, share=0.5 + 0.4 * np.sin(2 * np.pi * AT))
+    line = T.line_from_offsets(eight, np.full(len(eight.s), 1.5), "line")
+    found = drive.on(line, eight, CAR)["loads"].deploy_map
+    np.testing.assert_allclose(found, drive.shares(eight, line.s * eight.length / line.length), atol=0.05)
+
+
 def test_the_search_times_the_lap_that_is_driven(road):
     ref, zones = road
     a = 2.0 * np.sin(4 * np.pi * ref.s / ref.length)

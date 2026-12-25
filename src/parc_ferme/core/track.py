@@ -317,6 +317,20 @@ def _index(track: Track, s: float) -> int:
     return int(round(s / track.ds)) % len(track.s)
 
 
+def nearest(path, lap, k: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """Distances from each point of `lap` to the `k` nearest of `path`, and which they are, leaving out road that heads
+    more than 90 degrees away: Suzuka crosses itself. Both are closed and run the same way. Headings span 5 points
+    either side, because Spielberg's line runs back over itself for 2 m."""
+    gap, i = cKDTree(path).query(lap, k=np.arange(1, k + 1))
+    way, going = (np.roll(p, -5, axis=0) - np.roll(p, 5, axis=0) for p in (path, lap))
+    for n in np.flatnonzero((np.einsum("nd,nkd->nk", going, way[i]) < 0).any(axis=1)):
+        same = np.flatnonzero(way @ going[n] > 0)
+        d = np.hypot(*(path[same] - lap[n]).T)
+        first = np.argsort(d)[:k]
+        gap[n], i[n] = d[first], same[first]
+    return gap, i
+
+
 @dataclass(frozen=True)
 class Registration:
     """Rigid map from timing-feed coordinates (decimetres) to track metres: p_track = R @ (p_feed / 10) + t."""
@@ -337,10 +351,12 @@ class Registration:
         p = (np.c_[x, y] - self.translation) @ self.rotation * FEED_UNITS_PER_M
         return p[:, 0], p[:, 1]
 
-    def project(self, track: Track, x_feed, y_feed, feed: bool = False):
-        """Centreline s and signed lateral offset (left positive) of each point."""
+    def project(self, track: Track, x_feed, y_feed, feed: bool = False, lap: bool = False):
+        """Centreline s and signed lateral offset (left positive) of each point. With `lap` the points are a whole lap
+        in order, and each is placed on road going its way (`nearest`)."""
         x, y = self.to_track(x_feed, y_feed) if feed else (np.asarray(x_feed, float), np.asarray(y_feed, float))
-        _, i = cKDTree(np.c_[track.x, track.y]).query(np.c_[x, y])
+        path, points = np.c_[track.x, track.y], np.c_[x, y]
+        i = nearest(path, points)[1][:, 0] if lap else cKDTree(path).query(points)[1]
         nx, ny = track.normals()
         tx, ty = ny[i], -nx[i]
         along = (x - track.x[i]) * tx + (y - track.y[i]) * ty

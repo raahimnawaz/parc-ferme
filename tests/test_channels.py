@@ -1,7 +1,10 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from parc_ferme.core import track as T
 from parc_ferme.core.car import Car
 from parc_ferme.debrief import channels
 
@@ -60,6 +63,14 @@ def test_zone_spans_keep_a_zone_across_the_line_whole():
     mask = np.array([1, 1, 0, 0, 1, 1, 0, 0, 0, 1], bool)
     assert channels.zone_spans(mask, frac) == [[0.4, 0.5], [0.9, 0.1]]
     assert channels.zone_spans(np.ones(10, bool), frac) == [[0.0, 1.0]]
+
+
+def test_a_simulated_lap_that_crosses_itself_stays_in_order(eight):
+    line = T.line_from_offsets(eight, np.full(len(eight.s), 1.5), "line")
+    model = SimpleNamespace(reference=eight, line=line, zones=np.zeros(len(line.s), bool))
+    sim = channels.team_sims(model, [{"team": "One", "mech_pct": 0.0, "downforce_pct": 0.0}], FIELD, eight.length)
+    t = np.array(sim["One"]["ch"]["t"]) / 1000
+    assert t[0] == 0 and 0 < np.diff(t).min() and np.diff(t).max() < 0.5  # points are 10 m apart
 
 
 def test_team_sims_sit_on_the_distance_axis(bench_session):

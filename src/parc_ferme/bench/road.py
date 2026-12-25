@@ -55,7 +55,7 @@ def model_lap(fit, car, reference):
     model = fit.model
     lap = simulate(model.line, car, model.zones, **model.driven(car))
     trace = lap.trace.sort_values("s")
-    s, _ = Registration.identity().project(model.line, reference.x, reference.y)
+    s, _ = Registration.identity().project(model.line, reference.x, reference.y, lap=True)
     return lap, np.interp(s, trace.s, trace.v_kph, period=model.line.length)
 
 

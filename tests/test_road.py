@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.spatial import cKDTree
 
@@ -167,6 +168,16 @@ def test_a_road_too_narrow_for_the_car_is_driven_down_its_middle():
     t = replace(oval(), width_left=np.full(len(oval().s), 3.0), width_right=np.full(len(oval().s), -1.0))
     for bound in T.offset_bounds(t, 1.9):
         np.testing.assert_allclose(bound, 2.0)
+
+
+def test_a_road_that_crosses_itself_is_surveyed_pass_by_pass(roads, eight):
+    """The first pass over the crossing is on a road 13 m wide, the second on one of 9 m."""
+    width = 11 + 2 * np.sin(2 * np.pi * eight.s / eight.length)
+    _, x, y, w = T.resample_closed(eight.x, eight.y, 1200, width)
+    pd.DataFrame({"x_m": x, "y_m": y, "width_m": w}).to_csv(roads / "road_46.csv", index=False)
+    there = on_surveyed_road(eight, 46, ("road",))
+    np.testing.assert_allclose(there.width_left + there.width_right, width, atol=0.02)
+    np.testing.assert_allclose(there.width_left, width / 2, atol=0.05)
 
 
 @pytest.mark.parametrize("slope", [0.06, 0.30])

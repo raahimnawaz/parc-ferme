@@ -55,7 +55,7 @@ class Driving:
 
     def on(self, line, reference, car: Car) -> dict:
         """The same for a `line` over the reference track, which it is placed on by its nearest points."""
-        s, _ = Registration.identity().project(reference, line.x, line.y)
+        s, _ = Registration.identity().project(reference, line.x, line.y, lap=True)
         return self.options(car, self.shares(reference, s))
 
 
@@ -108,7 +108,7 @@ def measure(session, laps, surveyed=()) -> Driving:
     car = Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG,
               rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
     samples = placed_samples(session.car_data, session.location, laps, reference, max_location_gap_s=MAX_GAP_S)
-    at, _ = Registration.identity().project(line, reference.x, reference.y)
+    at, _ = Registration.identity().project(line, reference.x, reference.y, lap=True)
     wings = np.interp(at, line.s, model.zones.astype(float), period=line.length) > 0.5
     train = Drivetrain.team(GEARS, session.meta["date_start"])
     law = pedal.law(pedal.exits(session.car_data, session.laps.merge(laps[["driver_number", "lap_number"]])))

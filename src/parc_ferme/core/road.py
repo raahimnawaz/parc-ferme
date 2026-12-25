@@ -6,10 +6,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.spatial import cKDTree
 
 from ..paths import road_path
-from .track import Track, _window, periodic_smooth
+from .track import Track, _window, nearest, periodic_smooth
 
 MAX_GAP_M = 20.0  # a track point farther than this from the surveyed centreline is on another layout
 PARTS = ("road", "dips", "banking")
@@ -36,7 +35,7 @@ def on_surveyed_road(track: Track, circuit_key, parts=PARTS) -> Track:
     if missing := [p for p in parts if MEASURED[p] not in table]:
         raise ValueError(f"no {' or '.join(missing)} in the survey of circuit {circuit_key}")
     centre = table[["x_m", "y_m"]].to_numpy()
-    gap, i = cKDTree(centre).query(np.c_[track.x, track.y], k=2)
+    gap, i = nearest(centre, np.c_[track.x, track.y], k=2)
     if gap[:, 0].max() > MAX_GAP_M:
         raise ValueError(f"the track runs {gap[:, 0].max():.0f} m from the surveyed centreline")
     near = 1 / np.maximum(gap, 1e-6)

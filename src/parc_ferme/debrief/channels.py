@@ -11,9 +11,9 @@ from dataclasses import replace
 
 import numpy as np
 import pandas as pd
-from scipy.spatial import cKDTree
 
 from ..core.car import Car
+from ..core.track import nearest
 from ..sim.lapsim import simulate
 from ..telemetry import lasting
 
@@ -122,15 +122,14 @@ def team_sims(model, teams: list[dict], field_car: Car, length_m: float, dx: flo
     axis by position as the real cars are, so the corners line up."""
     xg = grid(length_m, dx)
     ref = model.reference
-    tree = cKDTree(np.c_[ref.x, ref.y])
     out = {}
     for r in teams:
         car = replace(field_car, mu=field_car.mu * np.exp(r["mech_pct"] / 100),
                       cla_corner=field_car.cla_corner * np.exp(r["downforce_pct"] / 100))
         lap = simulate(model.line, car, model.zones)
         tr = lap.trace
-        _, j = tree.query(np.c_[tr.x.to_numpy(), tr.y.to_numpy()])
-        f = np.unwrap(ref.s[j] * 2 * np.pi / ref.length) / (2 * np.pi)
+        _, j = nearest(np.c_[ref.x, ref.y], np.c_[tr.x, tr.y])
+        f = np.unwrap(ref.s[j[:, 0]] * 2 * np.pi / ref.length) / (2 * np.pi)
         f -= np.floor(f[0])
         x = np.clip(f, 0.0, 1.0) * length_m
         o = np.argsort(x, kind="stable")
