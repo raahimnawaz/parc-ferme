@@ -7,6 +7,7 @@ signed curvature and elevation.
 from dataclasses import dataclass, field, replace
 
 import numpy as np
+import pandas as pd
 from numba import njit
 from scipy import sparse
 from scipy.signal import savgol_filter
@@ -14,6 +15,8 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 
 FEED_UNITS_PER_M = 10.0
+N_BINS, POSITIONS_PER_BIN = 2400, 25  # along a `driven_line`
+END_M, PATH_SHARE = 60.0, 0.05        # how far off a lap may be and still be whole (`whole_laps`)
 
 
 def periodic_smooth(a: np.ndarray, w: int) -> np.ndarray:
@@ -395,38 +398,65 @@ def register(track: Track, x_feed, y_feed, iterations: int = 60) -> Registration
     return best
 
 
-def driven_line(name: str, location, windows, n_bins: int = 2400, ds: float = 2.0, smooth_m: float = 40.0,
+def _lap_paths(location, windows):
+    """For every lap in `windows`, the x, y and z [feed units] of its positions from its start to its end; None if
+    there are too few."""
+    by_driver = {d: g.sort_values("date") for d, g in location.groupby("driver_number")}
+    for w in windows.itertuples():
+        g = by_driver.get(w.driver_number)
+        if g is None:
+            yield None
+            continue
+        t = (g.date - w.date_start).dt.total_seconds().to_numpy()
+        inside = (t > 0) & (t < w.lap_time)
+        if inside.sum() < 100:
+            yield None
+            continue
+        tt = np.r_[0.0, t[inside], w.lap_time]
+        yield tuple(np.interp(tt, t, v.to_numpy(float)) for v in (g.x, g.y, g.z))
+
+
+def whole_laps(location, windows) -> pd.Series:
+    """Which laps in `windows` the position feed follows from the timing line to the timing line: they start and end
+    within END_M of where most do, and are as long as most to within PATH_SHARE. Laps with a stuck feed, or a start
+    that is off by a second, aren't."""
+    if windows.empty:
+        return pd.Series(False, windows.index)
+    paths = [np.full((2, 2), np.nan) if p is None else np.array(p[:2]) / FEED_UNITS_PER_M
+             for p in _lap_paths(location, windows)]
+    ends = np.array([p[:, [0, -1]].T for p in paths])
+    length = np.array([np.hypot(*np.diff(p, axis=1)).sum() for p in paths])
+    off = np.hypot(*(ends - np.nanmedian(ends, axis=(0, 1))).T).max(axis=0)
+    return pd.Series((off < END_M) & (np.abs(length / np.nanmedian(length) - 1) < PATH_SHARE), windows.index)
+
+
+def driven_line(name: str, location, windows, ds: float = 2.0, smooth_m: float = 40.0,
                 min_laps: int = 50) -> tuple[Track, dict]:
     """The line cars actually drove, from timing-feed positions: every lap in `windows` is cut at the timing
     line, parameterised by its own fraction of path length, and the median position and height taken per bin.
+    There are N_BINS of those, or as many as leaves POSITIONS_PER_BIN in each: with fewer, the median jumps back
+    and forth along the road.
 
     `location` has driver_number, date, x, y, z in feed units; `windows` has driver_number, date_start,
     lap_time. Returns the track (start at the timing line, elevation attached) and fit statistics.
     """
     xs, ys, zs, fs = [], [], [], []
-    by_driver = {d: g.sort_values("date") for d, g in location.groupby("driver_number")}
-    used = 0
-    for w in windows.itertuples():
-        g = by_driver.get(w.driver_number)
-        if g is None:
+    for path in _lap_paths(location, windows):
+        if path is None:
             continue
-        t = (g.date - w.date_start).dt.total_seconds().to_numpy()
-        inside = (t > 0) & (t < w.lap_time)
-        if inside.sum() < 100:
-            continue
-        tt = np.r_[0.0, t[inside], w.lap_time]
-        px = np.interp(tt, t, g.x.to_numpy(float))
-        py = np.interp(tt, t, g.y.to_numpy(float))
-        pz = np.interp(tt, t, g.z.to_numpy(float))
+        px, py, pz = path
         d = np.r_[0.0, np.cumsum(np.hypot(np.diff(px), np.diff(py)))]
+        if not d[-1]:  # a stuck feed
+            continue
         fs.append(d / d[-1])
         xs.append(px)
         ys.append(py)
         zs.append(pz)
-        used += 1
+    used = len(fs)
     if used < min_laps:
         raise ValueError(f"only {used} usable laps for the driven line")
     f, x, y, z = (np.concatenate(a) for a in (fs, xs, ys, zs))
+    n_bins = min(N_BINS, len(f) // POSITIONS_PER_BIN)
     b = np.minimum((f * n_bins).astype(int), n_bins - 1)
     order = np.argsort(b, kind="stable")
     groups = np.split(order, np.flatnonzero(np.diff(b[order])) + 1)

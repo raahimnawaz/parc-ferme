@@ -1,0 +1,85 @@
+"""Practice long runs, and a weekend's practice sessions read as one."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from parc_ferme import practice
+
+START = pd.Timestamp("2026-06-12 11:30", tz="UTC")
+
+
+def session(sets, start=START, stuck=()):
+    """A practice session from its sets of tyres: driver, first lap and the time of every lap [s]. The cars go round a
+    circle, but the positions of the laps in `stuck` (driver, lap) don't move."""
+    laps, stints, positions = [], [], []
+    for k, (driver, first, times) in enumerate(sets, 1):
+        for i, seconds in enumerate(times):
+            laps.append({"driver_number": driver, "lap_number": first + i, "lap_duration": seconds,
+                         "date_start": start + pd.Timedelta(seconds=100 * (first + i)), "duration_sector_1": 25.0,
+                         "duration_sector_2": 30.0, "duration_sector_3": 25.0, "i1_speed": 300, "i2_speed": 250,
+                         "st_speed": 320, "is_pit_out_lap": i == 0})
+            t = np.linspace(0, seconds, 200, endpoint=False)
+            angle = np.where((driver, first + i) in stuck, 1.0, 2 * np.pi * t / seconds)
+            positions.append(pd.DataFrame({"date": laps[-1]["date_start"] + pd.to_timedelta(t, unit="s"),
+                                           "driver_number": driver, "x": 7000 * np.cos(angle),
+                                           "y": 7000 * np.sin(angle), "z": 0}))
+        stints.append({"driver_number": driver, "stint_number": k, "lap_start": first,
+                       "lap_end": first + len(times) - 1, "compound": "MEDIUM", "tyre_age_at_start": 0})
+    drivers = sorted({driver for driver, *_ in sets})
+    return SimpleNamespace(
+        laps=pd.DataFrame(laps), stints=pd.DataFrame(stints), pit=pd.DataFrame(), race_control=pd.DataFrame(),
+        acronyms={d: f"D{d}" for d in drivers}, teams=dict.fromkeys(drivers, "one"), meta={"circuit_key": 15},
+        circuit="Barcelona", weather=pd.DataFrame({"date": [start], "air_temperature": [20.0]}),
+        car_data=pd.DataFrame({"date": [start], "driver_number": [drivers[0]], "speed": [100]}),
+        location=pd.concat(positions, ignore_index=True))
+
+
+def green(table):
+    return {(d, n) for d, n in zip(table.driver_number, table.lap_number, strict=True)
+            if table.green[(table.driver_number == d) & (table.lap_number == n)].item()}
+
+
+def test_the_first_and_last_lap_of_a_set_dont_count():
+    table = practice.long_runs(session([(44, 1, [80.0] * 10)]))
+    assert green(table) == {(44, n) for n in range(2, 10)}
+    assert set(table.driver) == {"D44"} and set(table.team) == {"one"}
+
+
+def test_a_run_needs_four_laps_without_a_break():
+    slow = [80.0, 80.0, 80.0, 120.0, 80.0, 80.0, 80.0, 80.0]  # the fourth lap is a cool-down lap
+    table = practice.long_runs(session([(44, 1, [80.0] * 6), (16, 1, [80.0] * 5), (63, 1, slow)]))
+    assert green(table) == {(44, n) for n in range(2, 6)}
+
+
+def test_a_run_far_off_the_sessions_pace_doesnt_count():
+    table = practice.long_runs(session([(44, 1, [80.0] * 12), (16, 1, [81.0] * 12), (63, 1, [90.0] * 8)]))
+    assert {d for d, _ in green(table)} == {44, 16}
+
+
+def test_a_lap_the_position_feed_lost_doesnt_count():
+    table = practice.long_runs(session([(44, 1, [80.0] * 10), (16, 1, [80.0] * 10)], stuck={(44, 5), (44, 6)}))
+    assert green(table) == {(16, n) for n in range(2, 10)} | {(44, n) for n in (2, 3, 4, 7, 8, 9)}
+
+
+def test_a_weekends_sessions_are_read_as_one(monkeypatch):
+    later = START + pd.Timedelta(days=1)
+    stored = {1: session([(44, 1, [80.0] * 6)]), 2: session([(44, 1, [80.0] * 3)], later),
+              3: session([(44, 1, [80.0] * 7)], later)}
+    monkeypatch.setattr(practice, "Session", stored.__getitem__)
+    weekend, table = practice.weekend((1, 2, 3))
+    first, third = {(44, n) for n in range(2, 6)}, {(44, 100 + n) for n in range(2, 7)}  # the second has no long run
+    assert green(table) == first | third
+    assert len(weekend.car_data) == len(weekend.weather) == 2 and len(weekend.location) == 13 * 200
+    assert weekend.meta == {"circuit_key": 15} and weekend.circuit == "Barcelona"
+    # `models.driving` matches the feed's own laps to the table's by driver and number.
+    both = weekend.laps.merge(table, on=["driver_number", "lap_number"], suffixes=("", "_table"))
+    assert len(both) == len(table) == 13 and (both.date_start == both.date_start_table).all()
+
+
+def test_a_weekend_without_long_runs_is_refused(monkeypatch):
+    monkeypatch.setattr(practice, "Session", {1: session([(44, 1, [80.0] * 3)])}.__getitem__)
+    with pytest.raises(ValueError, match="no long runs"):
+        practice.weekend((1,))
