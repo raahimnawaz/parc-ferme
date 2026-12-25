@@ -4,8 +4,8 @@
 #
 # length_m   one lap on the FIA's map
 # zones      where straight mode is allowed on a dry track, between two corners. The flaps may open `opens_m` past the
-#            first corner's marker, where the race field's median speed is `kph`, and the zone ends `closes_m` before
-#            the next corner's marker
+#            first corner's marker, where the race field's median speed is `kph` (the Hungaroring's from second practice:
+#            its race feed is broken), and the zone ends `closes_m` before the next corner's marker
 # width_m    width between the white lines, for circuits the centreline database doesn't cover
 # corners    number, x and y in timing-feed metres, where MultiViewer has no markers: the FIA's numbers, each moved to
 #            the tightest point of the driven line nearby
@@ -29,10 +29,10 @@ zones = [
 [4]  # Hungaroring
 length_m = 4381
 zones = [
-    {after = 14, before = 1, opens_m = 131, kph = 185, closes_m = 93},
-    {after = 1, before = 2, opens_m = 111, kph = 167, closes_m = 100},
-    {after = 3, before = 4, opens_m = 83, kph = 169, closes_m = 121},
-    {after = 11, before = 12, opens_m = 47, kph = 181, closes_m = 106},
+    {after = 14, before = 1, opens_m = 131, kph = 203, closes_m = 93},
+    {after = 1, before = 2, opens_m = 111, kph = 186, closes_m = 100},
+    {after = 3, before = 4, opens_m = 83, kph = 240, closes_m = 121},
+    {after = 11, before = 12, opens_m = 47, kph = 204, closes_m = 106},
 ]
 
 [14]  # Interlagos
