@@ -395,7 +395,8 @@ def report(sessions, out):
     table = table.assign(engine=table.index.map(ENGINES), teammates=teammates(evidence))
     alone = table.index[table.circuits == 0]  # nobody shares their engine
     table.loc[alone, ["drag", "low", "high"]] = np.nan
-    field = season_drag(fit(t, engines=False)[0], "team")
+    states = [fit(t[t.state == s], engines=False)[0] for s in ("off", "limit")]
+    field = season_drag(fit(t, engines=False)[0], "team", states)
     names, A, b, _ = pieces(evidence, "team")
     seen = A.diagonal(axis1=1, axis2=2) > 1
     bands = [f"{a:g}-{b:g} s" for a, b in zip(TOW_S, TOW_S[1:], strict=False)] + [f"over {TOW_S[-1]:g} s"]

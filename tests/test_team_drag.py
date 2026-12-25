@@ -160,6 +160,10 @@ def test_the_report_has_every_team_and_what_other_choices_give(tmp_path):
     assert sorted(tables["teams"].index) == TEAMS and tables["teams"].drag.dropna().index.tolist() == RIVALS
     assert set(tables["cases"]) == {"as read", "engine speed taken out", *team_drag.SUBSETS}
     assert np.allclose(tables["cases"]["as read"], tables["teams"].drag[RIVALS])
+    # Ranges on the whole field count what the two battery states disagree by, as the ones within an engine do.
+    teams, evidence = tables["teams"], fit(pd.concat([s["as read"] for s in sessions]), engines=False)[0]
+    narrow = season_drag(evidence, "team")
+    assert (teams.high_field - teams.low_field > narrow.high - narrow.low + 1e-4).all()
     assert list(tables["revs"].index) == list(team_drag.REVS) and len(found["power_share"]) == 2
     assert tables["circuits"].shape == (3, len(TEAMS)) and len(tables["tow"]) == len(team_drag.TOW_S)
 
