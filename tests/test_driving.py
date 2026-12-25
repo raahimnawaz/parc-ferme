@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from parc_ferme.core import track as T
-from parc_ferme.core.car import Car
+from parc_ferme.core.car import Car, G
 from parc_ferme.models import grip
 from parc_ferme.models.driving import BIN_M, MIN_SAMPLES, Driving, battery_kw, battery_map
 from parc_ferme.sim.drivetrain import Drivetrain, gear_at
@@ -43,9 +43,21 @@ def test_battery_power_is_read_back_from_the_acceleration_it_gave(share, wings):
                       CAR.ice_w, share * CAR.mguk_w, CAR.rho / 2, False, RearAxle().kernel(CAR), None, TRAIN,
                       gear_at(x, TRAIN)) for x in v]
     same = np.ones(3)
-    # The axle's load for tyre slip leaves the dip's share out, which is worth a kilowatt or two.
     found = battery_kw(v, a, k * same, grade * same, rise * same, [wings] * 3, CAR, TRAIN)
-    assert found == pytest.approx(350 * share, abs=4)
+    assert found == pytest.approx(350 * share, abs=0.1)
+
+
+def test_banking_takes_cornering_drag_off_the_tyres():
+    """Zandvoort's 0.32. Left out, the drag it saves passes for battery power."""
+    v, k, bank = np.array([45.0, 55.0]), 1 / 150, 0.32
+    cda, cla = (float(x) for x in CAR.aero(False))
+    a = [_drive_accel(x, True, CAR.mass, k, 0.0, cla + road_press(CAR.mass, k * bank, CAR.rho), cda, 3.0, 0.0, 0.0,
+                      CAR.ice_w, 0.4 * CAR.mguk_w, CAR.rho / 2, False, RearAxle().kernel(CAR), None, TRAIN,
+                      gear_at(x, TRAIN), lean=G * bank) for x in v]
+    flat = np.zeros(2)
+    for turn in (1, -1):  # a left turn and a right one, both banked inwards
+        found = battery_kw(v, a, turn * k + flat, flat, flat, [False] * 2, CAR, TRAIN, turn * bank + flat)
+        assert found == pytest.approx(140, abs=0.1)
 
 
 def test_battery_use_is_a_share_of_the_limit_at_the_speed_it_was_read_at():

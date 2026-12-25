@@ -18,7 +18,7 @@ from ..core import track as T
 from ..core.car import Car, G, air_density
 from ..core.track import Registration
 from ..sim.drivetrain import DRAG, Drivetrain, engine_w, gear_at, tyre_drag
-from ..sim.lapsim import VMAX, BrakingModel, RaceLoads, RearAxle, road_press
+from ..sim.lapsim import VMAX, BrakingModel, RaceLoads, RearAxle, banked, road_press
 from ..sim.pedal import Pedal
 from ..telemetry import placed_samples
 from . import grip, pedal
@@ -59,19 +59,21 @@ class Driving:
         return self.options(car, self.shares(reference, s))
 
 
-def battery_kw(v, a, k, grade, rise, wings, car, train):
+def battery_kw(v, a, k, grade, rise, wings, car, train, bank=None):
     """MGU-K power [kW] that explains the acceleration `a` of a car at full pedal and speed `v` [m/s], on a path of
-    curvature `k`, with the combustion engine at its limit and the wings open where `wings`. Negative means it
-    charges."""
+    curvature `k` and cross-slope `bank`, with the combustion engine at its limit and the wings open where `wings`.
+    Negative means it charges."""
     rear, out = RearAxle(), np.empty(len(v))
     cda, cla = car.aero(np.asarray(wings))
+    lean, rise = banked(k, bank, rise)
+    turn = np.abs(k) - (0.0 if lean is None else lean / np.square(v))  # what the tyres have to do of the cornering
     for i, vv in enumerate(v):
         air = 0.5 * car.rho * vv * vv
-        load = car.mass * G + air * (cla[i] + road_press(car.mass, rise[i], car.rho))
-        resist = air * cda[i] + car.mass * G * grade[i] + tyre_drag(vv, car.mass, abs(k[i]), load, train)
+        down = air * (cla[i] + road_press(car.mass, rise[i], car.rho))
+        resist = air * cda[i] + car.mass * G * grade[i] + tyre_drag(vv, car.mass, turn[i], car.mass * G + down, train)
         g = gear_at(vv, train)
         force = (car.mass + train.front_kg) * a[i] + resist
-        slip = force / (train.slip * (rear.weight * car.mass * G + rear.aero * air * cla[i]))
+        slip = force / (train.slip * (rear.weight * car.mass * G + rear.aero * down))
         push = force * (1 + slip) + (train.rear_kg + train.engine_kgm2 * train.rad_per_m[g] ** 2) * a[i]
         out[i] = (push * vv / train.gearbox - engine_w(vv, g, car.ice_w, train)) / train.motor / 1e3
     return out
@@ -88,9 +90,11 @@ def battery_map(samples, reference, wings, car, train):
     f = reference.lap_distance(reference.s) / reference.length
     order = np.argsort(f)
     k = T.periodic_smooth(reference.kappa, T._window(reference.ds, 20.0))
-    k, grade, rise = (np.interp(w.f, f[order], y[order], period=1) for y in (k, reference.grade(), reference.rise()))
+    k, grade, rise, bank = (None if y is None else np.interp(w.f, f[order], y[order], period=1)
+                            for y in (k, reference.grade(), reference.rise(), reference.bank))
     wide = np.interp(w.f, f[order], wings[order].astype(float), period=1) > 0.5
-    power = pd.DataFrame({"v": w.v, "kw": battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, wide, car, train)})
+    kw = battery_kw(w.v.to_numpy(), w.a.to_numpy(), k, grade, rise, wide, car, train, bank)
+    power = pd.DataFrame({"v": w.v, "kw": kw})
     n = round(reference.length / BIN_M)
     here = power.groupby((w.f.to_numpy() * n).astype(int) % n)
     found = here.median()[here.size() >= MIN_SAMPLES]
