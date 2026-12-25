@@ -9,7 +9,7 @@ from ..core.track import FEED_UNITS_PER_M
 from ..laps import LAP_KEY as LAP
 from ..laps import thirds
 from ..models.state import MAX_GAP_S, max_travel_m
-from ..telemetry import moving_fixes
+from ..telemetry import lasting, moving_fixes
 from .barcelona import SHOWCASE
 
 SET = ["driver_number", "stint_number"]
@@ -105,7 +105,7 @@ def section_observations(session, model, laps, gates, *, controls=False):
         d = line.lap_distance(line.s[ix] + along)
         for lap in group.itertuples():
             start = lap.date_start
-            bounds = [start-pd.Timedelta(seconds=1), start+pd.Timedelta(seconds=lap.lap_time+1)]
+            bounds = [start-lasting(1), start+lasting(lap.lap_time+1)]
             a, b = loc.date.searchsorted(bounds)
             if b-a < 2:
                 continue

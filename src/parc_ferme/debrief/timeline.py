@@ -6,7 +6,7 @@ import pandas as pd
 from ..core.track import FEED_UNITS_PER_M
 from ..laps import LAP_KEY, TIMING_COLUMNS
 from ..models.state import MAX_GAP_S
-from ..telemetry import moving_fixes
+from ..telemetry import lasting, moving_fixes
 
 
 def classification(session):
@@ -60,7 +60,7 @@ def race_timeline(session, laps):
                                      sectors=[r.s1, r.s2, r.s3]))
             if xy is None or pd.isna(r.date_start) or not np.isfinite(r.lap_time):
                 continue
-            lo, hi = xy.date.searchsorted([r.date_start, r.date_start+pd.Timedelta(seconds=r.lap_time)])
+            lo, hi = xy.date.searchsorted([r.date_start, r.date_start+lasting(r.lap_time)])
             run = xy.iloc[lo:hi]
             if len(run) < 2:
                 continue

@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from parc_ferme.core.car import Car
@@ -20,6 +21,18 @@ def test_corrected_distance_puts_time_and_speed_where_the_lap_had_them(bench_ses
         assert np.all(np.diff(grid[key]["t"]) > 0)
         assert np.abs(t_err).max() < 0.03
         assert np.median(np.abs(v_err)) < 0.5
+
+
+def test_a_lap_is_cut_out_of_the_feeds_microsecond_dates():
+    """129.682 s, a lap at Melbourne, isn't a whole number of nanoseconds in floating point."""
+    dates = pd.date_range("2026-03-08 04:00", periods=600, freq="250ms", tz="UTC").as_unit("us")
+    cars = pd.DataFrame({"date": dates, "driver_number": 1, "speed": 180, "throttle": 100, "brake": 0, "n_gear": 6,
+                         "rpm": 11000})
+    laps = pd.DataFrame({"driver_number": [1], "driver": ["AAA"], "lap_number": [2], "date_start": [dates[20]],
+                         "lap_time": [129.682], "s1": [40.0], "s2": [40.0], "s3": [49.682], "st_speed": [300.0],
+                         "green": [True]})
+    grid = channels.lap_grid(cars, laps, 5000.0)
+    np.testing.assert_allclose(grid["AAA", 2]["v"], 180)
 
 
 def test_typical_lap_runs_to_the_median_lap_and_bests_come_from_timing(bench_session):

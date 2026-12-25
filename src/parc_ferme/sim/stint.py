@@ -9,7 +9,7 @@ import pandas as pd
 from ..core.car import Car, air_density
 from ..laps import OUTLIER_FACTOR, lap_table
 from ..models import grip, pace, state, track_traffic, tyres
-from ..telemetry import placed_samples
+from ..telemetry import lasting, placed_samples
 from .lapsim import simulate
 from .model import circuit_model
 
@@ -52,7 +52,7 @@ def physics(session, train, cutoff):
         for lap in laps.itertuples():
             start = lap.date_start
             delta = pd.Timedelta(seconds=state.MAX_GAP_S)
-            lo, hi = trace.date.searchsorted([start-delta, start+pd.Timedelta(seconds=lap.lap_time)+delta])
+            lo, hi = trace.date.searchsorted([start-delta, start+lasting(lap.lap_time)+delta])
             c = trace.iloc[lo:hi]
             if len(c) < 2:
                 continue

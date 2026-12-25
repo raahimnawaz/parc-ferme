@@ -17,6 +17,7 @@ from ..session import Session
 from ..sim.barcelona import fuel, load_setup
 from ..sim.barcelona_backtest import split_laps
 from ..sim.race_conditions import load_inputs
+from ..telemetry import lasting
 
 
 def constrained_motion(clock, speed, query, duration, replay, *, offset=0.):
@@ -109,7 +110,7 @@ def run(session, folder):
     for r in laps.itertuples():
         car = by_driver[r.driver_number]
         start = r.date_start
-        a, b = car.date.searchsorted([start, start+pd.Timedelta(seconds=r.lap_time)])
+        a, b = car.date.searchsorted([start, start+lasting(r.lap_time)])
         data = car.iloc[a:b]
         if len(data) < 12:
             continue

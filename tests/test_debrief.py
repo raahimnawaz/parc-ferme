@@ -44,6 +44,22 @@ def test_race_classification_and_optional_brake_reports(tmp_path):
     assert "pooled" not in brake_comparison(tmp_path / "11315", transfer=True)["speed"]
 
 
+def test_a_lap_is_traced_through_the_feeds_microsecond_dates():
+    """129.682 s, a lap at Melbourne, isn't a whole number of nanoseconds in floating point."""
+    dates = pd.date_range("2026-03-08 04:00", periods=600, freq="250ms", tz="UTC").as_unit("us")
+    lap = {"driver_number": [1], "lap_number": [1]}
+    timing = pd.DataFrame(lap | {"date_start": [dates[20]], "lap_duration": [129.682], "duration_sector_1": [40.0],
+                                 "duration_sector_2": [40.0], "duration_sector_3": [49.682],
+                                 "is_pit_out_lap": [False]})
+    table = pd.DataFrame(lap | {"stint_number": [1], "compound": ["HARD"], "tyre_age": [1], "pit_in": [False],
+                                "green": [True], "neutralisation": [""], "neutralised_s": [0.0]})
+    session = SimpleNamespace(location=pd.DataFrame({"date": dates, "driver_number": 1, "x": 10, "y": range(600)}),
+                              car_data=pd.DataFrame({"date": dates, "driver_number": 1, "speed": 180}),
+                              laps=timing, acronyms={1: "AAA"}, circuit=SimpleNamespace(rotation=0.0))
+    trace = timeline.race_timeline(session, table)["traces"]["AAA"][1]
+    assert (trace["ms"][0], trace["ms"][-1]) == (0, 129500) and set(trace["speed"]) == {180}
+
+
 @pytest.fixture(scope="module")
 def debrief(bench_session):
     """A complete debrief document built from the test benches and the synthetic session, in the shape

@@ -15,6 +15,7 @@ from scipy.spatial import cKDTree
 
 from ..core.car import Car
 from ..sim.lapsim import simulate
+from ..telemetry import lasting
 
 DX_M = 10.0
 SIM_FUEL_KG = 20.0
@@ -54,8 +55,7 @@ def lap_grid(car_data: pd.DataFrame, laps: pd.DataFrame, length_m: float, dx: fl
         g = by.get(w.driver_number)
         if g is None or pd.isna(w.date_start) or not np.isfinite(w.lap_time):
             continue
-        i0, i1 = g.date.searchsorted([w.date_start - pd.Timedelta(seconds=EDGE_S),
-                                      w.date_start + pd.Timedelta(seconds=w.lap_time + EDGE_S)])
+        i0, i1 = g.date.searchsorted([w.date_start - lasting(EDGE_S), w.date_start + lasting(w.lap_time + EDGE_S)])
         c = g.iloc[i0:i1]
         if len(c) < MIN_SAMPLES:
             continue

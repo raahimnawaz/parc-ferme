@@ -6,6 +6,12 @@ import pandas as pd
 CHANNELS = ("speed", "throttle", "brake", "n_gear", "rpm")
 
 
+def lasting(seconds: float) -> pd.Timedelta:
+    """A duration in whole microseconds, like the feed's dates. `pd.Timedelta(seconds=...)` can fall a nanosecond short,
+    and `searchsorted` refuses that date."""
+    return pd.Timedelta(microseconds=round(1e6 * seconds))
+
+
 def moving_fixes(location: pd.DataFrame) -> pd.DataFrame:
     """Position samples without the feed's (0, 0) placeholder."""
     return location[(location.x != 0) | (location.y != 0)]
@@ -52,6 +58,7 @@ def reckoned_positions(car_data: pd.DataFrame, laps: pd.DataFrame, line) -> pd.D
                                        "date": w.date_start + pd.to_timedelta(tr.t, unit="s")}).assign(**at))
     out = pd.concat(parts, ignore_index=True)
     out[["x", "y", "z"]] *= FEED_UNITS_PER_M
+    out["date"] = out.date.astype(car_data.date.dtype)
     return out.sort_values(["driver_number", "date"], ignore_index=True)
 
 
