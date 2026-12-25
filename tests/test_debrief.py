@@ -11,11 +11,12 @@ import pytest
 from PIL import Image
 
 from cfd_run import GRAIN, LINES, SPEED
+from parc_ferme import jolpica
 from parc_ferme.bench import grip as grip_bench
 from parc_ferme.bench import pace as pace_bench
 from parc_ferme.core.car import Car
 from parc_ferme.debrief import channels, summary, timeline
-from parc_ferme.debrief.build import SCHEMA, brake_comparison, to_json
+from parc_ferme.debrief.build import SCHEMA, brake_comparison, official, to_json
 from parc_ferme.models import grip, pace
 from parc_ferme.site import plan, render
 
@@ -58,6 +59,18 @@ def test_a_lap_is_traced_through_the_feeds_microsecond_dates():
                               laps=timing, acronyms={1: "AAA"}, circuit=SimpleNamespace(rotation=0.0))
     trace = timeline.race_timeline(session, table)["traces"]["AAA"][1]
     assert (trace["ms"][0], trace["ms"][-1]) == (0, 129500) and set(trace["speed"]) == {180}
+
+
+def test_a_night_race_is_looked_up_by_its_utc_date(monkeypatch):
+    """Las Vegas starts on Saturday evening, which is Sunday in the calendar."""
+    entry = {"number": "44", "Driver": {"code": "HAM"}, "grid": "3", "position": "1", "positionText": "1",
+             "status": "Finished", "laps": "50"}
+    answers = {"2026": {"RaceTable": {"Races": [{"round": "20", "date": "2026-11-08"},
+                                                {"round": "21", "date": "2026-11-22"}]}},
+               "2026/21/results": {"RaceTable": {"Races": [{"Results": [entry]}]}}}
+    monkeypatch.setattr(jolpica, "_get", answers.__getitem__)
+    las_vegas = {"year": 2026, "date_start": "2026-11-22T04:00:00+00:00", "gmt_offset": "-08:00:00"}
+    assert official(las_vegas) == (21, {44: 3})
 
 
 @pytest.fixture(scope="module")

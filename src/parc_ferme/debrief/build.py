@@ -47,6 +47,13 @@ def local_start(meta: dict) -> datetime:
     return datetime.fromisoformat(meta["date_start"]) + timedelta(hours=h, minutes=m)
 
 
+def official(meta: dict) -> tuple[int, dict]:
+    """The race's round and the grid by car number, from the official calendar, whose dates are UTC."""
+    rnd = jolpica.race_round(meta["year"], meta["date_start"][:10])
+    results = jolpica.race_results(meta["year"], rnd)
+    return rnd, dict(zip(results.driver_number, results.grid, strict=True))
+
+
 def sector_fractions(s: Session, laps: pd.DataFrame, ref: Track) -> list[float]:
     """Lap fractions of the two intermediate timing lines: where each green lap's car is when its first and second
     sector times run out, placed on the reference line through the position feed. Median over laps."""
@@ -154,12 +161,7 @@ def build(s: Session) -> dict:
 
     start = local_start(s.meta)
     results = s.session_result.sort_values("position")
-    try:
-        official = jolpica.race_results(s.meta["year"], jolpica.race_round(s.meta["year"], f"{start:%Y-%m-%d}"))
-        grid = dict(zip(official.driver_number, official.grid, strict=True))
-        rnd = int(jolpica.race_round(s.meta["year"], f"{start:%Y-%m-%d}"))
-    except Exception:  # Jolpica is a cross-check; the page doesn't depend on it
-        grid, rnd = {}, None
+    rnd, grid = official(s.meta)
     drivers = s.drivers.set_index("driver_number")
     cars = {r.name_acronym: {"name": f"{r.first_name} {r.last_name}", "last": r.last_name, "team": r.team_name,
                              "number": int(n), "colour": _team_colour(r.team_colour)} for n, r in drivers.iterrows()}
