@@ -68,6 +68,38 @@ def test_relative_grip_recovers_each_team(run):
     assert np.all(np.abs(r.downforce_err) <= bench.TOLERANCE_PCT["downforce"])
 
 
+def by_team(run, cla=4.9, cla_error=0.1):
+    """`team_grip` for a field car whose ln ClA is known to `cla_error`."""
+    car = Car(fuel_kg=grip.FUEL_AVG_KG, mu=1.5, cla_corner=cla, rho=bench.RHO)
+    v_ref = run.minima.groupby("corner").v.median()
+    field = grip.FieldFit(car, pd.DataFrame(), (0.05, cla_error))
+    return grip.team_grip(run.minima, v_ref, field, bench.RHO)[1].set_index("team").sort_index()
+
+
+def test_a_reading_of_a_stopped_car_changes_no_teams_grip(run):
+    """Five races of 2026 have a 0 km/h reading at a corner, and its logarithm is minus infinity."""
+    stopped = run.minima.iloc[[0]].assign(v=0.0)
+    w = pd.Series(0.3, index=sorted(run.minima.corner.unique()))
+    with_it = grip.relative_grip(pd.concat([stopped, run.minima], ignore_index=True), w)
+    pd.testing.assert_frame_equal(with_it, grip.relative_grip(run.minima, w))
+
+
+def test_readings_that_fit_nothing_are_an_error_not_equal_teams():
+    x, y = np.ones((4, 2)), np.array([0.1, 0.2, -np.inf, 0.1])
+    with pytest.raises(ValueError, match="no corner speeds"):
+        grip._fit(x, y, 1)
+
+
+@pytest.mark.parametrize("cla, cla_error", [(4.9, 3.6), (4.9, 5.8e6), (2.3e-10, 5.8e6)])
+def test_downforce_the_corners_cannot_tell_widens_the_ranges(run, cla, cla_error):
+    """At Madring, Baku and Montreal nearly any downforce fits, and the error of its logarithm is in the millions. It is
+    carried as far as the cars the fit looks at, not to cars that are all downforce."""
+    known, loose, endless = by_team(run), by_team(run, cla, cla_error), by_team(run, cla, 40.0)
+    assert np.isfinite(loose.select_dtypes(float)).all(axis=None)
+    assert (loose.downforce_se > 2 * known.downforce_se).all()
+    pd.testing.assert_series_equal(loose.downforce_se, endless.downforce_se)
+
+
 def test_corner_windows_sit_on_each_corners_own_apex():
     f = np.arange(20000) / 20000
     v = 50 + 20 * f - 30 * np.exp(-((f - 0.3) * 5000 / 25) ** 2)

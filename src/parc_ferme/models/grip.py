@@ -201,6 +201,8 @@ def _fit(x: np.ndarray, y: np.ndarray, k: int) -> np.ndarray:
     coef, *_ = np.linalg.lstsq(x, y, rcond=None)
     r = y - x @ coef
     keep = np.abs(r - np.median(r)) <= OUTLIER_MADS * 1.4826 * np.median(np.abs(r - np.median(r)))
+    if not keep.any():
+        raise ValueError("no corner speeds left to compare the teams on")
     coef, *_ = np.linalg.lstsq(x[keep], y[keep], rcond=None)
     a, b = coef[:k], coef[k:2 * k]
     return np.c_[a - a.mean(), b - b.mean()]
@@ -215,7 +217,8 @@ def relative_grip(minima: pd.DataFrame, w: pd.Series) -> pd.DataFrame:
 
     Standard errors are leave-one-corner-out jackknife, plus MODEL_ERROR_PCT in quadrature. A bootstrap over laps
     would only see lap-to-lap noise; the jackknife also sees how much a team's result rests on one corner, where its
-    drivers may take a different line."""
+    drivers may take a different line. Readings of 0 km/h, of a stopped car or a fault in the feed, are left out."""
+    minima = minima[minima.v > 0]
     x, y, teams, _ = _design(minima, w)
     k = len(teams)
     est = _fit(x, y, k)
@@ -247,17 +250,19 @@ def team_grip(minima: pd.DataFrame, v_ref: pd.Series, field: FieldFit, rho: floa
     """Each corner's downforce share at the field car and `relative_grip` at those shares, with the field car's ClA
     uncertainty carried into every team's standard errors: half the change across one standard error either way,
     added in quadrature. The shares depend on ClA, which a corner misfit leaves loose (the identifiability bench's
-    line-error world checks this). The term is also kept as `*_field_se`: two fits at the same shares carry the same
-    error, so a comparison between them leaves it out."""
-    def at(cla):
+    line-error world checks this). At some circuits the corners can't tell it at all, so it is carried no further than
+    the cars the fit looks at (GRID_CLA). The term is also kept as `*_field_se`: two fits at the same shares carry the
+    same error, so a comparison between them leaves it out."""
+    def at(off=0.0):  # in ln ClA
+        with np.errstate(over="ignore"):
+            cla = np.clip(field.car.cla_corner * np.exp(off), GRID_CLA[0], GRID_CLA[-1])
         w = pd.Series(aero_share(v_ref, field.car.mu, cla, field.car.mass, rho), index=v_ref.index)
         return w, relative_grip(minima, w)
 
-    w, rel = at(field.car.cla_corner)
+    w, rel = at()
     d = {q: np.zeros(len(rel)) for q in ("mech", "downforce", "slow_corner", "fast_corner")}
     if np.isfinite(field.se[1]):
-        hi, lo = (at(field.car.cla_corner * np.exp(sign * field.se[1]))[1].set_index("team").reindex(rel.team)
-                  for sign in (1, -1))
+        hi, lo = (at(sign * field.se[1])[1].set_index("team").reindex(rel.team) for sign in (1, -1))
         d = {q: 0.5 * (hi[f"{q}_pct"] - lo[f"{q}_pct"]).to_numpy() for q in ("mech", "downforce")}
         d |= {f"{k}_corner": d["mech"] + rel.attrs[f"w_{k}"] * d["downforce"] for k in ("slow", "fast")}
         d = {q: np.abs(dq) for q, dq in d.items()}
