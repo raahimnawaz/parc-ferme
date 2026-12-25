@@ -13,6 +13,7 @@ from .telemetry import lap_trace, moving_fixes
 
 SECTOR_TOL_S = 0.01
 DISTANCE_TOL = 0.02
+LINE_TO_LAP = (0.97, 1.01)  # the driven line over the official lap: 0.979 to 0.999 at the 2026 races
 LAYOUT_SHARE = 0.9
 SAMPLE_DT_RANGE = (0.15, 0.40)
 MAX_GAP_S = 1.0
@@ -77,12 +78,15 @@ def stints(s: Session) -> list[Check]:
 
 
 def pits(s: Session) -> Check:
-    stops = s.pit.groupby("driver_number").size()
+    log = s.table("pit")
+    stops = pd.Series(dtype=int) if s.pit.empty else s.pit.groupby("driver_number").size()
     changes = s.stints.groupby("driver_number").size() - 1
     diff = stops.reindex(changes.index, fill_value=0) - changes
     off = {s.acronyms.get(d, d): int(v) for d, v in diff.items() if v != 0}
+    rebuilt = "" if s.pit is log else f"; log rebuilt from the out-laps, the feed's has {len(log)} entries"
     return Check("pit_stops_match_stints", not off,
-                 f"{int(stops.sum())} pit entries, {int(changes.sum())} tyre changes; mismatched: {off or 'none'}")
+                 f"{int(stops.sum())} pit entries, {int(changes.sum())} tyre changes; mismatched: {off or 'none'}"
+                 + rebuilt)
 
 
 def car_data_rate(s: Session) -> Check:
@@ -115,14 +119,18 @@ def lap_distances(s: Session, t: pd.DataFrame) -> pd.Series:
 
 
 def lap_distance(s: Session, t: pd.DataFrame, line: track.Track) -> Check:
-    ref = line.length
+    """Each driver's fastest lap by its speeds against the driven line, and that line against the official lap: the
+    first two both come from the feed, so on their own they would agree in a feed of the wrong scale or circuit."""
+    ref, official = line.length, s.circuit.length_m
     dist = lap_distances(s, t)
     rel = (dist - ref).abs() / ref
-    ok = (rel <= DISTANCE_TOL).mean() >= 0.9
+    share = ref / official if official else np.nan
+    ok = (rel <= DISTANCE_TOL).mean() >= 0.9 and LINE_TO_LAP[0] <= share <= LINE_TO_LAP[1]
+    held_to = f"{100 * share:.1f}% of the official {official:.0f} m" if official else "no official length to hold it to"
     return Check("lap_distance", ok,
                  f"speed integrated over each fastest lap: median {dist.median():.0f} m, "
                  f"range {dist.min():.0f}–{dist.max():.0f} m, vs {ref:.0f} m along the driven line; "
-                 f"{int((rel <= DISTANCE_TOL).sum())}/{len(rel)} within {100 * DISTANCE_TOL:.0f}%",
+                 f"{int((rel <= DISTANCE_TOL).sum())}/{len(rel)} within {100 * DISTANCE_TOL:.0f}%; the line: {held_to}",
                  value=float(dist.median()))
 
 
@@ -130,8 +138,8 @@ def speed_scale(s: Session) -> Check:
     """The speed channel against speed from the position feed, on straights at over 150 km/h. The feed's positions
     are in true metres (they register onto the surveyed centreline at scale 1.000), so on a straight their spacing
     over time is an independent speed. Pairs with a timestamp glitch fall outside +-10% and are dropped; the
-    median of the rest is the scale."""
-    loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
+    median of the rest is the scale. Always the feed's own positions: ones reckoned from speed would agree with it."""
+    loc = moving_fixes(s.table("location"))
     ratios = []
     for drv, cd in s.car_data.groupby("driver_number"):
         p = loc[loc.driver_number == drv].sort_values("date")
@@ -198,8 +206,15 @@ def warmups(t: pd.DataFrame) -> list[Check]:
 
 
 def run(s: Session) -> tuple[list[Check], pd.DataFrame]:
-    t = warmup.laps(s)
-    line, _ = track.driven_line(s.circuit.name, moving_fixes(s.location), t[t.green])
-    checks = [drivers(s), lap_count(s), sectors(s), *stints(s), pits(s), car_data_rate(s),
-              lap_distance(s, t, line), speed_scale(s), layout(s, line), results(s), *warmups(t)]
-    return checks, t
+    """The checks on a race, and its lap table. One gating check fails where the rest can't be made: on any other
+    session, and on a race without the green laps to draw the driven line from, such as a wet one."""
+    t, name = warmup.laps(s), s.meta["session_name"]
+    if name != "Race":
+        return [Check("race", False, f"the checks are for races, and this is {name}")], t
+    feed = [drivers(s), lap_count(s), sectors(s), *stints(s), pits(s), car_data_rate(s)]
+    try:
+        line, _ = track.driven_line(s.circuit.name, moving_fixes(s.location), t[t.green])
+    except ValueError as err:
+        return [*feed, speed_scale(s), results(s),
+                Check("green_laps", False, f"{int(t.green.sum())}/{len(t)} laps green: {err}")], t
+    return [*feed, lap_distance(s, t, line), speed_scale(s), layout(s, line), results(s), *warmups(t)], t

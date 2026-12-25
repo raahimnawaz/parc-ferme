@@ -152,7 +152,10 @@ def _identifiability(rel: pd.DataFrame, p) -> dict:
 
 
 def build(s: Session) -> dict:
+    """The debrief's data, or only the checks for a session that fails one the page depends on."""
     checks, t = data_checks.run(s)
+    if any(c.gating and not c.passed for c in checks):
+        return {"checks": [c.as_dict() for c in checks]}
     t["gap_ahead"] = pace.gap_ahead(t, s.intervals)
     p = pace.sector_pace(t)
     g = grip.analyse(s, t)
@@ -224,8 +227,7 @@ def build(s: Session) -> dict:
         "generated_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M"),
     }
     # Every 2026 circuit has wing zones now, but these two panels have only been checked at Barcelona and Spielberg.
-    checked = s.meta["year"] == 2026 and int(s.meta["circuit_key"]) in (15, 19)
-    if checked and all(c.passed or not c.gating for c in checks):
+    if s.meta["year"] == 2026 and int(s.meta["circuit_key"]) in (15, 19):
         d["state_fit"] = state.study(s.car_data, t, g.model, sim_car, d["car_model"])
         try:
             d["energy_fit"] = energy.study(s, channels.SIM_FUEL_KG, d["code"])
@@ -235,11 +237,9 @@ def build(s: Session) -> dict:
                 fit["bench"].get("drag_m2"), fit["bench_family"])
         except ValueError as err:
             d["energy_unavailable"] = str(err)
-    ready = all(c.passed or not c.gating for c in checks)
-    if s.meta["session_name"] in ("Race", "Sprint") and ready:
-        d["classification"] = timeline.classification(s)
-        d["timeline"] = timeline.race_timeline(s, t)
-    if s.key == 11307 and ready:
+    d["classification"] = timeline.classification(s)
+    d["timeline"] = timeline.race_timeline(s, t)
+    if s.key == 11307:
         acceleration = {}
         d["barcelona"] = barcelona.study(s, d["telemetry"], d["timeline"]["drivers"], acceleration=acceleration)
         out = REPORTS / str(s.key) / "lap_backtest"
@@ -254,7 +254,7 @@ def build(s: Session) -> dict:
         if all(fit.get(key, {}).get("passed") for key in ("audit", "effect_audit")):
             if panel := systems.build(s, d, g, t, acceleration=acceleration):
                 d["systems"] = panel
-    if "timeline" in d and (comparison := brake_comparison(REPORTS / str(s.key), transfer=s.key != 11307)):
+    if comparison := brake_comparison(REPORTS / str(s.key), transfer=s.key != 11307):
         d["brake_comparison"] = comparison
     d["summary"] = summary.findings(d)
     return d

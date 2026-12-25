@@ -12,7 +12,8 @@ from .session import Session
 def ingest(args) -> int:
     meta = fetch_session(args.session_key, refresh=args.refresh)
     c = load_circuit(meta["circuit_key"], meta["year"])
-    print(f"{c.name}: {len(c.corners)} corners, {c.length_m:.0f} m")
+    length = f"{c.length_m:.0f} m" if c.length_m else "no lap length, width or zones on file"
+    print(f"{c.name}: {len(c.corners)} corners, {length}")
     return 0
 
 
@@ -31,6 +32,9 @@ def check(args) -> int:
     (out / "checks.json").write_text(json.dumps([c.as_dict() for c in results], indent=2))
 
     t.to_csv(out / "laps.csv", index=False)
+    if s.meta["session_name"] != "Race" or not t.green.any():  # nothing to compare
+        print(f"report: {out}")
+        return 1
     warmup.compound_summary(t).to_csv(out / "compounds.csv", index=False)
     warmup.best_long_run(t).to_csv(out / "long_runs.csv", index=False)
     warmup.stop_pace(t).to_csv(out / "stop_pace.csv", index=False)

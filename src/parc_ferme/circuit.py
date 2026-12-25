@@ -75,9 +75,10 @@ class Circuit:
         return closed_length(c.x_m.to_numpy(), c.y_m.to_numpy())
 
     @property
-    def length_m(self) -> float:
-        """One lap: the FIA's length where circuits_2026.toml has it, otherwise the centreline database's."""
-        return self.fia_length_m or self.centreline_length_m
+    def length_m(self) -> float | None:
+        """One lap: the FIA's length where circuits_2026.toml has it, otherwise the centreline database's. None for a
+        circuit in neither."""
+        return self.fia_length_m or (None if self.centreline is None else self.centreline_length_m)
 
 
 def load_circuit(circuit_key: int, year: int) -> Circuit:
