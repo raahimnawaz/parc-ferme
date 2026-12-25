@@ -21,7 +21,7 @@ import pandas as pd
 
 from ..core.car import Car, air_density
 from ..core.ers import LIMIT_KW, deploy_fraction_array
-from ..models.driving import battery_kw
+from ..models.driving import SPIELBERG, battery_kw
 from ..paths import DATA
 from ..session import Session
 from ..sim.barcelona import RACE
@@ -29,7 +29,6 @@ from ..sim.barcelona_backtest import split_laps
 from ..sim.drivetrain import Drivetrain
 
 QUALIFYING = 11303          # Barcelona's
-SPIELBERG = 19              # circuit key: its battery use stays unread until S9's next test, written first, has run
 SESSIONS = {"Race": 70.0, "Sprint": 25.0, "Qualifying": 8.0, "Sprint Qualifying": 8.0}  # fuel [kg] at the start,
 FINISH_KG = 5.0             # and at the end of a race or sprint, all assumed
 FULL, CLEAR_S = 99.0, 3.0   # pedal [%], and seconds since another car was at the same place

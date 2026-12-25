@@ -1,4 +1,5 @@
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -7,7 +8,7 @@ import pytest
 from parc_ferme.core import track as T
 from parc_ferme.core.car import Car, G
 from parc_ferme.models import grip
-from parc_ferme.models.driving import BIN_M, MIN_SAMPLES, Driving, battery_kw, battery_map
+from parc_ferme.models.driving import BIN_M, MIN_SAMPLES, Driving, battery_kw, battery_map, measure
 from parc_ferme.sim.drivetrain import Drivetrain, gear_at
 from parc_ferme.sim.lapsim import VMAX, RearAxle, _drive_accel, road_press, simulate
 from parc_ferme.sim.model import CircuitModel, circuit_model
@@ -89,6 +90,11 @@ def test_battery_use_is_read_off_the_right_road_where_a_lap_crosses_itself(eight
     line = T.line_from_offsets(eight, np.full(len(eight.s), 1.5), "line")
     found = drive.on(line, eight, CAR)["loads"].deploy_map
     np.testing.assert_allclose(found, drive.shares(eight, line.s * eight.length / line.length), atol=0.05)
+
+
+def test_spielbergs_battery_use_stays_unread():
+    with pytest.raises(ValueError, match="Spielberg"):
+        measure(SimpleNamespace(meta={"circuit_key": 19}), None)
 
 
 def test_the_search_times_the_lap_that_is_driven(road):

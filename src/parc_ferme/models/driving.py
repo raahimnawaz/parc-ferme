@@ -27,6 +27,7 @@ from .state import MAX_GAP_S
 BIN_M, MIN_SAMPLES = 50.0, 40
 FLAT_OUT, SLOWEST_MS = 99.0, 25.0
 GEARS = "McLaren"  # one team's gears stand for the field's
+SPIELBERG = 19     # circuit key: its battery use stays unread until S9's next test, written first, has run
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,8 @@ def measure(session, laps, surveyed=()) -> Driving:
     (`core.road.PARTS`), whose slopes and dips the battery's power is worked out on."""
     from ..sim.model import circuit_model
 
+    if session.meta["circuit_key"] == SPIELBERG:
+        raise ValueError("Spielberg's battery use stays unread until S9's next test there has run")
     model, wx = circuit_model(session, None, laps, surveyed=surveyed), session.weather
     reference, line = model.reference, model.line
     car = Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG,

@@ -182,6 +182,20 @@ def test_each_corner_asks_for_the_downforce_the_field_has(field, tmp_path):
     assert bench.downforce_asked("round", "road", tmp_path) is None
 
 
+def test_spielbergs_battery_use_is_not_read_to_time_its_lines(field, tmp_path, monkeypatch):
+    """It stays unread until S9's next test there. The default lap needs none of it."""
+    monkeypatch.setattr(bench, "SESSIONS", {"Spielberg": (1, None)})
+    monkeypatch.setattr(bench, "Session", lambda key: field.session)
+    monkeypatch.setattr(bench.warmup, "laps", lambda session: field.laps)
+    monkeypatch.setattr(bench, "measure", lambda *_: pytest.fail("read"))
+    for case in ("road", "settled"):
+        for seed in bench.SEEDS:
+            saved = (field.model, None, None, {"frozen": field.car})
+            (tmp_path / f"Spielberg-{case}-{seed}.pkl").write_bytes(pickle.dumps(saved))
+    timed = bench.both_starts("Spielberg", tmp_path)
+    assert timed.default_s.to_numpy() == pytest.approx(field.lap.lap_time, rel=1e-3) and timed.measured_s.isna().all()
+
+
 def test_both_starts_lines_are_timed_with_one_car_driven_both_ways(field, tmp_path, monkeypatch):
     foot = {"pedal": Pedal(0.3, 0.005, 0.25)}
     monkeypatch.setattr(bench, "SESSIONS", {"square": (1, None)})

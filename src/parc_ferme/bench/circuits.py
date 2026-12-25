@@ -252,19 +252,21 @@ def downforce_asked(circuit, case, out: Path):
 
 def both_starts(circuit, out: Path):
     """Lap time [s] of `road`'s car on the lines found from each start (`road` and `settled`), driven the default way
-    and the way that race was measured to be driven (`models.driving`)."""
+    and the way that race was measured to be driven (`models.driving`). Spielberg's battery use stays unread, so it has
+    only the first."""
     session = Session(SESSIONS[circuit][0])
     laps = warmup.laps(session)
-    driving = measure(session, laps[laps.green], CASES["road"])
+    driving = None if circuit == "Spielberg" else measure(session, laps[laps.green], CASES["road"])
     rows = []
     for seed in SEEDS:
         model, _, _, driven = pickle.loads((out / f"{circuit}-road-{seed}.pkl").read_bytes())
         car, full = driven["frozen"], replace(driven["frozen"], **DRAG)
         settled = pickle.loads((out / f"{circuit}-settled-{seed}.pkl").read_bytes())[0]
         for case, m in {"road": model, "settled": settled}.items():
-            measured = simulate(m.line, full, m.zones, **driving.on(m.line, m.reference, full))
+            measured_s = np.nan if driving is None else simulate(
+                m.line, full, m.zones, **driving.on(m.line, m.reference, full)).lap_time
             rows.append({"circuit": circuit, "seed": seed, "case": case,
-                         "default_s": simulate(m.line, car, m.zones).lap_time, "measured_s": measured.lap_time})
+                         "default_s": simulate(m.line, car, m.zones).lap_time, "measured_s": measured_s})
     return pd.DataFrame(rows)
 
 
