@@ -63,12 +63,17 @@ def test_the_two_track_car_refuses_banking():
         lap(oval(0.04), two_track=TwoTrack())
 
 
-def test_a_line_carries_the_banking_of_its_track():
+def test_a_line_carries_the_banking_and_height_of_the_road_under_it():
+    """A line that cuts one part of the lap shorter than another is not at the same share of its own length."""
     t = oval()
-    t = replace(t, bank=0.03 + 0.02 * np.sin(2 * np.pi * t.s / t.length))
-    line = T.line_from_offsets(t, np.full(len(t.s), 2.0), "inside")
-    np.testing.assert_allclose(line.bank, np.interp(line.s / line.length, t.s / t.length, t.bank, period=1.0))
-    assert T.line_from_offsets(oval(), np.zeros(len(t.s)), "flat").bank is None
+    f = 2 * np.pi * t.s / t.length
+    t = replace(t, bank=0.03 + 0.02 * np.sin(f), z=3 * np.sin(3 * f))
+    line = T.line_from_offsets(t, 2.0 + 2.0 * np.sin(f), "inside")
+    under, _ = T.Registration.identity().project(t, line.x, line.y)
+    np.testing.assert_allclose(line.bank, np.interp(under, t.s, t.bank, period=t.length), atol=1e-5)
+    np.testing.assert_allclose(line.z, np.interp(under, t.s, t.z, period=t.length), atol=5e-3)
+    flat = T.line_from_offsets(oval(), np.zeros(len(t.s)), "flat")
+    assert flat.bank is None and flat.z is None
 
 
 def test_a_track_with_dips_drives_them_everywhere():
@@ -143,6 +148,25 @@ def test_a_survey_in_the_data_folder_offers_only_what_was_measured(roads):
     np.testing.assert_array_equal(here.width_left, there.width_left)
     with pytest.raises(ValueError, match="no dips or banking in the survey of circuit 19"):
         on_surveyed_road(t, 19)
+
+
+def test_the_car_stays_on_a_road_that_lies_beside_the_feeds_line():
+    """At Monza the timing feed's line runs up to 4.8 m outside the surveyed road, so the car has to leave it."""
+    t, half = oval(), 1.9 / 2 + 0.3
+    aside = 6.0 * np.sin(2 * np.pi * t.s / t.length)
+    road = replace(t, width_left=4.0 + aside, width_right=4.0 - aside)
+    lo, hi = T.offset_bounds(road, 1.9)
+    np.testing.assert_allclose(lo, aside - 4.0 + half)
+    np.testing.assert_allclose(hi, aside + 4.0 - half)
+    for a in (T.min_curvature_offsets(road, 1.9), T.smoothest_offsets(road, 1.9)):
+        line = T.line_from_offsets(road, a, "line")
+        assert min(line.width_left.min(), line.width_right.min()) > half - 0.05
+
+
+def test_a_road_too_narrow_for_the_car_is_driven_down_its_middle():
+    t = replace(oval(), width_left=np.full(len(oval().s), 3.0), width_right=np.full(len(oval().s), -1.0))
+    for bound in T.offset_bounds(t, 1.9):
+        np.testing.assert_allclose(bound, 2.0)
 
 
 @pytest.mark.parametrize("slope", [0.06, 0.30])

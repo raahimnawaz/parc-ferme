@@ -178,21 +178,17 @@ def smooth_closed(x, y, ds: float, smooth_m: float, *extra, counts: tuple[int, i
     return (n_raw, n), step, xs, ys, periodic_savgol(curvature(xs, ys), _window(step, smooth_m), 2), *er
 
 
-def build(name: str, x, y, width_left=None, width_right=None, ds: float = 2.0, smooth_m: float = 24.0) -> Track:
+def build(name: str, x, y, width_left=None, width_right=None, ds: float = 2.0, smooth_m: float = 24.0, *,
+          z=None, bank=None) -> Track:
     """A closed (x, y) polyline in metres as a track: smoothed, with s its smoothed arc length at a uniform step, and
-    signed curvature (`smooth_closed`)."""
-    extra = [w for w in (width_left, width_right) if w is not None]
-    _, step, xs, ys, kappa, *wr_ = smooth_closed(x, y, ds, smooth_m, *extra)
+    signed curvature (`smooth_closed`). Widths, height and cross-slope are given at the polyline's points."""
+    given = (width_left, width_right, z, bank)
+    _, step, xs, ys, kappa, *carried = smooth_closed(x, y, ds, smooth_m, *(q for q in given if q is not None))
+    wl, wr, z, bank = (None if q is None else carried.pop(0) for q in given)
     n = len(xs)
-
-    def resample(a):
-        return wr_.pop(0) if a is not None else None
-
-    wl = resample(width_left)
-    wr = resample(width_right)
     wl = np.full(n, 6.0) if wl is None else wl
     wr = np.full(n, 6.0) if wr is None else wr
-    return Track(name, np.arange(n) * step, xs, ys, kappa, wl, wr, step)
+    return Track(name, np.arange(n) * step, xs, ys, kappa, wl, wr, step, z=z, bank=bank)
 
 
 def from_centreline(name: str, centreline, ds: float = 2.0) -> Track:
@@ -201,9 +197,12 @@ def from_centreline(name: str, centreline, ds: float = 2.0) -> Track:
 
 
 def offset_bounds(track: Track, car_width: float, margin: float = 0.3) -> tuple[np.ndarray, np.ndarray]:
-    """Lateral offsets (left positive) that keep the car's half-width plus a margin inside each edge."""
+    """Lateral offsets (left positive) that keep the car's half-width plus a margin inside each edge, even where the
+    track itself runs outside them. A road too narrow for that is driven down its middle."""
     half = car_width / 2 + margin
-    return np.minimum(-(track.width_right - half), 0.0), np.maximum(track.width_left - half, 0.0)
+    lo, hi = half - track.width_right, track.width_left - half
+    middle = (lo + hi) / 2
+    return np.minimum(lo, middle), np.maximum(hi, middle)
 
 
 def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, start: np.ndarray | None = None,
@@ -303,12 +302,10 @@ def line_from_offsets(track: Track, a: np.ndarray, name: str, smooth_m: float = 
     """The path at lateral offsets `a` from `track`, resampled, with widths, elevation and timing line carried over."""
     nx, ny = track.normals()
     line = build(name, track.x + a * nx, track.y + a * ny, track.width_left - a, track.width_right + a,
-                 ds=track.ds, smooth_m=smooth_m)
+                 ds=track.ds, smooth_m=smooth_m, z=track.z, bank=track.bank)
     i0 = _index(track, track.start_s)
     start = Registration.identity().project(line, track.x[[i0]], track.y[[i0]])[0][0]
-    z, bank = (None if q is None else np.interp(line.s / line.length, track.s / track.length, q, period=1.0)
-               for q in (track.z, track.bank))
-    return replace(line, z=z, start_s=float(start), bank=bank, dips=track.dips)
+    return replace(line, start_s=float(start), dips=track.dips)
 
 
 def racing_line(track: Track, car_width: float, margin: float = 0.3) -> Track:
