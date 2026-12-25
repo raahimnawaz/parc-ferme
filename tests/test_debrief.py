@@ -181,6 +181,20 @@ def test_summary_states_only_what_the_uncertainty_supports(debrief):
     assert "too uncertain" in summary.grip_finding(level)
 
 
+def test_summary_measures_gaps_from_the_reference_when_another_car_sorts_first(debrief):
+    """The reference is the raw fastest car. Taking its luck off can leave a close car's gap below zero."""
+    d = json.loads(json.dumps(debrief))
+    rows, ref = d["pace"]["cars"], d["pace"]["reference"]
+    assert rows[0]["driver"] == ref
+    rows[1].update(lap=-0.04, lap_se=0.2, s1=-0.04, s1_se=0.2, s2=0.25, s2_se=0.05, s3=-0.25, s3_se=0.2)
+    close = rows[1]["driver"]
+    rows.sort(key=lambda r: r["lap"])
+    first, other = (f"{code.title()}'s Team {code}" for code in (ref, close))
+    pace_text, sector_text = summary.pace_finding(d), summary.sector_finding(d)
+    assert pace_text.startswith(f"{first} and {other} had the same race pace") and "(0.04 ± 0.20 s" in pace_text
+    assert sector_text.startswith(f"{other} lost 0.25 s") and sector_text.endswith(f" to {first}.")
+
+
 def test_leading_group_keeps_teams_the_uncertainty_cannot_separate():
     rows = [{"team": "A", "fast_corner_pct": 4.0, "fast_corner_se": 0.5},
             {"team": "B", "fast_corner_pct": 3.5, "fast_corner_se": 0.5},

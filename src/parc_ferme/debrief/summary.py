@@ -31,10 +31,16 @@ def corners_text(sector: dict) -> str:
     return f"Turn {c[0]}" if len(c) == 1 else f"Turns {c[0]}–{c[-1]}"
 
 
+def reference_first(d: dict) -> list[dict]:
+    """The pace table with the car its gaps are measured from on top. That isn't always the first row: taking the
+    fastest car's luck off can leave a close car's gap below zero."""
+    return sorted(d["pace"]["cars"], key=lambda r: r["driver"] != d["pace"]["reference"])
+
+
 def pace_finding(d: dict) -> str:
-    rows, cars = d["pace"]["cars"], d["cars"]
+    rows, cars = reference_first(d), d["cars"]
     ref, second = rows[0], rows[1]
-    if abs(second["lap"]) < SIGNIFICANT * second["lap_se"]:
+    if second["lap"] < SIGNIFICANT * second["lap_se"]:
         return (f"{car(ref, cars)} and {car(second, cars)} had the same race pace within the uncertainty "
                 f"({abs(second['lap']):.2f} ± {second['lap_se']:.2f} s a lap), with tyre compound and age, "
                 f"fuel burn and traffic taken out.")
@@ -46,7 +52,7 @@ def pace_finding(d: dict) -> str:
 
 def sector_finding(d: dict) -> str:
     """Where the fastest car's lead over the best car of another team came from."""
-    rows, cars, sectors = d["pace"]["cars"], d["cars"], d["sectors"]
+    rows, cars, sectors = reference_first(d), d["cars"], d["sectors"]
     ref = rows[0]
     rival = next(r for r in rows[1:] if r["team"] != ref["team"])
     gained, lost = [], []
@@ -63,8 +69,9 @@ def sector_finding(d: dict) -> str:
         best = max(gained)
         return (f"{who} was quicker than {against} through sector {best[1]} ({corners_text(best[2])}, by "
                 f"{best[0]:.2f} s a lap) but {lost_text}.")
-    share = worst[0] / rival["lap"] if rival["lap"] > 0 else np.nan
-    return f"{who} {lost_text}, {share:.0%} of its deficit to {against}."
+    if rival["lap"] <= 0:
+        return f"{who} {lost_text} to {against}."
+    return f"{who} {lost_text}, {worst[0] / rival['lap']:.0%} of its deficit to {against}."
 
 
 def leading_group(rows: list[dict], key: str, lowest: bool = False) -> list[dict]:
