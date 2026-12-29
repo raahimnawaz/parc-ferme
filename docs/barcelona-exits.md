@@ -2,7 +2,7 @@
 
 The model floors the throttle as soon as the tyres allow, gives every exit the full 350 kW of battery, and loses too little
 power on the way to the road. Real cars do none of these. On the [surveyed road](barcelona-road.md), putting all three right
-cuts the speed miss 100 m past the apex from **33.6 to 9.3 km/h** on drivers the fit never saw. The parts are all options that
+cuts the speed miss 100 m past the apex from **32.8 to 8.8 km/h** on drivers the fit never saw. The parts are all options that
 stay off for now.
 
 ## What real cars do
@@ -32,17 +32,17 @@ laps, and speeds are scored on laps kept out. The cases with the drivetrain loss
 
 | Speed miss 100 m past the apex [km/h RMS] | Unseen drivers | Final stints |
 |---|---|---|
-| Surveyed road, default driving | 33.6 | 30.8 |
-| Drivetrain losses | 27.5 | 25.7 |
-| Measured battery power | 26.5 | 23.6 |
-| Driver's pedal | 26.2 | 23.5 |
-| Rear-axle traction limit | 21.4 | 18.4 |
-| Losses and battery | 19.6 | 17.1 |
-| Losses, battery and rear axle | 15.4 | 13.0 |
-| **Losses, battery and pedal** | **9.3** | **8.3** |
-| All four | 9.1 | 8.3 |
+| Surveyed road, default driving | 32.8 | 30.0 |
+| Drivetrain losses | 27.0 | 25.1 |
+| Measured battery power | 26.0 | 23.1 |
+| Driver's pedal | 25.7 | 23.0 |
+| Rear-axle traction limit | 20.5 | 17.4 |
+| Losses and battery | 19.1 | 16.5 |
+| Losses, battery and rear axle | 14.5 | 12.0 |
+| **Losses, battery and pedal** | **8.8** | **7.7** |
+| All four | 8.3 | 7.3 |
 
-Every case beats the default driving on all 8 draws of both sets. The rear axle helps most alone, but adds only 0.2 km/h once the
+Every case beats the default driving on all 8 draws of both sets. The rear axle helps most alone, but adds only 0.5 km/h once the
 pedal is in. Both hold the power back in the same place, and limited rear grip is a likely reason drivers feed it in (not
 tested).
 
@@ -69,7 +69,7 @@ Every sample of 542 race training laps and 29 qualifying laps, sorted by what th
 
 **In the race, braking can't pay for a lap.** With coasting and full throttle it gives back at most 4.5 MJ of the 6.4 spent.
 The battery can't run down lap after lap, so the other 1.9 MJ has to be charged on part throttle, a bit under half the room there.
-The replay charges only under braking, so it spends 6.7 MJ and recovers 4.3.
+The replay charges only under braking, so it spends 6.6 MJ and recovers 4.3.
 
 **In qualifying, cars charge at full throttle**, about 0.7 MJ a lap. The most is over the last 220 m or so of the main straight
 before braking for Turn 1, then before Turns 4, 5 and 10. A car can start full and finish empty, so this lap doesn't have to
@@ -91,10 +91,10 @@ The race and qualifying totals are in [barcelona-energy-account.csv](barcelona-e
 
 ## What is left
 
-- **The energy is 2.4 MJ short** in the replay, which charges only under braking ([above](#where-the-battery-energy-comes-from)).
-- **Corner minimum speeds don't change** (8.4 and 9.5 km/h). T12 and T14 there are a separate error.
-- T1, T3, T4 and T12 are still 11 to 16 km/h fast on the exit.
+- **The energy is 2.3 MJ short** in the replay, which charges only under braking ([above](#where-the-battery-energy-comes-from)).
+- **Corner minimum speeds don't change** (5.7 and 7.1 km/h). T12 and T14 there are a separate error.
+- T1, T4 and T12 are still 9 to 19 km/h fast on the exit.
 - Battery power is measured at this race, not predicted. Another circuit needs its own, or a rule for how teams spend it.
 - These lines were not searched again with the effects on. [That test came next](barcelona-whole-model.md): the exits miss by
-  12.0 and 10.0 km/h on the lines it finds, and T14 keeps the whole from passing.
+  12.6 and 10.5 km/h on the lines it finds, and T14 keeps the whole from passing.
 - One team's gears stand for the field's.

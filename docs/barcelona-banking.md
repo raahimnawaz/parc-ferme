@@ -49,7 +49,7 @@ fitted grip already hides most of it.
 
 ## The test
 
-**Superseded in part, 2026-12-23.** This test ran on a road that was [laid in the wrong place](barcelona-t1-error.md), which is what makes T1 too fast. On the [measured road](barcelona-road.md) with dips, adding banking changes the miss by 0.1 km/h or less, so its own gain is not established.
+**Superseded in part, 2026-12-23.** This test ran on a road that was [laid in the wrong place](barcelona-t1-error.md), which is what makes T1 too fast. On the [measured road](barcelona-road.md) with dips, adding banking takes 0.7 km/h off both misses, on 6 and 7 of 8 draws.
 
 The flat and the banked car were each refitted to the race's training laps, then scored on nine corner speeds from six
 drivers and from final stints kept out of the fit, over eight draws of the line search. The rule was set before the first run:

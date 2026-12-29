@@ -1,90 +1,97 @@
 # Every circuit
 
-What the lap model has for each 2026 circuit, where it came from, and how Barcelona's car does there. As of 2026-12-23
+What the lap model has for each 2026 circuit, where it came from, and how Barcelona's car does there. As of 2026-12-28
 the track builds at all 23 races.
 
 ## Result
 
 **Barcelona's car doesn't carry over yet.** A pass is a miss of 8.14 km/h or less over a circuit's corners. On the road
-the model uses today it passes nowhere. On the measured roads it passes at 2 of the 22 circuits, Interlagos and Las
-Vegas, and Monaco misses by 0.03 km/h. A better start for the line search, tried afterwards, makes it 4.
+the model uses today it passes nowhere. On the measured roads it passes at 1 of the 22 circuits, Interlagos, and Las
+Vegas, Mexico City and Monaco miss by less than 0.4 km/h. A better start for the line search, tried afterwards, adds Las
+Vegas.
 
 ![How far Barcelona's car misses at each circuit](circuits.png)
 
 | In the race | Needed | Today's road | Measured road | With dips and slopes | Measured road, finished start |
 |---|---|---|---|---|---|
-| Circuits passed | | 0 of 22 | 2 of 22 | 1 of 9 | 4 of 22 |
-| Average miss [km/h] | 8.14 | 18.5 | 14.1 | 15.3 | 12.6 |
-| The same with the car refitted at each circuit | | 12.3 | 8.8 | 8.8 | 7.2 |
-| Closer than a car without downforce | 16 of 22 | 12 | **16** | 5 of 9 | **20** |
-| Closer than on today's road | 16 of 22 | | **17** | 7 of 9, needs 8 | **18** |
+| Circuits passed | | 0 of 22 | 1 of 22 | 0 of 9 | 2 of 22 |
+| Average miss [km/h] | 8.14 | 18.4 | 15.3 | 17.0 | 14.1 |
+| The same with the car refitted at each circuit | | 12.3 | 9.3 | 9.9 | 7.9 |
+| Closer than a car without downforce | 16 of 22 | 12 | 14 | 4 of 9 | **17** |
+| Closer than on today's road | 16 of 22 | | 15 | 5 of 9, needs 8 | **17** |
 
-The last column was added after the others had been read.
+The last column was added after the others had been read. The measured road alone isn't enough: the car is closer than
+on today's road at 15 circuits and than a car without downforce at 14, short of the 16 that luck wouldn't give. With the
+finished start it passes both, at 17.
 
 **The road caused the worst misses.** The timing feed gives the path the cars took, not the road, and today's road is
 laid around that path as if it were the middle. So the model cuts every chicane a second time. At Montreal's T13 the
-drivers' tightest radius is 43 m and the model's was 109 m, which made it 81 km/h too fast. On the measured road the
-model's is 45 m and it is 9 km/h too slow. Fifteen corners were more than 25 km/h too fast on today's road, by 39 on
-average. On the measured road those average 1 km/h too fast.
+drivers' tightest radius is 43 m and the model's was 110 m, which made it 80 km/h too fast. On the measured road the
+model's is 45 m and it is 8 km/h too slow. Fifteen corners were more than 25 km/h too fast on today's road, by 39 on
+average. On the measured road those average 2 km/h too slow.
 
 **What's left is fast corners.**
 
 | Corner speed [km/h] | Corners | Average error on today's road | On the measured road |
 |---|---|---|---|
-| Under 90 | 53 | −2 | −1 |
-| 90-120 | 49 | +4 | +2 |
-| 120-160 | 40 | −4 | −9 |
-| 160-200 | 24 | −17 | −20 |
-| Over 200 | 13 | −9 | −31 |
+| Under 90 | 53 | −2 | 0 |
+| 90-120 | 49 | +4 | 0 |
+| 120-160 | 40 | −4 | −11 |
+| 160-200 | 24 | −16 | −23 |
+| Over 200 | 13 | −8 | −35 |
 
-So tyre grip carries over and downforce doesn't. With Barcelona's tyre grip, on the model's own lines, the real speeds
-in corners over 160 km/h ask for 3.7 m² of downforce in the race and 4.2 in qualifying (medians, without Shanghai). The
-[published range](barcelona-road.md#published-ranges-for-grip-and-downforce) is 3.2-4.3, and Barcelona's race car has
-2.3. So a normal amount of downforce reaches those speeds on these lines and roads. The field also takes seven of these
-corners flat out in qualifying (Austin T4, Las Vegas T4, Lusail T12 and T13, Shanghai T7, Silverstone T10, Spa T10), so
-even its race speed there is a lower limit on the car. Barcelona's race car falls short of it at all seven, by 14 to 54
-km/h.
+So tyre grip carries over, but the car is too slow in fast corners. With Barcelona's tyre grip, on the model's own
+lines, the real speeds in corners over 160 km/h ask for 3.9 m² of downforce, in the race and in qualifying (medians,
+without Shanghai). The [published range](barcelona-road.md#published-ranges-for-grip-and-downforce) is 3.2-4.3, and
+Barcelona's race car has 2.1. The field also takes seven of these corners flat out in qualifying (Austin T4, Las Vegas
+T4, Lusail T12 and T13, Shanghai T7, Silverstone T10, Spa T10), so even its race speed there is a lower limit on the
+car. Barcelona's race car falls short of it at all seven, by 15 to 59 km/h.
 
-At five circuits one corner makes at least 73% of the squared miss. Four are fast: Austin T4 (54 km/h too slow), Spa T10
-(40), Madring T11 (36) and Miami T5 (32). The fifth is Montreal's T8, a chicane taken at 121 km/h (26 too slow). Even
-the smoothest line between its white lines turns at 35 m, which at that speed needs a tyre grip of 2.6, where real tyres
-have about 2. So the real cars must be using the kerbs.
+**Part of that is the line, not the car.** The line search stops short at 16 of those 37 corners, at 10 circuits:
+started there from an even curve instead, the same search finds a lap more than 0.02 s quicker on at least 7 of 8 draws.
+With the quicker lap kept, on the finished start's lines, the 37 average 17 km/h too slow instead of 25. So they ask for
+less downforce than the medians above. Fixing the search is still to do.
 
-The car isn't all of it. Refitted at each circuit it still misses by 8.8 km/h on the measured roads, and passes at 10 of
+At five circuits one corner makes at least 70% of the squared miss. Four are fast: Austin T4 (59 km/h too slow), Spa T10
+(39), Madring T11 (36) and Interlagos T6 (11). The fifth is Montreal's T8, a chicane taken at 121 km/h (26 too slow).
+Even the smoothest line between its white lines turns at 35 m, which at that speed needs a tyre grip of 2.6, where real
+tyres have about 2. So the real cars must be using the kerbs.
+
+The car isn't all of it. Refitted at each circuit it still misses by 9.3 km/h on the measured roads, and passes at 8 of
 the 22. The rest is the line, the road and the model.
 
-**Part of it is where the line search starts.** It starts from the smoothest line through the road, which was solved
-only once and hugs the inside of hairpins. Solved to the end, at Barcelona too, the car misses by 12.6 km/h instead of
-14.1, and by less at 17 of the 22 circuits (16 needed). It passes at Interlagos, Las Vegas, Monaco and Singapore, and
-refitted at each circuit it passes at 15 instead of 10. Shanghai's slow corners go from 15 km/h too slow to 2. The
-finished start is off by default, because it moves every published lap.
+**Where the line search starts matters too.** It starts from the smoothest line through the road, which was solved only
+once and hugs the inside of hairpins. Solved to the end, at Barcelona too, the car misses by 14.1 km/h instead of 15.3.
+It is closer at 14 of the 22 circuits, short of the 16 needed. It passes at Interlagos and Las Vegas, and refitted at
+each circuit it passes at 10 instead of 8. Shanghai's slow corners go from 15 km/h too slow to under 2. The finished
+start is off by default, because it moves every published lap.
 
-**The model's own clock doesn't prefer those lines, and its exits are why.** The same car is faster on them at only 11
-of the 22 circuits. Driven with each race's own measured battery, pedal and drivetrain losses, it is faster on them at
-20 (16 needed), by 0.7 s a lap on average. The default exits are too strong, so a slow, tight hairpin costs the model
-too little.
+**The model's own clock doesn't prefer those lines, and its exits are why.** The same car is faster on them at only 9 of
+the 22 circuits. Driven with each race's own measured battery, pedal and drivetrain losses, it is faster on them at 19
+of 21 (15 needed, [Spielberg left out](#the-test)), by 0.6 s a lap on average. The default exits are too strong, so a
+slow, tight hairpin costs the model too little.
 
-**Qualifying isn't the fairer test.** On either road, Barcelona's qualifying car misses by less than its race car at 7
-of the 21 circuits, where 15 were needed. On the measured roads that is 16.6 km/h against 14.5, with one pass, Spa. The
-two cars have the same tyre grip (1.95 and 1.98) but not the same downforce: 4.7 m² from qualifying, 2.3 from the race.
-In corners over 160 km/h elsewhere, the first is 13 km/h too fast on average and the second 24 too slow. Barcelona's
-race reads low because its field held back most in the fast corners: T9 was 20% slower than in qualifying, T5 8%. One
-circuit doesn't pin down downforce.
+**Qualifying carries over better on the measured roads, but short of the rule.** There Barcelona's qualifying car misses
+by 14.3 km/h against its race car's 15.8. It is closer at 12 of the 21 circuits, where 15 were needed, and passes at
+Mexico City and Spa. It does beat a car without downforce, at 19. On today's road it is closer than the race car at only
+5. The two cars have nearly the same tyre grip (2.11 and 2.02) but not the same downforce: 3.9 m² from qualifying, 2.1
+from the race. In corners over 160 km/h elsewhere, the first is 2 km/h too fast on average and the second 27 too slow.
+Barcelona's race reads low because its field held back most in the fast corners: T9 was 20% slower than in qualifying,
+T5 8%. One circuit doesn't pin down downforce.
 
 **One car for every circuit is closer, but doesn't pass either.** Fitted to all the others at once, tyre grip comes out
-at 2.10 and downforce at 2.7 m². In the race on the measured roads that car misses the circuit left out by 12.4 km/h,
-against 14.1 for Barcelona's, and passes at 4: Hungaroring, Interlagos, Las Vegas and Melbourne. It beats Barcelona's
-car at 15 of 22, one short of the 16 needed. Silverstone alone holds its downforce down: without it the rest give 3.2
-m². Fitted to qualifying instead, the one car has the same tyre grip, 2.07, and 3.6 m² of downforce, inside the
-published 3.2-4.3. It misses by 13.6 km/h against 16.6 and beats Barcelona's qualifying car at 15 of 21, just enough,
-but passes at only 3: Hungaroring, Monza and Spa. Both drive the lines found for Barcelona's car, not their own. On the
-finished start's lines the race gives a grip of 1.84 and 3.4 m², both inside the published ranges, and a miss of 11.2,
-but it beats Barcelona's car at only 14.
+at 2.18 and downforce at 2.5 m². In the race on the measured roads that car misses the circuit left out by 12.9 km/h,
+against 15.3 for Barcelona's, and passes at Interlagos and Melbourne. It beats Barcelona's car at 14 of 22, where 16
+were needed. Silverstone alone holds its downforce down: without it the rest give 3.0 m². On the finished start's lines
+it does beat Barcelona's car at 16, just enough. There it misses by 11.7, passes at Las Vegas as well, and has a grip of
+1.94 and 3.1 m². Fitted to qualifying instead, the one car has a grip of 2.23 and 3.2 m². It misses by 14.0 km/h against
+14.3, beats Barcelona's qualifying car at 12 of 21, where 15 were needed, and passes only at Spa. All three drive the
+lines found for Barcelona's car, not their own.
 
-**Two predictions came out backwards.** Circuits given softer tyres don't need more grip (rank correlation −0.51, where
-+0.36 was needed), and the car isn't too fast where the field held back most (−0.67). Both follow corner speed: at fast
-circuits the field holds back more (0.85) and Pirelli brings harder tyres (0.55), and those are the circuits where the
-car is short of downforce. At equal corner speed neither is larger than chance.
+**Two predictions came out backwards.** On the measured roads, circuits given softer tyres don't need more grip (rank
+correlation −0.38, where +0.36 was needed), and the car isn't too fast where the field held back most (−0.67). Both
+follow corner speed: at fast circuits the field holds back more (0.85) and Pirelli brings harder tyres (0.55), and those
+are the circuits where the car is short of downforce. At equal corner speed neither is larger than chance.
 
 Every circuit's numbers are in [circuits.csv](circuits.csv).
 
@@ -95,14 +102,14 @@ Every circuit's numbers are in [circuits.csv](circuits.csv).
 This is the race on the measured roads with the finished start, without slopes. A hairpin turns 130° or more below 110
 km/h. A chicane has a bend the other way within 90 m.
 
-- **Most right: the lowest speed in slow corners.** Of the 107 hairpins, chicanes and other slow corners, 59 are within
-  5 km/h and 92 within 10. The furthest is Baku's T15, 32 too fast.
+- **Most right: the lowest speed in slow corners.** Of the 107 hairpins, chicanes and other slow corners, 65 are within
+  5 km/h and 93 within 10. The furthest is Baku's T15, 32 too fast.
 - **Top speed is close.** On each circuit's longest straight it is 7 km/h off (median), and within 1 at Baku, Melbourne,
   Mexico City and Miami. Madring is the furthest, 22 too slow.
-- **Most wrong: corners over 160 km/h.** The car is too slow at 36 of the 37: by 50 km/h at Austin's T4, 43 to 49 at
-  Lusail's T12 to T15 and 38 at Spa's T10. The exception is Silverstone's T9, 2 too fast at 250 km/h.
-- **Wrong almost everywhere: leaving slow corners.** 60 m after them the car is 29 km/h too fast. Driven with each
-  race's own measured battery power, pedal and drivetrain losses it is 12 too fast.
+- **Most wrong: corners over 160 km/h.** The car is too slow at 36 of the 37: by 51 km/h at Austin's T4, 45 to 53 at
+  Lusail's T12 to T15 and 34 at the Hungaroring's T4. The exception is Sepang's T7, 1.5 too fast at 168 km/h.
+- **Wrong almost everywhere: leaving slow corners.** 60 m after them the car is 28 km/h too fast. Driven with each
+  race's own measured battery power, pedal and drivetrain losses it is 11 too fast.
 
 ### Where in each corner
 
@@ -111,13 +118,13 @@ km/h. A chicane has a bend the other way within 90 m.
 Each corner is cut into 100 slices of 3 m, 150 m either side of its apex. This is the race on the measured roads.
 
 - **Slow corners go wrong on the way out.** Under 120 km/h the lowest speed is right, but 60 m after the apex the model
-  is 33 km/h too fast. Between 15 and 60 m after it, it is too fast at 96 of those 102 corners. Barcelona has the [same
+  is 32 km/h too fast. Between 15 and 60 m after it, it is too fast at 96 of those 102 corners. Barcelona has the [same
   error at the same size](barcelona-exits.md), from the battery's power, the driver's pedal and the drivetrain's losses.
   All three are built, and off here.
-- **Fast corners go wrong at turn-in.** Over 160 km/h the model is 22 km/h too slow between 60 and 15 m before the apex,
-  and 14 at the apex. Drivers lose 45 km/h on the way in (median) and the model loses 90, more than they do at all 37 of
-  these corners.
-- **It arrives too fast.** At 100 m before the apex it is 15 to 20 km/h too fast in every group of corners up to 200
+- **Fast corners go wrong at turn-in.** Over 160 km/h the model is 25 km/h too slow between 60 and 15 m before the apex,
+  and 17 at the apex. Drivers lose 45 km/h on the way in (median) and the model loses 90, more than they do at 36 of
+  these 37 corners.
+- **It arrives too fast.** At 100 m before the apex it is 13 to 20 km/h too fast in every group of corners up to 200
   km/h.
 
 Each corner's errors are in [circuits-corners.csv](circuits-corners.csv), on each road and with the finished start
@@ -127,26 +134,26 @@ enough).
 ## Known errors
 
 - **Dips and slopes hurt at the flatter circuits.** Barcelona's nine corners lean in by 4.2% on average, worth about a
-  tenth more cornering. With slopes on, the fit gives that to the road instead of the tyres (grip 1.62, was 1.98), and
-  the car loses it wherever corners lean less: 5 to 8 km/h at Austin, Las Vegas, Madring, Miami, Monaco and Montreal.
-  Zandvoort's corners lean 8.6% and its miss falls from 20.5 to 13.4. Real cars don't lose that grip on the flat, and
+  tenth more cornering. With slopes on, the fit gives that to the road instead of the tyres (grip 1.63, was 2.02), and
+  the car loses it wherever corners lean less: 6 to 8 km/h at Austin, Las Vegas, Madring, Miami, Monaco and Montreal.
+  Zandvoort's corners lean 8.6% and its miss falls from 19.6 to 13.6. Real cars don't lose that grip on the flat, and
   why isn't known. Fitting one car to the nine circuits together doesn't fix it: with slopes and dips the circuit left
-  out is closer at 4 of the 9, and the average miss is 13.2 km/h against 11.6 without. The nine corners that lean more
-  than 6%, five of them Zandvoort's, then come out 11 km/h too fast on average. By that fit the field gets about 40% of
-  the speed the model gives for a slope, but nine circuits leave room for anything from none to 90%.
+  out is closer at 4 of the 9, and the average miss is 14.2 km/h against 12.5 without. The nine corners that lean more
+  than 6%, five of them Zandvoort's, then come out 15 km/h too fast on average. By that fit the field gets about a
+  quarter of the speed the model gives for a slope, but nine circuits leave room for anything from none to 85%.
 - **Drivers use more road than the model may.** By the feed's positions the field's own line has the car over a white
   line at 62 of the 172 corners outside Shanghai. The model stays 0.3 m inside them, and has no kerbs or track limits.
-- **Lap times aren't scored.** On the measured roads the model's race lap is 1 s slow (Lusail) to 9.5 s fast (Sepang).
+- **Lap times aren't scored.** On the measured roads the model's race lap is 1.4 s slow (Lusail) to 9.4 s fast (Sepang).
   It doesn't have traffic, tyre saving or each race's energy limit. With each race's own measured driving, on the
-  finished start's lines, the median lap goes from 4.7 s too fast to 2.6.
+  finished start's lines, the median lap goes from 4.1 s too fast to 1.6.
 - **The line depends on where its search starts.** The search moves one point at a time and stays near its start. The
-  same car's laps from the two starts differ by 0.2 s at the median circuit and 1.3 s at Spielberg. [Barcelona's
-  T14](barcelona-whole-model.md) sticks from both.
+  same car's laps from the two starts differ by 0.2 s at the median circuit and 1.6 s at Spielberg. From an even curve
+  it finds a quicker line at [16 of the 37 fast corners](#result), and at [Barcelona's T14](barcelona-whole-model.md).
 - **Some corners are out of reach.** With Barcelona's tyre grip, 21 of the 179 corners ask for more than 6 m² of
-  downforce, most of them hairpins. With the finished start 10 do. One is Zandvoort's T3, whose 18% banking these roads
-  leave out, and one is Montreal's T8. The other eight haven't been traced.
+  downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
+  whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
 - **Five roads have one width almost all the way round**: Baku, Las Vegas, Lusail, Monaco and Singapore. At Baku's T15
-  the model turns at 42 m where the feed's line turns at 23, and is 26 km/h too fast, the most of any corner on the
+  the model turns at 43 m where the feed's line turns at 23, and is 26 km/h too fast, the most of any corner on the
   measured roads.
 
 ## What is in
@@ -160,7 +167,7 @@ enough).
 | Tyre compounds, lowest running pressures, camber limits | Pirelli's sheet for each race, published by the FIA: `core/tyres_2026.csv` |
 
 Zones are measured from the corner before, so they don't depend on where a session's laps start. Barcelona and Spielberg
-keep their own zones and their laps are unchanged. Laps on wet tyres don't count as green.
+keep their own zones. Laps on wet tyres don't count as green.
 
 ## Data checks
 
@@ -281,16 +288,29 @@ Three comparisons were added later:
   km/h too slow on average, should come within the 9 km/h that every other circuit's are.
 
 One more check was written after that run had been read. The same car was faster on the lines from the finished start at
-only 11 circuits. If that is because the model leaves slow corners too fast, driving both sets of lines with each race's
-own [battery power, pedal and drivetrain losses](barcelona-exits.md) should put the finished start ahead at 16 or more.
+only 11 circuits (9 in the second run). If that is because the model leaves slow corners too fast, driving both sets of
+lines with each race's own [battery power, pedal and drivetrain losses](barcelona-exits.md) should put the finished
+start ahead at 16 or more.
+
+**Spielberg no longer counts in that check.** Its battery use is kept for S9's next test there, and this bench shouldn't
+have read it. It was read twice on 23 December: by this check, which gave only lap times, and by a one-off script that
+also saved modelled speeds along its corners. The bench now leaves it out, so the check covers 21 circuits and needs 15.
+
+**These laps had been read before.** The results above are from the second run, on 28 December. The first, on 23
+December, gave 2 passes on the measured roads and 4 with the finished start, and there the measured road passed rules 2
+and 3. Faults in the code were fixed in between, and no rule changed. The main one let the line leave the road wherever
+the timing feed's path did: at every circuit but Shanghai, for 5% of the lap on average and by up to 5.7 m, at Monza.
+Every line now stays inside the white lines. The heights and slopes also sat up to 14 m along the lap from their place,
+and past Suzuka's T9, where the track crosses itself, the road's edges were read off the wrong pass.
 
 ## Still to do
 
 - **One car from every circuit.** One circuit doesn't pin down downforce, so the car should come from all of them: one
   tyre grip, and a downforce for each circuit, since teams change wings. That downforce can be read from practice and
-  tested on the race. Drive it the way the field drives, from the finished start: driven that way, the model prefers the
-  lines that match the real corner speeds better. This is S10's gate, the tyre and downforce split. Slopes stay out of
-  it until they help at a circuit the car hasn't seen. Its rules are in [the season car](season-car.md).
+  tested on the race. Drive it the way the field drives, from the finished start: driven that way, the model prefers
+  those lines, and on average they match the real corner speeds better. This is S10's gate, the tyre and downforce
+  split. Slopes stay out of it until they help at a circuit the car hasn't seen. Its rules are in [the season
+  car](season-car.md).
 - Use the roads. They stay off until a car that fits them exists.
 - The FIA's energy limits for each race, engine-part use and penalties.
 - Laps with car damage, which still count as green.

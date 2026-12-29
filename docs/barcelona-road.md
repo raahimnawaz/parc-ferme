@@ -1,9 +1,9 @@
 # Barcelona's real road, and where the corner errors come from
 
 The model can now drive on the surveyed road: the real white lines, the crests and dips, and the banking
-(`surveyed=("road", "dips", "banking")` on `circuit_model` and `grip.analyse`). None of it is fitted to laps. It stays
-**off**: it puts the line where cars drive, but corner speeds it wasn't fitted on get worse, because it uncovers two
-other errors.
+(`surveyed=("road", "dips", "banking")` on `circuit_model` and `grip.analyse`). None of it is fitted to laps. With all three,
+corner speeds it wasn't fitted on get better, and it **passes** the rule set for it. It is still **off** by default, because
+turning it on would move every number published for this race.
 
 ## What was measured
 
@@ -19,8 +19,8 @@ car stays 0.3 m inside the white lines.
 | Line | Distance from the rubber in corners (RMS) | Lap with the car over a white line |
 |---|---|---|
 | Timing feed | 1.9 m | 5% |
-| Model now | 4.0 m | 34%, by up to 6.4 m |
-| Model on a surveyed road (first version, before the photo) | 1.9 m | 3% |
+| Model now | 4.0 m | 34%, by up to 6.5 m |
+| Model on the surveyed road | 1.9 m | none |
 
 ## The test
 
@@ -30,13 +30,31 @@ now on both holdouts, and better on at least 6 of 8 draws in each. The bench is 
 
 | RMS corner-speed miss [km/h] | Unseen drivers | Final stints | Tyre grip | Downforce area [m²] |
 |---|---|---|---|---|
-| Now | **6.40** | **8.14** | 1.81 | 2.47 |
-| Real white lines | 11.16 | 11.98 | 1.98 | 2.30 |
-| and dips | 8.33 | 9.49 | 1.83 | 3.18 |
-| and banking | 8.44 | 9.47 | 1.62 | 3.52 |
+| Now | 7.02 | 8.65 | 1.81 | 2.52 |
+| Real white lines | 10.84 | 11.65 | 2.02 | 2.11 |
+| and dips | 6.45 | 7.77 | 1.88 | 2.85 |
+| and banking | **5.74** | **7.06** | 1.63 | 3.41 |
 
-**It misses the rule.** A first version, on a road centre about 1 m off, [scored 5.40 and 6.48](barcelona-t1-error.md). That
-does not survive the measured edges. T1 goes from +9.5 to −3.1 km/h, but T14 goes to −21.7 and T12 to +9.0.
+**With the dips and banking it passes**, closer than now on 7 of 8 draws of both sets. Tyre grip and downforce move into their
+[published ranges](#published-ranges-for-grip-and-downforce) too. The white lines alone are worse than now: T14 sits in a dip
+that presses the car down, and without it the model is 28 km/h too slow there. The banking takes another 0.7 km/h off both
+misses, on 6 and 7 of 8 draws.
+
+| Slowest-point error, unseen drivers [km/h] | T1 | T3 | T4 | T5 | T7 | T9 | T10 | T12 | T14 |
+|---|---|---|---|---|---|---|---|---|---|
+| Now | +11.0 | −1.1 | −4.7 | −5.2 | +4.1 | −0.5 | −3.7 | −6.7 | −12.5 |
+| Surveyed road | −5.8 | +0.8 | −2.3 | −1.4 | +1.9 | −0.5 | −3.7 | +8.8 | −12.0 |
+
+T14 is as wrong as before, and T12 goes from 7 km/h too slow to 9 too fast. Both are looked at below.
+
+**These laps had been read before.** The first run of this test failed, with 8.44 and 9.47 km/h for the surveyed road against 6.40
+and 8.14 for the model as it is. Two faults were fixed in between. The line could leave the road by up to 1 m wherever the timing
+feed's path did, and the heights and slopes sat 7 to 8 m along the lap from their place. Keeping the line inside the white lines
+does nearly all of it: 6.21 and 7.53 on its own. The rule didn't change.
+
+The model as it is moved too, to 7.02 and 8.65. The heights change its lap by at most 12 ms, but on six of the eight draws the
+line search then stopped on a different line. So the surveyed road was also scored against the first run's eight draws, and
+passes there on 6 and 7 of 8. The dips without the banking pass only against this run's.
 
 ## Where in each corner
 
@@ -49,31 +67,34 @@ Time error on the surveyed road, in milliseconds. Negative means the model gains
 
 | Corner | 150–60 m before | 60–15 m before | Apex ±15 m | 15–60 m after | 60–150 m after |
 |---|---|---|---|---|---|
-| T1 | −109 | +51 | −38 | −144 | −292 |
-| T3 | −275 | −22 | −8 | −26 | −136 |
-| T4 | −79 | +39 | −33 | −137 | −298 |
-| T5 | −117 | +81 | −22 | −243 | −322 |
-| T7 | −62 | +27 | −37 | −210 | −309 |
-| T9 | −77 | +6 | −8 | −21 | −64 |
-| T10 | −10 | +220 | −66 | −293 | −462 |
-| T12 | −133 | +17 | −100 | −176 | −372 |
-| T14 | −2 | +104 | +32 | −28 | −40 |
+| T1 | −88 | +83 | −38 | −133 | −245 |
+| T3 | −252 | −5 | −4 | −17 | −114 |
+| T4 | −48 | +105 | −41 | −152 | −318 |
+| T5 | −92 | +83 | −26 | −248 | −322 |
+| T7 | −47 | +43 | −48 | −218 | −314 |
+| T9 | −72 | +14 | +3 | −15 | −62 |
+| T10 | −6 | +191 | −69 | −282 | −446 |
+| T12 | −140 | +19 | −91 | −165 | −362 |
+| T14 | −16 | +63 | +17 | −30 | −44 |
 
-- **The exit is the largest error at seven of the nine corners.** From 10 to 80 m after the apex the model pulls 1.5 g at
-  T7 where real cars pull 0.8, and 1.7 against 0.9 at T5. The drivers are at 50–83% throttle there. The windows overlap
+- **The exit is the largest error at six of the nine corners.** From 10 to 80 m after the apex the model pulls 1.4 g at
+  T7 where real cars pull 0.8, and 1.6 against 0.9 at T5. The drivers are at 52–83% throttle there. The windows overlap
   between neighbours such as T3 and T4, so the columns can't be added into a lap.
-- **The model's slowest point is 10–29 m too early** at every corner but T3. It turns in hard, then leaves early.
+- **The model's slowest point is 9–33 m too early** at every corner. It turns in hard, then leaves early.
 - **T14 is the line.** Real cars hold about 213 km/h for over 100 m. Held to within 0.3–1.5 m of the rubber, the model misses
-  T14 by at most 6 km/h, because the radius is 106–112 m instead of 93 m. The model's own clock prefers that path too, but
+  T14 by at most 6 km/h, because the radius is 106–112 m instead of 99 m. The model's own clock prefers that path too, but
   [its search never finds it](barcelona-whole-model.md#t14-the-search-gets-stuck).
-- **T12 is not the line.** The model is still 11–15 km/h too fast on the rubber.
+- **T12 is not the line.** The model is still 11–14 km/h too fast on the rubber.
 - T9 and T10 can't be separated this way: the rubber is too faint there to give a sensible path.
 
-**Tested and rejected:** a rear-axle traction limit in the search and the fit. The miss was 8.72 and 9.99 km/h against
-8.44 and 9.47 without it. The exits were [traced afterwards](barcelona-exits.md): battery power, the driver's pedal and drivetrain losses.
+**A rear-axle traction limit helps too.** With it in the search and the fit, the miss is 4.89 and 6.47 km/h against 5.74 and
+7.06 without it, better on 8 and 7 of 8 draws, with grip at 1.57 and downforce area at 3.66 m². On the first run's lines, which
+could leave the road, it made both worse (8.72 and 9.99 against 8.44 and 9.47) and was rejected. It had no rule set first and
+these laps had been read, so this is a lead, not a pass. It stays off.
 
-**Tested since:** the same road with those three switched on in the search as well
-([the whole model](barcelona-whole-model.md)). Exits and lap time come much closer, and T14 still fails the rule.
+**The exits were traced afterwards** to [battery power, the driver's pedal and drivetrain losses](barcelona-exits.md). With those
+three switched on in the search as well ([the whole model](barcelona-whole-model.md)), exits and lap time come much closer, but
+T14 gets worse and the slowest points come out no closer than the model as it is.
 
 ## Published ranges for grip and downforce
 
@@ -83,8 +104,8 @@ Time error on the surveyed road, in milliseconds. Negative means the model gains
 | Peak sideways tyre grip | 2.0 at 3,000 N, less 0.05 per 1,000 N more: the mean of 1.85 at the front and 2.15 at the rear | [TUM's F1 car](https://github.com/TUMFTM/laptime-simulation/blob/master/laptimesim/input/vehicles/F1_Shanghai.ini) |
 | Downforce area in corners, 2026 | about 3.2–4.3 m² | Low end: the same paper's 3.0 × 1.5 m², less the 30% [the rules aim for](https://www.redbull.com/ca-en/f1-new-rules-regulations). TUM's car, less the same 30%, gives 3.4. High end: 2.8 × 1.55 m² from [a 2026 lap study](https://nhsjs.com/2026/quantifying-the-impact-of-2026-formula-one-technical-regulations-on-lap-performance-and-optimal-electrical-energy-deployment-strategy/), which also uses 2.5 |
 
-The model now fits a downforce area of 2.47 m², outside the range, and grip of 1.81, inside it. On the whole
-surveyed road both are inside. That supports the road, and says the wrong road was bending the car. Both tyre figures are for
+The model now fits a downforce area of 2.52 m², outside the range, and grip of 1.81, between the two sources. On the whole
+surveyed road both are inside, at 3.41 m² and 1.63. That supports the road, and says the wrong road was bending the car. Both tyre figures are for
 older tyres, and the 2026 study is not a team or FIA source, so these are ranges for a warning, not targets.
 
 ## Pirelli's sheets

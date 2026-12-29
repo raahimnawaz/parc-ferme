@@ -25,7 +25,7 @@ Checks that don't use corner speeds:
 | Model now | +9.5 | −1.8 | −4.5 | −5.3 | +4.9 | −1.4 | −3.7 | −6.8 | −10.3 |
 | All three | −0.4 | −0.5 | +3.8 | −4.3 | −5.9 | +0.1 | −2.8 | +6.5 | −11.5 |
 
-**Later the same day, on white lines measured from an aerial photo, this gain did not hold:** 8.44 and 9.47 km/h ([test and slice breakdown](barcelona-road.md)). The road centre used here was about 1 m off. The cause of T1's error stands: it goes from +9.5 to −3.1 km/h.
+**On white lines measured from an aerial photo, the gain holds:** 5.74 and 7.06 km/h, against 7.02 and 8.65 for the model as it is ([test and slice breakdown](barcelona-road.md)). The road centre used here was about 1 m off. The cause of T1's error stands: there it goes from 11.0 km/h too fast to 5.8 too slow.
 
 What limits this result:
 

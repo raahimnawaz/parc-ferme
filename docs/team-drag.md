@@ -49,7 +49,7 @@ apart if all three of these hold, and they do:
 | The other circuits predict the gaps at one left out, better than with the teams shuffled (p < 0.01) | p < 0.001 |
 | Readings with the battery off and at the limit agree on who has less drag (p < 0.05) | Correlation 0.77, p = 0.007 |
 
-On simulated seasons with as much running as the real one:
+On 100 simulated seasons with as much running as the real one, none of which the rule was set on:
 
 | Simulated teams | The rule passed |
 |---|---|
@@ -57,7 +57,8 @@ On simulated seasons with as much running as the real one:
 | All equal, but some batteries about 5 kW short of the limit or not quite off, which looks like drag | 3 of 100 |
 | 0.02 m² apart | 81 of 100 |
 
-The 95% ranges held the true value 98% of the time or more.
+The 95% ranges held the true value 98% of the time or more. `--rehearse 100` runs the 100 seasons the rule was set on, and
+those give 0, 5 and 84.
 
 ## How steady it is
 
@@ -88,7 +89,8 @@ At a circuit left out, the other 19 predict each team's gap within 0.020 m² (rm
   been applied, and the rule still holds with it.
 - **Engine power.** Teams that share an engine are taken to get the same power from it, and 10 kW less would read as 0.026 m² more.
   A gap in power shrinks with the cube of speed and one in drag doesn't. On a scale where 0 is all drag and 1 all power, the season
-  gives −0.3 ± 0.65, and simulated seasons of each kind give 0.1 ± 0.3 and 1.1 ± 0.3. That leans to drag and doesn't settle it.
+  gives −0.3 ± 0.65 with the engine's speed taken out, and −1.3 ± 0.8 as read. Simulated seasons of each kind give 0.2 ± 0.3 and
+  1.1 ± 0.3. That leans to drag and doesn't settle it.
 - **Other losses.** What the gearbox loses, and what downforce costs in the tyres, count as drag. A gearbox losing 1% more reads as
   0.01 m².
 - **Speed sensors.** Teams' speed channels agree with the cars' positions within 0.2% (checked once). The ranges allow 0.003 m²
@@ -100,5 +102,6 @@ At a circuit left out, the other 19 predict each team's gap within 0.020 m² (rm
   car would have 0.10 m² more drag than the average team's. Its Honda giving 39 kW less would look the same.
 - **One circuit's gaps.** Teams bring different wings to different circuits, and these are averages over the season.
 - **Drag with the wings closed.** It isn't read.
-- **Spielberg.** It's left out until S9's next test there has been written. Another 15 of 56 sessions have too little steady
+- **Spielberg.** It's left out until S9's next test there has been written ([what has been
+  read](circuits.md#the-test)). Another 15 of 56 sessions have too little steady
   running, all of Monaco's and Singapore's among them.

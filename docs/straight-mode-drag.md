@@ -71,7 +71,7 @@ engine would have to make about 330 kW (40%), and for 0.65 m² about 280 kW (34%
   less and falls 0.3 MJ less short of paying for it.
 - **Each car's own drag.** S4's [ranges](limits.md#s4-against-the-fields-drag) all hold this value, but they are about 1.1 m²
   wide. Teams that share an engine are [told apart](team-drag.md), but only against each other.
-- **Spielberg.** It's left out until S9's next test there has been written.
+- **Spielberg.** It's left out until S9's next test there has been written ([what has been read](circuits.md#the-test)).
 
 ## What it changes
 
