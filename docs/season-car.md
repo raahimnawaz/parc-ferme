@@ -89,7 +89,8 @@ under 120 km/h, where Barcelona's car is 22, and 8 too slow turning into faster 
 
 ### What was checked
 
-These checks came after the scores, on the lines that were scored. None of them changes the car.
+These checks came after the scores, on the lines that were scored. None of them changes the car. The line-search check
+used one of the eight draws, and the last two used three, so read those three as a guide.
 
 | Suspect | Check | Answer |
 |---|---|---|
@@ -127,7 +128,7 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 - **The car is slowest about 12 m before the drivers are**, in slow and fast corners alike, with the feed's delay taken
   out. Why isn't known.
 - **Shanghai is the weakest circuit.** Its practice has almost no telemetry, so the fit reads the sprint, and its
-  positions jump. It misses rules 3, 4 and 5, so no verdict rests on it.
+  positions jump. It already counts as a miss in rules 3, 4 and 5, so none of them holds because of it.
 - **The feed's own line isn't the drivers' line.** At Melbourne's T6 it runs along the outside of the road, and at
   Shanghai's T16 it would take 5.5 g. So this page doesn't compare the car's path with it.
 
