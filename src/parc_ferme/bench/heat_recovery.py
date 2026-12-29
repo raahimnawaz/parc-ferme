@@ -210,7 +210,8 @@ if __name__ == "__main__":
     _, laps = checks.run(session)
     laps["gap_ahead"] = pace.gap_ahead(laps, session.intervals)
     g = grip.analyse(session, laps)
-    grids = channels.lap_grid(session.car_data, laps[laps.green], d["telemetry"]["L"])
+    grids = channels.lap_grid(session.car_data, laps[laps.green], d["telemetry"]["L"],
+                              location=session.table("location"))
     results = audit(d, g.model, g.field, grids)
     results["shared"] = shared_gaps(session, d, results["coverage"])
     (folder / "heat_recovery.json").write_text(to_json(results))
