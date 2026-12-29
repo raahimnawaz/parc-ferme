@@ -58,6 +58,28 @@ def test_typical_lap_runs_to_the_median_lap_and_bests_come_from_timing(bench_ses
             assert t[0] == 0 and t[-1] < c[lap]["time"]
 
 
+def test_lost_pedal_and_brake_readings_leave_a_gap():
+    """Where the feed has no data it writes 104 for both. That isn't full throttle and braking at once."""
+    dates = pd.date_range("2026-03-08 04:00", periods=600, freq="250ms", tz="UTC")
+    cars = pd.DataFrame({"date": dates, "driver_number": 1, "speed": 180, "throttle": 40, "brake": 0, "n_gear": 6,
+                         "rpm": 11000})
+    cars.loc[60:62, "throttle"] = 104
+    cars.loc[59:62, "brake"] = 104
+    laps = pd.DataFrame({"driver_number": 1, "driver": "AAA", "lap_number": [2, 3, 4],
+                         "date_start": dates[[20, 180, 344]], "lap_time": [40.0, 41.0, 41.0], "s1": 13.0, "s2": 13.0,
+                         "s3": 14.0, "st_speed": 300.0, "green": True})
+    grid = channels.lap_grid(cars, laps, 2000.0)
+    x = channels.grid(2000.0)
+    # lap 2 starts at sample 20 and a sample is 12.5 m: each gap runs between the good samples either side of it
+    lost = {"thr": (x > 487.5) & (x < 537.5), "brk": (x > 475.0) & (x < 537.5)}
+    car = channels.car_laps(grid, 2000.0)["AAA"]
+    alone = channels.car_laps({("AAA", 2): grid["AAA", 2]}, 2000.0)["AAA"]
+    for k, value in (("thr", 40), ("brk", 0)):
+        np.testing.assert_allclose(grid["AAA", 2][k], np.where(lost[k], np.nan, value))
+        assert car["fastest"]["ch"][k] == alone["typical"]["ch"][k] == [None if gone else value for gone in lost[k]]
+        assert car["typical"]["ch"][k] == [value] * len(x)
+
+
 def test_zone_spans_keep_a_zone_across_the_line_whole():
     frac = np.arange(10) / 10
     mask = np.array([1, 1, 0, 0, 1, 1, 0, 0, 0, 1], bool)

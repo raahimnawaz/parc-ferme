@@ -11,6 +11,7 @@ from ..sim.barcelona import fuel
 from ..sim.lapsim import straight_zones
 from ..telemetry import corner_samples
 from . import channels
+from .channels import integers as _pack
 
 SCALE = {"load": 100, "grip": 1000, "heat": 1000, "g": 100}
 MODES = ("fastest", "typical")
@@ -101,11 +102,6 @@ def apexes(v_kph, corners, course):
         if idx.size:
             result[n] = int(idx[np.argmin(v_kph[idx])])
     return result
-
-
-def _pack(values, scale):
-    rounded = np.rint(np.asarray(values)*scale)
-    return np.where(np.isfinite(rounded), np.nan_to_num(rounded).astype(int).astype(object), None).tolist()
 
 
 def _zones(rows, lap, track):

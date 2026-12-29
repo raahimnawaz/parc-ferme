@@ -141,7 +141,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     el('Map').setAttribute('viewBox',[minX-70,minY-70,Math.max(...mx)-minX+140,Math.max(...my)-minY+140].join(' '));
     const key = el('MapChannel').value;
     const [values,low,high,unit] = {
-      speed:[lap.ch.v,80,330,' km/h'],gear:[lap.ch.gear,1,8,''],brake:[lap.ch.brk.map(b=>+(b>=50)),0,1,''],
+      speed:[lap.ch.v,80,330,' km/h'],gear:[lap.ch.gear,1,8,''],brake:[lap.ch.brk.map(b=>b==null?null:+(b>=50)),0,1,''],
       grip:[mean(grip),0,Math.ceil(Math.max(100,...mean(grip))/10)*10,'%'],heat:[mean(heat),0,2.5,' MJ']
     }[key];
     const colour = v => v == null ? '#494e54' : `hsl(${211-188*clamp((v-low)/(high-low))} 90% 61%)`;
@@ -166,7 +166,8 @@ function createSystemsWorkspace(D, esc, lift, route) {
     const x0 = x[i], c = D.corners.reduce((a,b) => Math.abs(a.x-x0)<Math.abs(b.x-x0)?a:b);
     const zone = lap.zones.find(z => z.x0<=x0 && z.x1>=x0);
     const turn = zone?.corner ?? (Math.abs(c.x-x0)<140 ? c.n : null);
-    const phase = lap.ch.brk[i]>=50 ? 'Braking' : lap.ch.thr[i]<5 ? 'Lift' : 'Throttle '+lap.ch.thr[i]+'%';
+    const brake = lap.ch.brk[i], pedal = lap.ch.thr[i];
+    const phase = brake==null || pedal==null ? 'No pedal data' : brake>=50 ? 'Braking' : pedal<5 ? 'Lift' : 'Throttle '+pedal+'%';
     text('Clock',time(lap.ch.t[i]/1000));
     text('Location',`${Math.round(x0)} m · ${turn?'Turn '+turn+' · ':''}${phase}`);
     el('Scrub').setAttribute('aria-valuetext',el('Location').textContent);

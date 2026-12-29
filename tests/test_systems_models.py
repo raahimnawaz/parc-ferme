@@ -78,6 +78,16 @@ def test_brake_intervals_conserve_energy_and_ignore_unflagged_coast():
     assert not discs.wheel_brake_kw(np.full_like(speed, 500.), speed, active).any()
 
 
+def test_slowing_counts_as_braking_where_the_brake_reading_is_lost():
+    v = np.array([70., 70., 62., 55., 50., 50., 50.])
+    brake = np.array([0., 0., np.nan, np.nan, np.nan, 0., 0.])
+    dt = np.full(7, .2)
+    speed, slope, active = discs.braking_inputs(v, np.zeros_like(v), brake, dt)
+    power = discs.wheel_brake_kw(800*G*slope, speed, active)
+    assert np.isclose(power @ dt * 1000, .5*800*(70**2-50**2))
+    assert power[0] == power[4] == power[5] == 0
+
+
 def test_energy_never_bridges_a_missing_brake_or_wraps_the_finish():
     v = np.array([65., 60., 45., 40.])
     dt = np.full(4, .2)
