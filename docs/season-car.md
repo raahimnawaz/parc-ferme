@@ -26,9 +26,10 @@ both before any race was scored with this car.
 The counts below are over 21, because Barcelona's race was used to build the model.
 
 **Practice laps.** Only long runs count: green laps without the first and last of each set of tyres, at least four in a
-row, within 7% of that session's typical long-run lap, and followed by the position feed from start to end. That leaves
-4,860 laps, from 56 at Singapore to 411 at Sepang. Six sprint weekends have one practice session, and Las Vegas had one
-dry one. The rule was set on practice laps alone.
+row, within 7% of that session's typical long-run lap, and followed by the position feed and the telemetry from start to
+end. That leaves 4,987 laps, from 56 at Singapore to 411 at Sepang. Six sprint weekends have one practice session, and
+Las Vegas had one dry one. Shanghai's one has telemetry on 25 of 99 long-run laps, so there the fit reads the sprint,
+run the day before the race. The rule was set on practice laps alone.
 
 **The fit.** A corner's lowest speed in practice is the lap model's speed for that circuit's car, plus an error of the
 same size at every corner:
@@ -93,6 +94,7 @@ later in the season, which a forecast couldn't.
   there. How the two lines are joined was chosen on the model's own lap time alone.
 - **`carried` is new**, so the gain from the lines can be told from the gain from the car.
 - **Spielberg is out**, so a rule that needed 16 of 22 circuits needs 15 of 21.
-- **Laps the position feed lost no longer count**, 51 of 4,911.
+- **Laps the position feed lost no longer count**, 51 of 4,911, and neither do laps without telemetry, 11 more.
+- **Shanghai reads its sprint**, since its practice has almost no telemetry.
 
 The bench is `python -m parc_ferme.bench.season`, in four stages: `fit`, `recover`, `race` and `score`.

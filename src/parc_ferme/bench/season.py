@@ -57,8 +57,9 @@ from .road import SEEDS
 from .slices import pooled
 
 # Without Spielberg, whose battery use stays unread for S9 (`models.driving`). Hungary's second practice is scored in
-# place of its race, so it isn't here. Barcelona's test days aren't practice.
-PRACTICE = {"Melbourne": (11227, 11228, 11229), "Shanghai": (11235,), "Suzuka": (11246, 11247, 11248),
+# place of its race, so it isn't here. Barcelona's test days aren't practice. Shanghai's one practice session has
+# telemetry on 25 of its 99 long-run laps, so its sprint, run the day before the race, stands in.
+PRACTICE = {"Melbourne": (11227, 11228, 11229), "Shanghai": (11240,), "Suzuka": (11246, 11247, 11248),
             "Miami": (11270,), "Montreal": (11281,), "Monaco": (11292, 11293, 11294),
             "Barcelona": (11300, 11301, 11302), "Silverstone": (11316,), "Spa": (11327, 11328, 11329),
             "Hungaroring": (11335, 11337), "Zandvoort": (11343,), "Monza": (11354, 11355, 11356),
