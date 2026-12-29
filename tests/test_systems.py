@@ -8,6 +8,7 @@ from parc_ferme.bench import brake_blend, heat_recovery, replay_acceleration
 from parc_ferme.bench import systems as bench
 from parc_ferme.core.car import Car, G
 from parc_ferme.debrief import barcelona, channels, systems
+from parc_ferme.models import state
 from parc_ferme.sim.lapsim import RaceLoads, simulate
 
 PHASES = {"acceleration": {"radius_g": .08}, "deceleration": {"radius_g": .31}}
@@ -34,7 +35,11 @@ def test_course_intervals_dropouts_and_apexes(inputs):
     assert car.mu[2] == pytest.approx(1.5*np.exp(.11+np.sqrt(7)/100))
     assert car.aero.cla_corner[0] == pytest.approx(3.6*np.exp(-.4))
     v = 150-1e4*abs(course.kappa)
-    assert set(systems.apexes(v, model.corner_fraction, course)) == set(model.corner_fraction)
+    apexes = systems.apexes(v, model.corner_fraction, course)
+    assert set(apexes) == set(model.corner_fraction)
+    first = min(apexes)
+    v[apexes[first]+1:apexes[first]+4] = np.nan  # the car may have gone slower where the feed lost it
+    assert set(systems.apexes(v, model.corner_fraction, course)) == set(model.corner_fraction)-{first}
     a = systems.accel_on_grid(np.arange(5.), {"ms": [1000, 2000, 3000], "cg": [10, None, -100]})
     np.testing.assert_allclose(a, [np.nan, .1, np.nan, -1., np.nan])
 
@@ -72,6 +77,48 @@ def test_green_carry_and_views(inputs, bench_session):
     assert compared == driver
     del grids["AAA", 3]
     assert systems.study(*args) is None
+
+
+@pytest.mark.parametrize("lost_s,heat_known", [(1.5, True), (2.6, False)])
+def test_a_gap_in_the_speed_blanks_the_car_but_a_short_one_keeps_its_brake_heat(inputs, bench_session, lost_s,
+                                                                                heat_known):
+    """The heat needs only the speed lost across the gap. S5's acceleration runs on there, over the repeated speed."""
+    model, field, _, track = inputs
+    lap = channels.lap_grid(bench_session.car_data, bench_session.laps, track.length_m)["AAA", 2]
+    car, accel = systems.team_car(field, ROW, 1.15, PHASES), np.full_like(lap["v"], -1.9)
+    whole = systems.derive(lap, accel, 790., track, car)
+    gone = abs(lap["t"]-lap["t"][whole["brake_kw"].argmax()]) < lost_s/2
+    cut = systems.derive(lap | {k: np.where(gone, np.nan, lap[k]) for k in channels.CHANNELS}, accel, 790., track, car)
+    away = abs(lap["t"][:, None]-lap["t"][gone]).min(axis=1)
+    for k in ("ax", "ay", "load_lo", "load_hi", "grip_lo", "grip_hi", "ring_x", "ring_lo", "ring_hi"):
+        lost = np.isnan(cut[k]) if cut[k].ndim == 1 else np.isnan(cut[k]).all(axis=1)
+        assert lost[gone].all() and not lost[away > 1.].any()
+    for k in ("heat_lo", "heat_hi"):
+        if heat_known:
+            np.testing.assert_allclose(cut[k].max(), whole[k].max(), rtol=.1)
+        else:
+            assert np.isnan(cut[k]).all()
+
+
+def test_no_shown_acceleration_comes_from_a_repeated_speed(inputs, bench_session):
+    """The feed repeats its last row in a gap. S5 fits those speeds too, which bends its acceleration beside the gap."""
+    model, field, _, track = inputs
+    number, start, duration = bench_session.laps.loc[1, ["driver_number", "date_start", "lap_time"]]
+    whole = bench_session.car_data.query("driver_number == @number").sort_values("date", ignore_index=True)
+    t = (whole.date-start).dt.total_seconds().to_numpy()
+    within = (t > 2) & (t < duration-2)
+    accel = state.smooth(t, whole.speed.to_numpy(float))[1]
+    gone = np.flatnonzero(abs(t-t[np.nanargmin(np.where(within, accel, np.nan))]) < .75)
+    frozen = whole.copy()
+    held = ["speed", "rpm", "n_gear", "throttle", "brake"]
+    frozen.loc[gone, held] = whole.loc[gone[0]-1, held].to_numpy()
+    frozen.loc[gone[2:], ["throttle", "brake"]] = 104
+    lap = channels.lap_grid(frozen, bench_session.laps, track.length_m)["AAA", 2]
+    bent = np.interp(lap["t"], t, state.smooth(t, frozen.speed.to_numpy(float))[1])
+    shown = systems.derive(lap, bent, 790., track, systems.team_car(field, ROW, 1.15, PHASES))["ax"]
+    seen = np.isfinite(shown)
+    assert seen.mean() > .9
+    np.testing.assert_allclose(shown[seen], np.interp(lap["t"], t, accel)[seen], atol=.1)
 
 
 def test_replay_acceleration_uses_unrounded_solver_steps_and_wraps():

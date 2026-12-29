@@ -17,6 +17,16 @@ def moving_fixes(location: pd.DataFrame) -> pd.DataFrame:
     return location[(location.x != 0) | (location.y != 0)]
 
 
+def lost_rows(car: pd.DataFrame) -> np.ndarray:
+    """Which rows of one car's data, in time order, hold no new reading. With nothing new the feed repeats its last row,
+    and only some rows later writes 104 for the pedals. A flagged row can have new revs and still the old speed."""
+    speed, revs, gear = (np.r_[False, np.diff(car[k].to_numpy(float)) == 0] for k in ("speed", "rpm", "n_gear"))
+    flagged = (car[["throttle", "brake"]].to_numpy(float) > 100).any(axis=1)
+    held = speed & (flagged | revs & gear)
+    reading = np.cumsum(~held)  # which reading each row is, or repeats
+    return held & np.isin(reading, reading[held & flagged])
+
+
 def lap_trace(car_data: pd.DataFrame, start: pd.Timestamp, duration: float) -> pd.DataFrame:
     """Samples of one driver's car data inside [start, start + duration], with the speed
     interpolated onto both ends, time in seconds from the line and distance in metres."""

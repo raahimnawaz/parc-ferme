@@ -4,7 +4,10 @@ channels for each team's car, and the sim car's parameters with the lap-time eff
 Distance is corrected distance, as MoTeC and ATLAS build it: speed integrated over the lap and scaled to the lap
 length. The speed channel is right to 0.1% (the speed_scale check), while the position feed's timestamps jitter.
 Channels are stored as integers: time in ms, speed in km/h, throttle and brake in %, gear, engine speed in 10 rpm.
-Where the feed has no throttle or brake reading it writes 104, and the lap has None from the last reading to the next.
+Where the feed loses a car it repeats the last row, then writes 104 for throttle and brake. The lap has None there, from
+the last reading to the next. A 104 beside a new speed only leaves out that pedal. The clock runs on across the gap: on
+the speeds either side for up to MAX_BRIDGE_S, then on the car's positions, and where those stopped too, on what is left
+of the lap.
 """
 
 import copy
@@ -14,9 +17,10 @@ import numpy as np
 import pandas as pd
 
 from ..core.car import Car
-from ..core.track import nearest
+from ..core.track import FEED_UNITS_PER_M, nearest
+from ..models.state import MAX_BRIDGE_S, MAX_GAP_S
 from ..sim.lapsim import simulate
-from ..telemetry import lasting
+from ..telemetry import lasting, lost_rows, moving_fixes
 
 DX_M = 10.0
 SIM_FUEL_KG = 20.0
@@ -24,6 +28,7 @@ CHANNELS = {"v": "speed", "thr": "throttle", "brk": "brake", "gear": "n_gear", "
 SCALE = {"t": 1000, "rpm": 0.1}
 MIN_SAMPLES = 100
 EDGE_S = 1.0  # car data taken this far either side of the lap, so its ends interpolate
+TYPICAL_SHARE = 0.2  # a typical lap is blank where fewer of the car's laps than this have a reading
 
 
 def _num(v) -> float | None:
@@ -52,31 +57,83 @@ def distance_clock(t, speed_kph, duration):
     return np.r_[0., np.cumsum(.5*(v[1:] + v[:-1])*np.diff(tt))], tt
 
 
-def lap_grid(car_data: pd.DataFrame, laps: pd.DataFrame, length_m: float, dx: float = DX_M) -> dict:
+def _readings(car: pd.DataFrame) -> pd.DataFrame:
+    """One car's rows in time order, with `lost` marked and the speed run straight across those rows for the clock."""
+    car = car.sort_values("date")
+    lost, speed = lost_rows(car), car.speed.to_numpy(float)
+    t = (car.date - car.date.iloc[0]).dt.total_seconds().to_numpy()
+    return car.assign(lost=lost, speed=np.where(lost, np.interp(t, t[~lost], speed[~lost]), speed))
+
+
+def _path(fixes: pd.DataFrame) -> pd.DataFrame:
+    """Metres along one car's position fixes. A fix that repeats the one before holds no new position."""
+    fixes = fixes.sort_values("date")
+    step = np.hypot(*(np.diff(fixes[k], prepend=fixes[k].iloc[0]) for k in "xy")) / FEED_UNITS_PER_M
+    return pd.DataFrame({"date": fixes.date, "m": np.cumsum(step)})[step > 0]
+
+
+def _in_gap(times, limit, start, end):
+    """Which spans, `start` to `end`, touch a gap of over `limit` seconds between `times`. Outside the first and last of
+    these the gap runs to the ends of the spans."""
+    edges = np.r_[start[0], times, end[-1]]
+    edges[[0, -1]] = edges.min(), edges.max()
+    wide = np.diff(edges) > limit
+    return np.searchsorted(edges[:-1][wide], end) > np.searchsorted(edges[1:][wide], start, side="right")
+
+
+def bridged(t, v):
+    """A lap's speed run straight across the gaps of up to MAX_BRIDGE_S. Longer ones stay NaN."""
+    read = np.isfinite(v)
+    return np.where(_in_gap(t[read], MAX_BRIDGE_S, t, t), np.nan, np.interp(t, t[read], v[read]))
+
+
+def _across(gap, step, tt, fixes, metres, length_m):
+    """A lap's distance steps between the times `tt`, measured again where `gap` is set: along the car's position
+    `fixes`, or where those stopped too, what the other steps leave of the lap, in the shares the speeds gave."""
+    stopped = gap & _in_gap(fixes, MAX_GAP_S, tt[:-1], tt[1:])
+    if (gap & ~stopped).any():
+        step = np.where(gap & ~stopped, np.diff(np.interp(tt, fixes, metres)), step)
+    if stopped.any():
+        share = np.maximum(step[stopped], 1e-3)
+        step[stopped] = max(length_m - step[~stopped].sum(), 1.0) * share / share.sum()
+    return step
+
+
+def lap_grid(car_data: pd.DataFrame, laps: pd.DataFrame, length_m: float, dx: float = DX_M, location=None) -> dict:
     """Every green lap's channels on the distance grid, keyed (driver, lap number), with its timing. `t` is the
-    time into the lap [s]."""
+    time into the lap [s]. The other channels are NaN where the feed lost the car. `location` measures long gaps."""
     xg = grid(length_m, dx)
-    by = {d: g.sort_values("date") for d, g in car_data.groupby("driver_number")}
+    by = {d: _readings(g) for d, g in car_data.groupby("driver_number")}
+    read = {d: g.date[~g.lost] for d, g in by.items()}
+    paths = {} if location is None else {d: _path(g) for d, g in moving_fixes(location).groupby("driver_number")}
+    nowhere = pd.DataFrame({"date": car_data.date[:0], "m": 0.0})
     out = {}
     for w in laps[laps.green].itertuples():
         g = by.get(w.driver_number)
         if g is None or pd.isna(w.date_start) or not np.isfinite(w.lap_time):
             continue
         i0, i1 = g.date.searchsorted([w.date_start - lasting(EDGE_S), w.date_start + lasting(w.lap_time + EDGE_S)])
-        c = g.iloc[i0:i1]
+        c, path = g.iloc[i0:i1], paths.get(w.driver_number, nowhere)
         if len(c) < MIN_SAMPLES:
             continue
-        tc = (c.date - w.date_start).dt.total_seconds().to_numpy()
+        tc, readings, fixes = ((d - w.date_start).dt.total_seconds().to_numpy()
+                               for d in (c.date, read[w.driver_number], path.date))
         dist, tt = distance_clock(tc, c.speed.to_numpy(float), w.lap_time)
+        gap = _in_gap(readings, MAX_BRIDGE_S, tt[:-1], tt[1:])
+        if gap.any():
+            dist = np.r_[0.0, np.cumsum(_across(gap, np.diff(dist), tt, fixes, path.m.to_numpy(), length_m))]
         if dist[-1] <= 0:
             continue
         xx = dist / dist[-1] * length_m
         lap = {"t": np.interp(xg, xx, tt)}
+        blank = _in_gap(readings, MAX_BRIDGE_S, lap["t"], lap["t"])
         for k, col in CHANNELS.items():
             values = c[col].to_numpy(float)
-            if k in ("thr", "brk"):
-                values = np.where(values > 100, np.nan, values)
-            lap[k] = np.interp(xg, xx, np.interp(tt, tc, values))
+            missing = c.lost | (values > 100) if k in ("thr", "brk") else c.lost
+            on_grid = np.interp(xg, xx, np.interp(tt, tc, np.where(missing, np.nan, values)))
+            lap[k] = np.where(blank, np.nan, on_grid)
+        if np.isnan(lap["v"]).all():
+            continue
         lap |= {"lap_time": float(w.lap_time), "s": [_num(w.s1), _num(w.s2), _num(w.s3)], "st": _num(w.st_speed)}
         out[(w.driver, int(w.lap_number))] = lap
     return out
@@ -84,7 +141,7 @@ def lap_grid(car_data: pd.DataFrame, laps: pd.DataFrame, length_m: float, dx: fl
 
 def car_laps(laps_on_grid: dict, length_m: float, dx: float = DX_M) -> dict:
     """Per driver: the fastest lap, the typical lap (every green lap's channels, median point by point, over the laps
-    with a reading there) and the driver's best lap and sector times."""
+    with a reading there, blank where few have one) and the driver's best lap and sector times."""
     xg = grid(length_m, dx)
     by: dict[str, dict] = {}
     for (code, n), lap in laps_on_grid.items():
@@ -94,24 +151,28 @@ def car_laps(laps_on_grid: dict, length_m: float, dx: float = DX_M) -> dict:
         n_fast = min(laps, key=lambda n: laps[n]["lap_time"])
         fast = laps[n_fast]
         stack = {k: np.array([lap[k] for lap in laps.values()]) for k in CHANNELS}
+        for channel in stack.values():
+            channel[:, np.isfinite(channel).mean(0) < TYPICAL_SHARE] = np.nan  # the few left are often late ones
         times = np.array([lap["lap_time"] for lap in laps.values()])
         sectors = np.array([[np.nan if x is None else x for x in lap["s"]] for lap in laps.values()])
         traps = [lap["st"] for lap in laps.values() if lap["st"] is not None]
-        pedal, brake = (np.ma.masked_invalid(stack[k]) for k in ("thr", "brk"))
-        v = np.median(stack["v"], 0)
+        middle = {k: np.ma.median(np.ma.masked_invalid(stack[k]), 0).filled(np.nan) for k in CHANNELS}
+        middle["brk"] = 100 * (np.ma.masked_invalid(stack["brk"]) > 50).mean(0).filled(np.nan)
+        v = middle["v"]
+        steps = np.r_[dx / (0.5 * (v[1:] + v[:-1]) / 3.6), (length_m - xg[-1]) / (v[-1] / 3.6)]
+        # where that is blank, the time the laps themselves took
+        own = np.median([np.diff(np.r_[lap["t"], lap["lap_time"]]) for lap in laps.values()], 0)
+        t = np.r_[0.0, np.cumsum(np.where(np.isnan(steps), own, steps))]
         # the median speed trace integrates to a time no lap took: scale it to the median lap from timing
-        t = np.r_[0.0, np.cumsum(dx / (0.5 * (v[1:] + v[:-1]) / 3.6))]
         median_lap = float(np.median(times))
-        t *= median_lap / (t[-1] + (length_m - xg[-1]) / (v[-1] / 3.6))
+        t = t[:-1] * (median_lap / t[-1])
         out[code] = {
             "fastest": {"lap": n_fast, "time": fast["lap_time"], "s": fast["s"], "st": fast["st"],
                         "ch": _pack({k: fast[k] for k in ("t", *CHANNELS)})},
             "typical": {"laps": len(laps), "time": median_lap,
                         "s": [_num(x) for x in np.nanmedian(sectors, 0)],
                         "st": float(np.median(traps)) if traps else None,
-                        "ch": _pack({"t": t, "v": v, "thr": np.ma.median(pedal, 0).filled(np.nan),
-                                     "brk": 100 * (brake > 50).mean(0).filled(np.nan),
-                                     "gear": np.median(stack["gear"], 0), "rpm": np.median(stack["rpm"], 0)})},
+                        "ch": _pack({"t": t} | middle)},
             "pb": [_num(x) for x in np.nanmin(sectors, 0)],
             "pb_lap": float(times.min()),
         }
@@ -199,10 +260,11 @@ def parameter_effects(line, zones: np.ndarray, car: Car) -> dict:
     return {"fuel_kg": car.fuel_kg, "base_lap_s": base.lap_time, "params": params}
 
 
-def telemetry(car_data: pd.DataFrame, laps: pd.DataFrame, model, sectors: list[dict], teams: list[dict],
-              field_car: Car, length_m: float, dx: float = DX_M) -> dict:
-    """Everything the lap-analysis workspace draws, on one distance grid of `length_m` (the speed-integrated lap)."""
-    on_grid = lap_grid(car_data, laps, length_m, dx)
+def telemetry(car_data: pd.DataFrame, location: pd.DataFrame | None, laps: pd.DataFrame, model, sectors: list[dict],
+              teams: list[dict], field_car: Car, length_m: float, dx: float = DX_M) -> dict:
+    """Everything the lap-analysis workspace draws, on one distance grid of `length_m` (the speed-integrated lap).
+    `location` is the feed's own table: positions reckoned from the speed can't measure where the speed was lost."""
+    on_grid = lap_grid(car_data, laps, length_m, dx, location)
     line = model.line
     sector_times = np.array([[np.nan if x is None else x for x in lap["s"]] for lap in on_grid.values()])
     return {

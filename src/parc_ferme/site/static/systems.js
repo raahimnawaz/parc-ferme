@@ -15,7 +15,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
   const ramp = (v,max,hue=191) => v == null ? '#414449' : `hsl(${hue} 86% ${14+57*clamp(v/max)}%)`;
   const text = (id, v) => { el(id).textContent = v; };
   const time = t => Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0');
-  let lap, driver, code, mode, sim, load, grip, heat, x, data, index = null, token = 0, frame = 0;
+  let lap, driver, code, mode, sim, load, grip, heat, rpm, x, data, index = null, token = 0, frame = 0;
   let original, simulating;
   let charts = [], moving = false, race, ggScale, ggX, mapPoints, mapIndex, visible = false;
 
@@ -189,7 +189,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
       }
     });
     car3d.paint(DARK_CAR,values);
-    text('Speed',lap.ch.v[i]); text('Gear',lap.ch.gear[i]); text('RPM',lap.ch.rpm[i]*10);
+    text('Speed',lap.ch.v[i] ?? '—'); text('Gear',lap.ch.gear[i] ?? '—'); text('RPM',rpm[i] ?? '—');
     text('GripValue',fmt(data.grip[i],0)); text('DiscValue',fmt(data.heat[i],2));
     text('Mass',fmt(lap.fuel_kg)); text('Battery',fmt(sim.soc[i]/100,2));
     el('GripValue').dataset.v = range(grip[0][i],grip[1][i])+'%';
@@ -202,7 +202,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     const a = lap.ax[i], b = lap.ay[i], dot = el('GDot');
     dot.setAttribute('visibility',a==null||b==null?'hidden':'visible');
     dot.setAttribute('cx',ggX(a)); dot.setAttribute('cy',-ggX(b));
-    el('GValues').innerHTML = `Longitudinal<b>${a==null?'—':fmt(a/scale.g,2)} g</b>Lateral<b>${fmt(b/scale.g,2)} g</b>`;
+    el('GValues').innerHTML = `Longitudinal<b>${a==null?'—':fmt(a/scale.g,2)} g</b>Lateral<b>${b==null?'—':fmt(b/scale.g,2)} g</b>`;
     const [mx,my] = mapPoints[mapIndex(i)];
     el('Position').setAttribute('cx',mx); el('Position').setAttribute('cy',my);
     moving = true;
@@ -321,7 +321,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
     plot('Grip','Grip used · %',[{values:grip,colour:cyan}],{hundred:true,height:174});
     drawTrend();
     plot('Engine','Gear · measured',[{values:lap.ch.gear,colour:cyan,places:0}],{height:95});
-    plot('Engine','Engine RPM · measured',[{values:lap.ch.rpm.map(v=>v*10),colour:cyan,places:0}],{height:95});
+    plot('Engine','Engine RPM · measured',[{values:rpm,colour:cyan,places:0}],{height:95});
     plot('Fuel','Start fuel · kg · estimate',[{values:race.map(r=>r.fuel_kg??null),colour:amber}],{race:true});
     plot('Energy','Relative charge · MJ · model',[{values:scaled(sim.soc,100),colour:violet,dash:true,places:2}]);
     plot('Energy','Power · kW · model',[{name:'Deploy',values:sim.dep,colour:violet,dash:true,places:0},
@@ -397,6 +397,7 @@ function createSystemsWorkspace(D, esc, lift, route) {
       grip = band(lap.grip,scale.grip/100);
       heat = band(lap.heat,scale.heat);
       load = wheels.map((_,j)=>band([lap.load.lo[j],lap.load.hi[j]],scale.load));
+      rpm = lap.ch.rpm.map(v=>v==null?null:v*10);
       data = {grip:mean(grip),heat:mean(heat)};
       race = [];
       for (const row of driver.stint) {

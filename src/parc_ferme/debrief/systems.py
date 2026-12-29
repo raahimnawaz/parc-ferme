@@ -15,6 +15,7 @@ from .channels import integers as _pack
 
 SCALE = {"load": 100, "grip": 1000, "heat": 1000, "g": 100}
 MODES = ("fastest", "typical")
+REPEAT_REACH_S = .6  # S5 also fits the speeds the feed repeats in a gap, which bends its acceleration this far past it
 
 
 @dataclass(frozen=True)
@@ -68,9 +69,10 @@ def accel_on_grid(t_s, trace):
 
 
 def braking(lap, accel_g, mass, course, car, *, interval=True, edges=True):
-    """Recover work and stored heat. The switches reproduce the original and one-change checks."""
+    """Recover work and stored heat, across a short gap in the speed from the readings either side. The switches
+    reproduce the original and one-change checks."""
     dt, ds = np.diff(np.r_[lap["t"], lap["lap_time"]]), np.diff(np.r_[course.x, course.length_m])
-    speed, slope, active = discs.braking_inputs(lap["v"]/3.6, accel_g, lap["brk"], dt,
+    speed, slope, active = discs.braking_inputs(channels.bridged(lap["t"], lap["v"])/3.6, accel_g, lap["brk"], dt,
                                                interval=interval, edges=edges)
     forces = [loads.tyre_forces(speed, slope, course.kappa, course.grade, mass, car.rho, cd, car.crr)[0]
               for cd in car.aero.cda_corner]
@@ -90,17 +92,23 @@ def motion(lap, accel_g, mass, course, car, *, simulated=False):
 
 def derive(lap, accel_g, mass, course, car):
     x, inner, outer = loads.ring(lap["v"], course.in_zone, mass, car.rho, car.mu, car.aero, car.crr, course.grade)
-    return {**motion(lap, accel_g, mass, course, car), "ay": (lap["v"]/3.6)**2*course.kappa/G,
+    t, gone = lap["t"], np.isnan(lap["v"])
+    bent = (abs(t[:, None] - t[gone]) < REPEAT_REACH_S).any(axis=1)
+    seen = np.where(bent, np.nan, accel_g)
+    return {**motion(lap, seen, mass, course, car), "ay": (lap["v"]/3.6)**2*course.kappa/G,
             "ring_x": x, "ring_lo": inner, "ring_hi": outer,
             **braking(lap, accel_g, mass, course, car)}
 
 
 def apexes(v_kph, corners, course):
+    """The slowest point of each corner, left out beside a gap: the car may have gone slower in it."""
     result = {}
     for n, centre in corners.items():
         idx = np.flatnonzero(grip.lap_window(course.x/course.length_m, centre) & np.isfinite(v_kph))
         if idx.size:
-            result[n] = int(idx[np.argmin(v_kph[idx])])
+            i = int(idx[np.argmin(v_kph[idx])])
+            if np.isfinite(v_kph[[i-1, (i+1) % len(v_kph)]]).all():
+                result[n] = i
     return result
 
 
@@ -211,7 +219,7 @@ def build(session, d, g, laps, *, acceleration=None):
     replays = d["barcelona"]["replays"]
     views = {(code, r[m]["lap"]) for code, r in replays.items() for m in MODES if r.get(m)}
     length = g.model.stats["speed_integrated_lap_m"]
-    grids = channels.lap_grid(session.car_data, laps[laps.green], length)
+    grids = channels.lap_grid(session.car_data, laps[laps.green], length, location=session.table("location"))
     result = study(grids, d, g.model, g.field, rho, braking_zones(session, views, rho), acceleration=acceleration)
     if result:
         result["hasSimMotion"] = acceleration is not None

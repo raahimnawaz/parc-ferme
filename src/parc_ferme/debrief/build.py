@@ -212,7 +212,8 @@ def build(s: Session) -> dict:
                                for r in _records(rel) if r["team"] in clean.index]},
                  "sections": _records(g.sections)},
         "track": track_map(s, g.model.reference, bounds, g.corner_kph, g.w, g.flat_out),
-        "telemetry": channels.telemetry(s.car_data, t, g.model, sectors, _records(rel), sim_car, lap_length),
+        "telemetry": channels.telemetry(s.car_data, s.table("location"), t, g.model, sectors, _records(rel), sim_car,
+                                        lap_length),
         "car_model": channels.parameter_effects(g.model.line, g.model.zones, sim_car),
         "bench": {"rows": _records(bench), "tolerance_pct": grip_bench.TOLERANCE_PCT,
                   "passed": bool((bench.mech_err.abs() <= grip_bench.TOLERANCE_PCT["mech"]).all()
