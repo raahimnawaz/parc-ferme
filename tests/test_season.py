@@ -203,6 +203,38 @@ def test_every_version_is_scored_on_the_race_it_drove():
     assert found.grip.tolist() == [1.8] * 3 and found.race_grip.iloc[0] == pytest.approx(1.8 * 1.04, rel=0.02)
 
 
+def test_a_circuit_with_a_guessed_road_doesnt_shape_the_car():
+    radius = np.array([20.0, 60.0, 140.0])
+    saved = {n: {"tables": {0: table(radius), 1: table(1.1 * radius)}, "target": speeds(1.8, 3.5, radius)}
+             for n in ("Spa", "Baku", "Las Vegas", "Singapore", "Monza")}
+    assert list(bench.fitted(saved, 0)) == ["Spa", "Monza"]
+    assert bench.fitted(saved, 0)["Spa"].squares.min() < bench.fitted(saved, 1)["Spa"].squares.min()
+    assert set(bench.COUNTED) == set(bench.RACES) - {"Barcelona", "Baku", "Las Vegas", "Singapore"}
+
+
+def test_a_corner_with_a_guessed_road_is_left_out():
+    seen = pd.DataFrame({"corner": [4, 5, 9, 10], "v": [30.0, 40.0, 50.0, 60.0]})
+    found = grip.CornerSpeeds(pd.DataFrame(), seen, seen, dict.fromkeys((4, 5, 9, 10), 3.0))
+    kept = bench.measured_corners("Yas Marina", found)
+    assert kept.target.to_dict() == {4: 30.0, 10: 60.0} and kept.apex == {4: 3.0, 10: 3.0}
+    assert list(bench.measured_corners("Monza", found).target.index) == [4, 5, 9, 10]
+    rows = pd.DataFrame({"circuit": ["Yas Marina", "Yas Marina", "Monza"], "corner": [5, 4, 5]})
+    assert bench.measured_rows(rows).index.tolist() == [1, 2]
+
+
+def test_a_race_on_a_guessed_road_is_driven_but_nothing_is_learned_from_it():
+    radius = {"A": [20.0, 60.0, 140.0], "B": [25.0, 45.0, 110.0], "C": [18.0, 80.0, 150.0], "Baku": [22.0, 50.0, 130.0]}
+    more = dict.fromkeys(radius, 1.04) | {"Baku": 1.3}
+    seen = {n: season.misfit(table(np.array(r)), speeds(1.8 * more[n], 3.5, np.array(r))) for n, r in radius.items()}
+    cars = dict.fromkeys(radius, Car(mu=1.8, cla_corner=3.5))
+    found = bench.compared(seen, cars, cars, Car(mu=2.0, cla_corner=2.3))
+    assert found.races_over_practice.to_numpy() == pytest.approx(1.04, abs=0.002)
+    assert found.race_grip.to_numpy() == pytest.approx(1.8 * 1.04, rel=0.01)
+    assert found.race_m2.isna().to_dict() == {"A": False, "B": False, "C": False, "Baku": True}
+    assert found.race_m2.dtype == float
+    assert found.carried.notna().all()
+
+
 @pytest.mark.parametrize("by_speed", [False, True])
 def test_a_made_up_season_has_misses_of_the_size_asked_for(by_speed):
     rng = np.random.default_rng(1)

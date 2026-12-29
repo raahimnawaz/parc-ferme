@@ -136,11 +136,13 @@ enough).
 - **Dips and slopes hurt at the flatter circuits.** Barcelona's nine corners lean in by 4.2% on average, worth about a
   tenth more cornering. With slopes on, the fit gives that to the road instead of the tyres (grip 1.63, was 2.02), and
   the car loses it wherever corners lean less: 6 to 8 km/h at Austin, Las Vegas, Madring, Miami, Monaco and Montreal.
-  Zandvoort's corners lean 8.6% and its miss falls from 19.6 to 13.6. Real cars don't lose that grip on the flat, and
-  why isn't known. Fitting one car to the nine circuits together doesn't fix it: with slopes and dips the circuit left
-  out is closer at 4 of the 9, and the average miss is 14.2 km/h against 12.5 without. The nine corners that lean more
-  than 6%, five of them Zandvoort's, then come out 15 km/h too fast on average. By that fit the field gets about a
-  quarter of the speed the model gives for a slope, but nine circuits leave room for anything from none to 85%.
+  Zandvoort's corners lean 8.6% and its miss falls from 19.6 to 13.6.
+- **About two thirds of that loss comes from fitting one circuit.** On practice's long runs, with the battery and pedal
+  measured there, slopes cost a car fitted to Barcelona alone 3.4 km/h at those six circuits. They cost a car fitted to
+  the other eight circuits 1.1. The rest isn't explained. Spa, Zandvoort and Madring fit best with most of the measured
+  slope, and Austin, Miami and Montreal with almost none. That car is closer with slopes at 4 of the 9 circuits, where 8
+  were needed, though its average miss falls from 9.4 to 8.9. Fitted to the nine races instead, it is also closer at 4,
+  and the average gets worse, from 12.5 to 14.2. So slopes stay off.
 - **Drivers use more road than the model may.** By the feed's positions the field's own line has the car over a white
   line at 62 of the 172 corners outside Shanghai. The model stays 0.3 m inside them, and has no kerbs or track limits.
 - **Lap times aren't scored.** On the measured roads the model's race lap is 1.4 s slow (Lusail) to 9.4 s fast (Sepang).
@@ -152,9 +154,9 @@ enough).
 - **Some corners are out of reach.** With Barcelona's tyre grip, 21 of the 179 corners ask for more than 6 m² of
   downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
   whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
-- **Five roads have one width almost all the way round**: Baku, Las Vegas, Lusail, Monaco and Singapore. At Baku's T15
-  the model turns at 43 m where the feed's line turns at 23, and is 26 km/h too fast, the most of any corner on the
-  measured roads.
+- **Five roads had one width almost all the way round** in these runs: Baku, Las Vegas, Lusail, Monaco and Singapore.
+  Monaco's kerbs have been measured since, on a quarter of the lap. At Baku's T15 the model turns at 43 m where the
+  feed's line turns at 23, and is 26 km/h too fast, the most of any corner on the measured roads.
 
 ## What is in
 
@@ -216,7 +218,7 @@ edges. Shadows, pit roads and walls were patched by eye.
 | Austin | 14.0, 12.8-18.1 | Photo | 31 | 8% |
 | Miami | 12.0, 9.8-15.2 | Photo | 4 | 4% |
 | Montreal | 9.5, 8.8-13.1 | Database | 5 | 3% |
-| Monaco | 9.5 | Kerbs on 595 m of photo | 42 | 9% |
+| Monaco | 9.3, 8.4-10.6 | Kerbs on 792 m of photo. The runs above had 9.5 all round | 42 | 9% |
 | Las Vegas | 12 | Assumed | 17 | 5% |
 | Madring | 12.0, 11.4-16.9 | The circuit's own table | | 24% |
 | Monza | 9.6, 8.5-12.0 | Photo | | |

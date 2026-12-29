@@ -68,6 +68,12 @@ PRACTICE = {"Melbourne": (11227, 11228, 11229), "Shanghai": (11240,), "Suzuka": 
             "Interlagos": (11405, 11406, 11407), "Las Vegas": (11413, 11414, 11415), "Lusail": (11421, 11422, 11423),
             "Yas Marina": (11429, 11430, 11431)}
 RACES = {name: SESSIONS[name][0] if name in SESSIONS else RACE for name in PRACTICE}
+# A road whose width is a guess can't shape the car or count for a rule. At three circuits it is a guess all the way
+# round, an assumption or a press figure: they get the grip and typical downforce of the others, and are only reported.
+# The width database has two of Yas Marina's corners the way they were before they were rebuilt, so those are left out.
+GUESSED_ROADS = ("Baku", "Las Vegas", "Singapore")
+GUESSED_CORNERS = {"Yas Marina": (5, 9)}
+COUNTED = [name for name in RACES if name not in ("Barcelona", *GUESSED_ROADS)]
 ROAD = PARTS[:1]  # where the white lines are; no dips or slopes
 NOMINAL = Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG)
 ROUNDS = 2  # a line for a nominal car, the fit, a line for that car, and another fit
@@ -86,6 +92,24 @@ def longest_first(circuits):
     return sorted(circuits, key=lambda n: -Session(RACES[n]).circuit.length_m)
 
 
+def measured_rows(rows):
+    """These rows, one for each `circuit` and `corner`, without the corners whose road is a guess."""
+    guessed = [(name, corner) for name, corners in GUESSED_CORNERS.items() for corner in corners]
+    return rows[~pd.MultiIndex.from_frame(rows[["circuit", "corner"]]).isin(guessed)]
+
+
+def measured_corners(circuit, speeds):
+    """A circuit's `grip.CornerSpeeds` without the corners whose road is a guess."""
+    limited = measured_rows(speeds.limited.assign(circuit=circuit)).drop(columns="circuit")
+    return replace(speeds, limited=limited, apex={n: x for n, x in speeds.apex.items() if n in set(limited.corner)})
+
+
+def fitted(saved, seed):
+    """One draw's misfits at the circuits the car is fitted to, from the `saved` practice of each."""
+    return {name: season.misfit(s["tables"][seed], s["target"]) for name, s in saved.items()
+            if name not in GUESSED_ROADS}
+
+
 def rehearse(circuit, cars, saved: Path):
     """A circuit's practice. For each draw it searches a line for that draw's car and saves every car's corner speeds
     on it, with the driving measured there and practice's own lowest speed [km/h] at every corner."""
@@ -94,11 +118,11 @@ def rehearse(circuit, cars, saved: Path):
         return
     session, laps = weekend(PRACTICE[circuit])
     driving, rho = measure(session, laps[laps.green], ROAD), air(session)
-    speeds = grip.corner_speeds(session, laps, circuit_model(session, None, laps, surveyed=ROAD))
-    tables = {}
+    every = grip.corner_speeds(session, laps, circuit_model(session, None, laps, surveyed=ROAD))
+    speeds, tables = measured_corners(circuit, every), {}
     for seed, car in cars.items():
         car = replace(car, rho=rho)
-        model = circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=ROAD, driving=driving,
+        model = circuit_model(session, car, laps, guard=every.apex, seed=seed or None, surveyed=ROAD, driving=driving,
                               settled=True, evened=True)
         tables[seed] = season.corner_table(model.line, model.zones, car, speeds.on(model), model.driven(car))
     lowest = 3.6 * speeds.every.groupby("corner").v.median()
@@ -122,8 +146,7 @@ def fit(out: Path, workers):
         for k in range(ROUNDS):
             list(pool.map(rehearse, order, [cars[n] for n in order], [practised(out, n, k) for n in order]))
             saved = {name: load(practised(out, name, k)) for name in PRACTICE}
-            seen = [{name: season.misfit(s["tables"][seed], s["target"]) for name, s in saved.items()}
-                    for seed in SEEDS]
+            seen = [fitted(saved, seed) for seed in SEEDS]
             wing = dict(zip(SEEDS, pool.map(season.fit, seen), strict=True))
             cars = {name: {seed: wing[seed].at(name, NOMINAL) for seed in SEEDS} for name in PRACTICE}
         track = dict(zip(SEEDS, pool.map(partial(season.fit, own=("grip", "downforce")), seen), strict=True))
@@ -145,11 +168,12 @@ def race(circuit, version, out: Path):
         return pd.read_csv(done)
     session = Session(RACES[circuit])
     laps, before = warmup.laps(session), load(practised(out, circuit))
-    speeds = grip.corner_speeds(session, laps, circuit_model(session, None, laps, surveyed=ROAD))
+    every = grip.corner_speeds(session, laps, circuit_model(session, None, laps, surveyed=ROAD))
+    speeds = measured_corners(circuit, every)
     target, rows = 3.6 * speeds.target, []
     for seed, car in load(out / "cars.pkl")["versions"][version][circuit].items():
         car = replace(car, rho=air(session))
-        model = circuit_model(session, car, laps, guard=speeds.apex, seed=seed or None, surveyed=ROAD,
+        model = circuit_model(session, car, laps, guard=every.apex, seed=seed or None, surveyed=ROAD,
                               driving=before["driving"], settled=True, evened=True)
         windows, driven = speeds.on(model), model.driven(car)
         if version == "wing":
@@ -185,9 +209,10 @@ def level(seen, cars, left_out) -> float:
 def compared(seen, cars, track, barcelona):
     """One draw's cars on `wing`'s lines: how far [km/h] each is from every race, and the grip and downforce [m^2] of
     practice's `cars` beside those of a second fit of the same kind, to the races alone. `seen` has every race's misfit,
-    `track` that version's cars, and `barcelona` is the car fitted to its race."""
-    raced = season.fit(seen)
-    counted = {n: m for n, m in seen.items() if n != "Barcelona"}
+    `track` that version's cars, and `barcelona` is the car fitted to its race. Nothing is learned from the races on
+    guessed roads, which have no `race_m2`."""
+    measured = {n: m for n, m in seen.items() if n not in GUESSED_ROADS}
+    raced, counted = season.fit(measured), {n: m for n, m in measured.items() if n != "Barcelona"}
     rows = {}
     for n, here in seen.items():
         car, more = cars[n], level(counted, cars, n)
@@ -196,7 +221,7 @@ def compared(seen, cars, track, barcelona):
                    "own": float(np.sqrt(here.squares.min() / here.corners)),
                    "carried": miss(here, barcelona.mu, barcelona.cla_corner), "races_over_practice": more,
                    "grip": car.mu, "practice_m2": car.cla_corner,
-                   "race_grip": raced.grip, "race_m2": raced.circuits.downforce[n]}
+                   "race_grip": raced.grip, "race_m2": raced.circuits.downforce.get(n, np.nan)}
     return pd.DataFrame.from_dict(rows, orient="index")
 
 
@@ -221,7 +246,7 @@ def sliced(circuit, out: Path, before: Path):
     if circuit in SESSIONS:
         saved = [load(before / f"{circuit}-settled-{seed}.pkl") for seed in SEEDS]
         kph["barcelona"] = [along(m.line, m.zones, driven["frozen"], {}) for m, _, _, driven in saved]
-    speeds = grip.corner_speeds(session, laps, model)
+    speeds = measured_corners(circuit, grip.corner_speeds(session, laps, model))
     apexes = {n: (model.corner_fraction[n] + offset / reference.length) % 1.0 for n, offset in speeds.apex.items()}
     samples = placed_samples(session.car_data, session.location, green, reference, max_location_gap_s=MAX_GAP_S)
     table = pooled(samples, apexes, reference, {k: np.mean(v, axis=0) for k, v in kph.items()})
@@ -278,14 +303,14 @@ def score(out: Path, before: Path, workers):
         table[version] = rms(runs.kph - runs.observed_kph, [runs.circuit, runs.seed]).groupby("circuit").mean()
     once = rows[rows.version.eq("wing") & rows.seed.eq(SEEDS[0])]
     table["copy"] = rms(once.copy_kph - once.observed_kph, once.circuit)
-    table["barcelona"] = barcelona_misses(pd.read_csv(before / "circuits.csv")).loc["settled"].frozen
+    table["barcelona"] = barcelona_misses(measured_rows(pd.read_csv(before / "circuits.csv"))).loc["settled"].frozen
     ranges = pd.concat([car.circuits[["low", "high"]] for car in cars["wing"].values()]).groupby(level=0).mean()
     table = table.join(ranges.add_prefix("practice_"))
-    counted = table.drop(index="Barcelona")
+    counted = table.loc[COUNTED]
     away = slices[slices.circuit.ne("Barcelona")]
     exits, entries = leaving(away, ["wing", "raced", "barcelona"]), arriving(away, ["wing", "raced", "barcelona"])
     area = counted[["practice_m2", "race_m2"]].set_axis(["practice", "race"], axis=1)
-    rules = verdicts(counted, exits, entries, area)
+    rules = verdicts(counted, *(x[x.index.isin(COUNTED)] for x in (exits, entries)), area)
     table.join(exits.add_prefix("exit_")).join(entries.add_prefix("entry_")).to_csv(out / "season.csv")
     slices.to_csv(out / "slices.csv", index=False)
     rules.to_csv(out / "rules.csv", index=False)
@@ -320,7 +345,7 @@ def recovered(tables, truth, by_speed, seed):
 
 def recover(out: Path, workers):
     """Rule 6, on seasons made up from the car fitted to practice, over the lines of its first draw."""
-    tables = {n: load(practised(out, n))["tables"][SEEDS[0]] for n in PRACTICE}
+    tables = {n: load(practised(out, n))["tables"][SEEDS[0]] for n in PRACTICE if n not in GUESSED_ROADS}
     trial = partial(recovered, tables, load(out / "cars.pkl")["wing"][SEEDS[0]])
     with ProcessPoolExecutor(workers) as pool:
         found = pd.DataFrame(pool.map(trial, *zip(*product((False, True), range(IMAGINED)), strict=True), chunksize=5))

@@ -19,11 +19,15 @@ both before any race was scored with this car.
 | Downforce in corners | One number per circuit | Fitted to that circuit's practice |
 | Battery power around the lap, pedal after corners | Per circuit | [Measured](barcelona-exits.md) in that circuit's practice |
 | Drag, gears, drivetrain losses, weight, power limits | The same everywhere | Measured earlier, or the rules |
-| Road | Measured position and width at every circuit. No dips or slopes, which [don't help yet](circuits.md#known-errors) | Photos, maps and published widths |
+| Road | Measured position at every circuit, and a measured width at 19. No dips or slopes, which [don't help yet](circuits.md#known-errors) | Photos, maps and published widths |
 | Line | Searched for this car from two starts, the smoothest line and the most evenly curved one. The quicker pieces of both are joined and searched once more | |
 
-**Circuits.** The fit reads 22. Spielberg is left out, because its battery use stays unread until S9's next test there.
-The counts below are over 21, because Barcelona's race was used to build the model.
+**Circuits.** The fit reads 19. Spielberg is left out, because its battery use stays unread until S9's next test there.
+Baku, Las Vegas and Singapore are left out because the width of their road is a guess: one press figure or an assumed 12
+m. A wrong width changes every corner speed the model gives, so the guess would end up in the car. They get the shared
+grip and the typical downforce, and are driven and reported beside the rest. Yas Marina's T5 and T9 are left out too:
+they were rebuilt after its width was measured. The counts below are over 18, because Barcelona's race was used to build
+the model.
 
 **Practice laps.** Only long runs count: green laps without the first and last of each set of tyres, at least four in a
 row, within 7% of that session's typical long-run lap, and followed by the position feed and the telemetry from start to
@@ -54,7 +58,7 @@ second.
 | **`wing`, the car under test** | One grip, and this circuit's downforce from its practice |
 | `one` | One grip and one downforce, both from the other circuits. The only version that has never seen this circuit's corners |
 | `track` | `wing`, and a small grip adjustment for each circuit, also from practice |
-| `level` | `wing`, and one number for how much grip the races have over practice, from the other 20 races |
+| `level` | `wing`, and one number for how much grip the races have over practice, from the other 17 races |
 | `own` | Both numbers fitted to the race itself: about the best a car like this can do |
 | `carried` | The grip and downforce of Barcelona's car, on `wing`'s lines and with its battery power and pedal. It shows how much of any gain is the lines and the driving, not the car |
 | `copy` | No car. Practice's own corner speeds |
@@ -65,18 +69,18 @@ Only `wing` can pass. The others show what each piece is worth, and none of them
    model missed by on Barcelona's own final stints when the mark was set. It is 8.65 now that the road is laid more
    carefully, and the mark stays.
 2. **Better than Barcelona's car**, which is driven again on the same roads, from one start and the default way. `wing`
-   misses by less at 15 or more of the 21 circuits. A coin would do that 1 time in 26.
-3. **A downforce per circuit earns its place** if `wing` misses by less than `one` at 15 or more.
-4. **Exits.** 60 m after corners slower than 120 km/h, `wing` is closer to the real speed than Barcelona's car at 15 or
+   misses by less at 13 or more of the 18 circuits. A coin would do that 1 time in 21.
+3. **A downforce per circuit earns its place** if `wing` misses by less than `one` at 13 or more.
+4. **Exits.** 60 m after corners slower than 120 km/h, `wing` is closer to the real speed than Barcelona's car at 13 or
    more.
 5. **The split between tyre grip and downforce resolves**, which is S10's gate, if a second fit of the same kind, to the
-   races alone, gives a downforce within 10% of practice's at 15 or more. That much moves a 200 km/h corner by 8 km/h,
+   races alone, gives a downforce within 10% of practice's at 13 or more. That much moves a 200 km/h corner by 8 km/h,
    the pass mark.
 6. **The fit can be trusted** if it finds known answers. In made-up seasons on the same circuits, the 80% ranges it
    gives for grip and for each circuit's downforce should hold the true value 70 to 90% of the time. This is run with
    errors of one size at every corner, and with errors that grow with speed, as a line of the wrong radius gives.
 7. **The way into fast corners.** From 150 to 15 m before corners faster than 160 km/h, `wing`'s speed is closer to the
-   real one than Barcelona's car's at 12 or more of the 16 circuits that have one. The error is the RMS over every 3 m, so
+   real one than Barcelona's car's at 11 or more of the 14 circuits that have one. The error is the RMS over every 3 m, so
    arriving too fast and then turning in too slowly doesn't cancel.
 
 Grip outside [1.45 to 1.80, or downforce outside 3.2 to 4.3 m²](barcelona-road.md#published-ranges-for-grip-and-downforce),
@@ -93,8 +97,20 @@ later in the season, which a forecast couldn't.
   the search stopping short at 16 of 37 fast corners, and that freeing it brings the car closer to the real race speeds
   there. How the two lines are joined was chosen on the model's own lap time alone.
 - **`carried` is new**, so the gain from the lines can be told from the gain from the car.
-- **Spielberg is out**, so a rule that needed 16 of 22 circuits needs 15 of 21.
+- **Speeds the feed only repeated no longer count.** When it loses a car, the feed repeats the last row, and only some
+  rows later marks the pedals as lost. Shanghai's sprint is the worst: T14's lowest speed read 82 km/h and is 61, and T11,
+  T13 and T16 move by 4 to 6. Those four corners keep 48 to 65 of its 237 laps. At the other circuits no corner moves by
+  more than 1.
+- **A guessed road can't shape the car.** Spielberg is out too, so a rule that needed 16 of 22 circuits needs 13 of 18.
+- **Monaco's road is measured from kerb to kerb** where the photo shows both, on 792 m of the lap. It is 8.4 to 10.6 m
+  wide there, and the rest keeps the median, 9.3. It was 9.5 all the way round.
 - **Laps the position feed lost no longer count**, 51 of 4,911, and neither do laps without telemetry, 11 more.
 - **Shanghai reads its sprint**, since its practice has almost no telemetry.
+- **Slopes were tried again, and stay off.** On practice alone, with the rule written first, one car for many circuits
+  had to be closer with them at 8 of the 9 circuits that have them. It was at 4. The test also shows [why they looked so
+  bad](circuits.md#known-errors) with a car fitted to one circuit.
+- **An earlier fit was thrown away.** The car had been fitted once, and driven in part of the races, before these speeds
+  and roads were corrected. None of those races was scored. Practice's misses had been seen. The corrections don't follow
+  from them, but from the feed and from where each road's width comes from.
 
 The bench is `python -m parc_ferme.bench.season`, in four stages: `fit`, `recover`, `race` and `score`.
