@@ -32,7 +32,7 @@ estimate to a different circuit. Barcelona's car has now been driven at [all 22 
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 13 of 14 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 8 of Barcelona's early slowdowns, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
 | S8, S9 | Envelope and energy-optimal lap | In progress | g-g-v envelope and energy-optimal lap. The first paired tests are in and none meets its test yet; see the [roadmap](#roadmap) |
-| S10 | Every circuit | In progress | The track builds at all 23 races, and 18 pass every data check. Barcelona's car, unchanged, [passes at none of the other 22](docs/circuits.md) on today's road and at 2 on their measured roads, or 4 with a better start for the line search |
+| S10 | Every circuit | In progress | The track builds at all 23 races, and 18 pass every gating data check. Barcelona's car, unchanged, [passes at none of the other 22](docs/circuits.md) on today's road and at 1 on their measured roads, or 2 with a better start for the line search |
 | S11–S14, S19a | A rough race forecast, weather, season car, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
 | S15 | Detailed lap model (MPCC) | In progress | MPCC corners at Barcelona; see the [roadmap](#roadmap) |
 | S16–S20 | Race pace, wet running, brake load index, race weekend forecast, race-morning weather | Planned | [Roadmap](#roadmap) |
@@ -50,13 +50,14 @@ hasn't seen. The CFD map is [parked](#aero-cfd-map-parked).
 show. Much of the fast-corner uncertainty is the field car's downforce, which nine corner speeds missed by 8 km/h
 leave loose. Across eight line-search draws no team's fast-corner figure moved by a full point.
 
-**Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.03 ± 0.17 s a lap.
+**Race pace.** Hamilton won by 19.6 s, but his pace and Russell's can't be told apart: Russell +0.01 ± 0.17 s a lap.
 Running within 1 s of the car ahead cost 0.19 ± 0.05 s a lap.
 
 **Other circuits.** Driven unchanged at the season's other 22 circuits, Barcelona's car misses their corner speeds by
-18.5 km/h on the road the model uses today, and by 14.1 km/h on roads measured from photos and maps. Its tyre grip
-carries over and its downforce doesn't: corners over 160 km/h need about 3.7 m² there, and Barcelona's race gives
-2.3 ([every circuit](docs/circuits.md)).
+18.4 km/h on the road the model uses today, and by 15.3 km/h on roads measured from photos and maps. Its tyre grip
+carries over, but it is too slow in fast corners. Part of that is the line search stopping short. The rest looks like
+downforce: corners over 160 km/h ask for up to 3.9 m² there, and Barcelona's race gives 2.1
+([every circuit](docs/circuits.md)).
 
 **Drag.** With the wings open the field's drag area is 0.98 m² if the engine makes 400 kW. It is read at the moments
 when a car's battery is switched off or at the FIA's limit, where its power is known, and 20 circuits together give
@@ -179,7 +180,7 @@ Models and roadmap steps share one numbering, S1 to S21, in build order.
 | S6 | Tyres, **stopped with known errors** | Since 17 December pace alone and the experimental pooled fit let tyre age change slope once, at the break (4–12 laps) that best fits the laps before the stop. On Barcelona's 8 timed early stints the median miss fell from +1.87 to +0.60 s for pace alone and from +1.58 to +0.43 s pooled, and both forecasts' intervals held all 8 (6 before). At Spielberg the first stops from lap 17 came closer under both, but the pooled fit's later stops got worse and it chose the shortest break at every stop. Phases helped on 14 of 22 paired Barcelona stints and 22 of 29 at Spielberg ([backtest and traces](docs/s6-whole-stint.md#early-stops-and-the-corner-phase-comparison)) | Intervals cover real held-out stints, then it joins the page. Partly met: at Barcelona the intervals held 20 of 22 slowdowns for each forecast and 13 of 14 for S6's own; at Spielberg 25–28 of 29 for pace alone and the two pooled fits but 19 of 27 for S6's own, which misses most first stops from lap 17. Known error: the intervals are calibrated on straight-line wear, so at early stops they are sized for the wrong errors. Stopped there on 17 December, with the notes on the page |
 | S8 | [g-g-v envelope, paired test](docs/barcelona-paired-draws.md#corner-speed-fit) | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws (point mass: 8.3 ± 0.5 km/h over eight draws) |
 | S9 | [Energy-optimal lap](docs/barcelona-optimal-energy.md), **next** | Battery charge as a state in the lap solve (CasADi/IPOPT), built. Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally. The energy-optimal lap is 0.63 s faster than the speed-gated rule (0.63 s on a 12 m grid; re-run 22 December). The drag fit picks one of 8 values 0.15 m² apart. On bench cars that deploy optimally it misses by up to 0.225 m², with engine power and air load known or hidden. On bench cars with a speed-gated strategy it reads drag high, by 0.375–0.525 m² in 20 of 30 trials with them known (within 0.075 m² for every case before S1), and by up to 0.675 m² with them hidden ([recovery benchmark](docs/barcelona-optimal-energy.md#recovery-benchmark)) | Drag is recovered on bench cars with hidden strategies. Not met on the S1 track |
-| S10 | [More circuits](docs/circuits.md) | Freeze the Barcelona scoring rules and run the comparison at Spielberg for its debrief. Then add circuits with different corner speeds, high-speed straights and heavy braking. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves. Not met: on the same road Barcelona's race gives 2.3 m² of downforce and its qualifying 4.7 |
+| S10 | [More circuits](docs/circuits.md) | Freeze the Barcelona scoring rules and run the comparison at Spielberg for its debrief. Then add circuits with different corner speeds, high-speed straights and heavy braking. Mexico City or Las Vegas retries the drag bound | The tyre and downforce split resolves. Not met: on the same road Barcelona's race gives 2.1 m² of downforce and its qualifying 3.9 |
 | S12 | Car vector | Mechanical grip per team, an aero map along the wing range and a wing level per circuit, predicted for circuits not yet run, with relative drag across comparable setups and deployment strategy free to vary by weekend | It predicts a circuit left out of the fit and beats the straight-line baselines below |
 | S15 | [MPCC and hybrid, paired test](docs/barcelona-paired-draws.md#turn-2) | A dynamic bicycle with Pacejka tyres through each corner, priced by the whole-lap solve. The hybrid completed all eleven Barcelona sections on three training-derived lines | It reproduces the quasi-steady corner times on the same envelope, then lowers the misfit in the same paired comparison |
 | S18 | Brake load index and anomalies | Braking energy per zone and a brake load index on S7's windows, and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
@@ -362,9 +363,9 @@ Everything is cached under `data/` (not committed) so a session loads offline af
 | `lap_count` | The winner's timed laps disagree with the classified race distance. |
 | `sectors_sum_to_lap` | Sector times that don't add up to the lap time. |
 | `stints_contiguous` | Tyre stints with gaps or overlaps, which would corrupt tyre age. |
-| `pit_stops_match_stints` | Pit entries that don't line up with tyre changes. |
+| `pit_stops_match_stints` | Pit entries that don't line up with tyre changes. A race's log is rebuilt from its flagged out-laps where the two disagree, and the check says so. |
 | `car_data_rate` | Telemetry that is too sparse or has long dropouts. |
-| `lap_distance` | Speed integrated over each fastest lap must match the circuit length. |
+| `lap_distance` | Speed integrated over each fastest lap must match the driven line within 2%, and that line the official lap, from 3% shorter to 1% longer. |
 | `speed_scale` | The speed channel must agree with speed from the position feed on straights within 1%. |
 | `centreline_matches_layout` | The centreline file must be the layout actually raced. |
 | `results_match_official` | OpenF1's classification must match the official one. |

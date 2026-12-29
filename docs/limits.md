@@ -73,8 +73,8 @@ speed traces.
   assumption: teams change wing level from circuit to circuit, so downforce isn't constant across circuits. The
   split across circuits holds mechanical grip per team fixed within an upgrade window and lets downforce vary per
   circuit. The bench has to show that this recovers known values before it's used. Holding both fixed isn't enough: one tyre
-  grip and one downforce fitted to 21 circuits at once (2.10 and 2.7 m²) miss the corner speeds of the one left out by
-  12.4 km/h on average, on roads measured from photos and maps ([every circuit](circuits.md)).
+  grip and one downforce fitted to 21 circuits at once (2.18 and 2.5 m²) miss the corner speeds of the one left out by
+  12.9 km/h on average, on roads measured from photos and maps ([every circuit](circuits.md)).
 
 ## 2. The quasi-steady point-mass sim
 
