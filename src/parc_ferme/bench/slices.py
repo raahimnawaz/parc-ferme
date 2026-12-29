@@ -33,7 +33,9 @@ def cut(distance):
 
 def pooled(samples, apexes, reference, speed):
     """Every slice around every apex (corner to lap fraction): the median real speed of `samples`, and each modelled
-    speed [km/h] of `speed`, which has one at every point of the reference."""
+    speed [km/h] of `speed`, which has one at every point of the reference. Samples the feed `lost` don't count."""
+    if "lost" in samples:
+        samples = samples[~samples.lost]
     f = reference.lap_distance(reference.s) / reference.length
     rows = []
     for corner, apex in apexes.items():

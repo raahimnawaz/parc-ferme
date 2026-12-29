@@ -21,9 +21,10 @@ CONDITIONS = dict(air_temperature=30., pressure=1000., humidity=40., gap_t1=.3, 
 LAP = SimpleNamespace(team="field", tyre_age=6., lap_number=40)
 
 
-def driven_lap(cut=None, feed="car_data"):
+def driven_lap(cut=None, feed="car_data", lost=None):
     """One simulated lap on the bench track and its feed, placed on the line as for a session. `cut` removes one
-    feed's samples inside a window of the lap [s]."""
+    feed's samples inside a window of the lap [s]. In the window `lost` the feed has nothing new from the car, so it
+    repeats the last row, and after two of those writes 104 for the pedals."""
     line, _ = rounded_rectangle()
     lap = simulate(line, Car(fuel_kg=20.0, mu=1.5, cla_corner=3.6, rho=1.15), np.zeros(len(line.s), bool))
     feeds = dict(zip(("car_data", "location"), render(lap, GEARING, START, 1, INTERVALS, np.random.default_rng(3)),
@@ -31,6 +32,11 @@ def driven_lap(cut=None, feed="car_data"):
     if cut is not None:
         t = (feeds[feed].date - START).dt.total_seconds()
         feeds[feed] = feeds[feed][~t.between(*cut)]
+    if lost is not None:
+        car, gone = feeds["car_data"], (feeds["car_data"].date - START).dt.total_seconds().between(*lost)
+        car = car.assign(**car[["speed", "rpm", "n_gear", "throttle", "brake"]].mask(gone).ffill())
+        car.loc[gone & gone.shift(2, fill_value=False), ["throttle", "brake"]] = 104
+        feeds["car_data"] = car
     laps = pd.DataFrame({"driver_number": [1], "lap_number": [1], "date_start": [START], "lap_time": [lap.lap_time]})
     return line, lap, placed_samples(feeds["car_data"], feeds["location"], laps, line, max_location_gap_s=MAX_GAP_S)
 
@@ -55,6 +61,11 @@ def test_a_lap_with_a_gap_in_either_feed_is_left_off_the_grid_there(feed):
     line, _, samples = driven_lap(cut=(when - .6 * MAX_GAP_S, when + .6 * MAX_GAP_S), feed=feed)
     assert speed_profiles.drivers_on_grid(samples, line, GRID).empty
     assert len(speed_profiles.drivers_on_grid(samples, line, np.arange(1700., 2500., 5.))) == 160
+
+
+def test_samples_say_where_the_feed_lost_the_car():
+    _, _, samples = driven_lap(lost=(20.0, 22.0))
+    assert samples.lost.tolist() == samples.t.between(20.0, 22.0).tolist() and 5 < samples.lost.sum() < 12
 
 
 def test_a_lap_is_read_however_far_past_the_grid_its_bracketing_samples_fall():

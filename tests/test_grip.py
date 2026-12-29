@@ -106,3 +106,25 @@ def test_corner_windows_sit_on_each_corners_own_apex():
     samples = pd.DataFrame({"f": np.tile(f, 3), "v": np.tile(v, 3)})
     # Turn 1's apex is 30 m past its marker, Turn 2 shares it from 50 m away, Turn 3 has no slowest point of its own.
     assert grip.apex_offsets(samples, {1: 0.294, 2: 0.31, 3: 0.6}, 5000.0) == {1: 30.0}
+
+
+def test_a_lap_the_feed_lost_in_a_corner_doesnt_count_there():
+    """The feed repeats the car's last speed until it has a new one, so the lap would look fast at the apex."""
+    f = np.arange(2000) / 2000
+    v = 60 - 40 * np.exp(-((f - 0.3) * 100) ** 2) - 40 * np.exp(-((f - 0.7) * 100) ** 2)
+    lost = np.abs(f - 0.3) < 0.008
+    lap = pd.DataFrame({"driver_number": 1, "lap_number": 1, "f": f, "v": v, "throttle": 50, "lost": False})
+    held = lap.assign(lap_number=2, v=np.where(lost, 50.0, v), lost=lost)
+    samples = pd.concat([lap, held], ignore_index=True)
+    found = grip.corner_minima(samples, {1: 0.3, 2: 0.7})
+    assert list(zip(found.corner, found.lap_number, strict=True)) == [(1, 1), (2, 1), (2, 2)]
+    assert found.v.to_numpy() == pytest.approx(20, abs=0.1) and "lost" not in found
+
+
+def test_speeds_the_feed_held_dont_move_an_apex():
+    f = np.arange(20000) / 20000
+    v = 60 - 30 * np.exp(-((f - 0.3) * 5000 / 25) ** 2)
+    lap = pd.DataFrame({"f": f, "v": v, "lost": False})
+    late = np.abs(f - 0.306) < 0.002  # 20 to 40 m after the apex, at a speed from before the corner
+    held = lap.assign(v=np.where(late, 10.0, v), lost=late)
+    assert grip.apex_offsets(pd.concat([lap, held, held]), {1: 0.3}, 5000.0) == {1: 0.0}

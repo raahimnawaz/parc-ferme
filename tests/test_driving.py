@@ -92,6 +92,15 @@ def test_a_pedal_the_feed_lost_isnt_full_pedal():
     assert share == pytest.approx(0.6, abs=0.02)
 
 
+def test_a_speed_the_feed_held_isnt_a_steady_one():
+    """Before it writes 104 the feed repeats the last row, here at full pedal, as if the car had stopped gaining."""
+    ring, samples = flat_out()
+    held = [samples.assign(lap_number=samples.lap_number + k, a=0.0, lost=True) for k in (1000, 2000)]
+    samples = pd.concat([samples.assign(lost=False), *held], ignore_index=True)
+    _, share = battery_map(samples, ring, np.zeros(len(ring.s), bool), CAR, TRAIN)
+    assert share == pytest.approx(0.6, abs=0.02)
+
+
 def test_the_battery_share_wraps_at_the_timing_line(road):
     ref, _ = road
     drive = replace(DRIVING, at=np.array([0.1, 0.9]), share=np.array([0.2, 0.6]))

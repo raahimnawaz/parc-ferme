@@ -44,13 +44,16 @@ def lap_window(f: np.ndarray, centre: float, half_width: float = WINDOW) -> np.n
 
 def corner_minima(samples: pd.DataFrame, corner_fraction: dict[int, float]) -> pd.DataFrame:
     """Lowest speed [m/s] of every lap through every corner, and the lowest throttle [%] around it: one row per
-    driver, lap and corner."""
+    driver, lap and corner. A lap with a `lost` sample in a corner's window has no row there: its slowest point may be
+    one the feed never showed."""
     keys = [c for c in ("driver_number", "lap_number", "driver", "team", "compound", "tyre_age") if c in samples]
+    if "lost" not in samples:
+        samples = samples.assign(lost=False)
     out = []
     for n, fc in corner_fraction.items():
         g = samples[lap_window(samples.f.to_numpy(), fc)].groupby(keys, dropna=False)
-        m = g.agg(v=("v", "min"), throttle=("throttle", "min"))
-        out.append(m.reset_index().assign(corner=n))
+        m = g.agg(v=("v", "min"), throttle=("throttle", "min"), lost=("lost", "any"))
+        out.append(m[~m.lost].drop(columns="lost").reset_index().assign(corner=n))
     return pd.concat(out, ignore_index=True)
 
 
@@ -58,7 +61,9 @@ def apex_offsets(samples: pd.DataFrame, corner_fraction: dict[int, float], lengt
     """Distance [m] from each corner marker to the slowest point of the field's median speed, searched in 10 m bins
     over two window widths either side. A corner whose slowest point sits on the search edge has no apex of its
     own (it lies on another corner's approach or exit) and is left out, and so is a corner whose slowest point is
-    a nearer corner's apex."""
+    a nearer corner's apex. `lost` samples don't count."""
+    if "lost" in samples:
+        samples = samples[~samples.lost]
     f, v = samples.f.to_numpy(), samples.v.to_numpy()
     out = {}
     for n, fc in corner_fraction.items():

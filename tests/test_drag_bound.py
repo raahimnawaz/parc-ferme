@@ -84,7 +84,8 @@ def race(monkeypatch, near_m, timed=True):
     car_data, location, laps = [], [], []
     for number, name, at in ((1, "A", speed * clock), (2, "B", np.interp(clock, along / speed - gap, along))):
         date = start + pd.to_timedelta(clock, unit="s")
-        car_data.append(pd.DataFrame(dict(driver_number=number, date=date, speed=347, throttle=100, brake=0)))
+        car_data.append(pd.DataFrame(dict(driver_number=number, date=date, speed=347, rpm=11000, n_gear=8, throttle=100,
+                                          brake=0)))
         location.append(pd.DataFrame(dict(driver_number=number, date=date, z=0.0,
                                           x=radius * np.cos(at / radius) * FEED_UNITS_PER_M,
                                           y=radius * np.sin(at / radius) * FEED_UNITS_PER_M)))

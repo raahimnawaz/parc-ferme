@@ -136,7 +136,8 @@ def driven(samples=9000):
         pedal[(since >= 0) & near] = np.clip(pressed, 0, 1)[(since >= 0) & near]
     n = int(t[-1] // LAP_S)
     car_data = pd.DataFrame({"driver_number": 1, "date": begins + pd.to_timedelta(t, unit="s"),
-                             "speed": np.rint(speed).astype(int), "throttle": np.rint(100 * pedal).astype(int)})
+                             "speed": np.rint(speed).astype(int), "throttle": np.rint(100 * pedal).astype(int),
+                             "rpm": np.rint(30 * speed + 10 * (t % 1)).astype(int), "n_gear": 5, "brake": 0})
     laps = pd.DataFrame({"driver_number": 1, "date_start": begins + pd.to_timedelta(LAP_S * np.arange(n), unit="s"),
                          "lap_duration": LAP_S})
     return car_data, laps
@@ -150,6 +151,17 @@ def test_the_law_is_read_back_from_a_driver_with_a_known_foot():
     for kph in (80, 140, 220):
         assert read.start + read.per_ms * kph / 3.6 == pytest.approx(FOOT.start + FOOT.per_ms * kph / 3.6, abs=0.04)
     assert read.per_s == pytest.approx(FOOT.per_s, abs=0.02)
+
+
+def test_a_corner_the_feed_lost_has_no_exit():
+    """It repeats the car's last row there, so the first speed after that would pass for the corner's slowest."""
+    car_data, laps = driven()
+    into = (car_data.date - laps.date_start[0]).dt.total_seconds() % LAP_S
+    gone = into.between(34, 36)  # one second either side of the second corner's slowest point
+    lost = car_data.assign(**car_data[["speed", "rpm", "throttle"]].mask(gone).ffill())
+    lost.loc[gone & gone.shift(1, fill_value=False), ["throttle", "brake"]] = 104
+    found = exits(lost, laps)
+    assert not into.iloc[found.exit.unique()].between(30, 42).any() and found.exit.nunique() > 1.7 * len(laps)
 
 
 def test_samples_without_a_pedal_are_left_out():

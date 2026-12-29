@@ -17,6 +17,16 @@ def moving_fixes(location: pd.DataFrame) -> pd.DataFrame:
     return location[(location.x != 0) | (location.y != 0)]
 
 
+def lost_rows(car: pd.DataFrame) -> np.ndarray:
+    """Which rows of one car's data, in time order, hold no new reading. With nothing new the feed repeats its last row,
+    and only some rows later writes 104 for the pedals. A flagged row can have new revs and still the old speed."""
+    speed, revs, gear = (np.r_[False, np.diff(car[k].to_numpy(float)) == 0] for k in ("speed", "rpm", "n_gear"))
+    flagged = (car[["throttle", "brake"]].to_numpy(float) > 100).any(axis=1)
+    held = speed & (flagged | revs & gear)
+    reading = np.cumsum(~held)  # which reading each row is, or repeats
+    return held & np.isin(reading, reading[held & flagged])
+
+
 def lap_trace(car_data: pd.DataFrame, start: pd.Timestamp, duration: float) -> pd.DataFrame:
     """Samples of one driver's car data inside [start, start + duration], with the speed
     interpolated onto both ends, time in seconds from the line and distance in metres."""
@@ -79,14 +89,14 @@ def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.Data
     The feed snaps positions onto one line, so this gives where a car is around the lap (`s` on `ref`, and `f`
     as a lap fraction) but not across the track. `laps` needs driver_number, lap_number, date_start and lap_time;
     any of driver, team, compound and tyre_age it carries are copied onto the samples. `a` is the central
-    difference of speed [m/s^2].
+    difference of speed [m/s^2], and `lost` marks samples that only repeat an older one (`lost_rows`).
     """
     from scipy.spatial import cKDTree
 
     from .core.track import FEED_UNITS_PER_M
 
     tree = cKDTree(np.c_[ref.x, ref.y])
-    cd_by = {d: g.sort_values("date") for d, g in car_data.groupby("driver_number")}
+    cd_by = {d: g.sort_values("date").assign(lost=lost_rows) for d, g in car_data.groupby("driver_number")}
     lo_by = {d: g.sort_values("date") for d, g in moving_fixes(location).groupby("driver_number")}
     keep = [c for c in ("driver", "team", "compound", "tyre_age") if c in laps]
     parts = []
@@ -118,12 +128,12 @@ def placed_samples(car_data: pd.DataFrame, location: pd.DataFrame, laps: pd.Data
         inside = (tc >= 0) & (tc <= w.lap_time)
         part = pd.DataFrame({"driver_number": w.driver_number, "lap_number": w.lap_number, "t": tc, "v": v, "a": a,
                              "throttle": c.throttle.to_numpy(), "brake": c.brake.to_numpy(), "s": s,
-                             "f": s / ref.length})[inside]
+                             "f": s / ref.length, "lost": c.lost.to_numpy()})[inside]
         for col in keep:
             part[col] = getattr(w, col)
         parts.append(part)
     if not parts:
-        columns = ["driver_number", "lap_number", "t", "v", "a", "throttle", "brake", "s", "f", *keep]
+        columns = ["driver_number", "lap_number", "t", "v", "a", "throttle", "brake", "s", "f", "lost", *keep]
         return pd.DataFrame(columns=columns)
     return pd.concat(parts, ignore_index=True)
 
