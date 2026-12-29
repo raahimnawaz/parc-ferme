@@ -139,10 +139,12 @@ enough).
   Zandvoort's corners lean 8.6% and its miss falls from 19.6 to 13.6.
 - **About two thirds of that loss comes from fitting one circuit.** On practice's long runs, with the battery and pedal
   measured there, slopes cost a car fitted to Barcelona alone 3.4 km/h at those six circuits. They cost a car fitted to
-  the other eight circuits 1.1. The rest isn't explained. Spa, Zandvoort and Madring fit best with most of the measured
-  slope, and Austin, Miami and Montreal with almost none. That car is closer with slopes at 4 of the 9 circuits, where 8
-  were needed, though its average miss falls from 9.4 to 8.9. Fitted to the nine races instead, it is also closer at 4,
-  and the average gets worse, from 12.5 to 14.2. So slopes stay off.
+  the other eight circuits 1.1. That car is closer with slopes at 4 of the 9, where 8 were needed, though its average
+  miss falls from 9.4 to 8.9. Fitted to the nine races instead, it is also closer at 4, and the average gets worse, from
+  12.5 to 14.2. So slopes stay off.
+- **The model seems to give steep banking too much.** With slopes on, that car goes from 11 km/h too slow at Zandvoort
+  to 7 too fast. The shared grip falls to make up for it, and the six flatter circuits go from 1.5 too fast to 2.8 too
+  slow. Why hasn't been traced.
 - **Drivers use more road than the model may.** By the feed's positions the field's own line has the car over a white
   line at 62 of the 172 corners outside Shanghai. The model stays 0.3 m inside them, and has no kerbs or track limits.
 - **Lap times aren't scored.** On the measured roads the model's race lap is 1.4 s slow (Lusail) to 9.4 s fast (Sepang).
