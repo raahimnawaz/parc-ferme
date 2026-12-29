@@ -228,9 +228,9 @@ def min_curvature_offsets(track: Track, car_width: float, margin: float = 0.3, s
     return a
 
 
-def bends(track: Track, a: np.ndarray) -> tuple:
-    """Curvature times the root of the length it holds over, at each point of the path at offsets `a`, and its
-    derivatives by those offsets. The squares sum to the squared curvature round the path."""
+def bends(track: Track, a: np.ndarray, power: float = 2) -> tuple:
+    """Curvature times the `power`-th root of the length it holds over, at each point of the path at offsets `a`, and
+    its derivatives by those offsets. The `power`-th powers sum to that power of the curvature round the path."""
     nx, ny = track.normals()
     x, y = track.x + a * nx, track.y + a * ny
     dx, dy = np.roll(x, -1) - x, np.roll(y, -1) - y  # one step per point, to the next
@@ -241,9 +241,10 @@ def bends(track: Track, a: np.ndarray) -> tuple:
     to_next = sparse.diags([np.ones(n - 1), [1.0]], [1, 1 - n], format="csr")
     heading = sparse.diags((dy * nx - dx * ny) / size ** 2) + sparse.diags((dx * ny1 - dy * nx1) / size ** 2) @ to_next
     length = sparse.diags((dx * nx1 + dy * ny1) / size) @ to_next - sparse.diags((dx * nx + dy * ny) / size)
-    slope = (sparse.diags(ds ** -0.5) @ (heading - to_next.T @ heading)
-             - sparse.diags(turn * ds ** -1.5 / 4) @ (length + to_next.T @ length))
-    return turn * ds ** -0.5, slope.tocsc()
+    q = 1 - 1 / power
+    slope = (sparse.diags(ds ** -q) @ (heading - to_next.T @ heading)
+             - sparse.diags(turn * q * ds ** (-q - 1) / 2) @ (length + to_next.T @ length))
+    return turn * ds ** -q, slope.tocsc()
 
 
 def smoothest_offsets(track: Track, car_width: float, margin: float = 0.3, tol_m: float = 0.01,
@@ -253,17 +254,47 @@ def smoothest_offsets(track: Track, car_width: float, margin: float = 0.3, tol_m
     that hugs the inside looks smoother than it is, by more the tighter the track itself turns. This starts from that
     answer and solves again from each new one until no point moves by `tol_m`, so it finds the same path whichever line
     of the road `track` is."""
-    lo, hi = offset_bounds(track, car_width, margin)
-    a = min_curvature_offsets(track, car_width, margin)
-    bend, slope = bends(track, a)
+    return _settled(track, min_curvature_offsets(track, car_width, margin), offset_bounds(track, car_width, margin),
+                    lambda bend: bend @ bend, lambda bend, slope, a: (slope, bend - slope @ a), 2, tol_m, rounds)
+
+
+EVEN_POWER = 8  # of the curvature: the tightest point of a corner counts for nearly all of it
+STRAIGHTEN = 1e-8  # how much the least square counts beside it
+
+
+def evenest_offsets(track: Track, car_width: float, margin: float = 0.3, tol_m: float = 0.01,
+                    rounds: int = 100) -> np.ndarray:
+    """Offsets of the path with the most even curvature: the least EVEN_POWER-th power of it round the lap, where
+    `smoothest_offsets` has the least square. A long corner is then taken on one wide radius, where the smoothest path
+    turns tighter in the middle. The least square still counts a little, which is what settles the straights."""
+    start = smoothest_offsets(track, car_width, margin)
+    top = np.abs(bends(track, start, EVEN_POWER)[0]).max()
+
+    def total(bend):
+        x = bend / top
+        return np.sum(x ** EVEN_POWER / (EVEN_POWER * (EVEN_POWER - 1)) + STRAIGHTEN * x ** 2 / 2)
+
+    def newton(bend, slope, a):
+        steep = np.abs(bend / top) ** (EVEN_POWER - 2)
+        second, first = steep + STRAIGHTEN, steep / (EVEN_POWER - 1) + STRAIGHTEN  # derivatives of `total`
+        root = sparse.diags(np.sqrt(second))
+        return (root @ slope).tocsc(), root @ (bend * first / second - slope @ a)
+
+    return _settled(track, start, offset_bounds(track, car_width, margin), total, newton, EVEN_POWER, tol_m, rounds)
+
+
+def _settled(track, a, bounds, total, newton, power, tol_m, rounds) -> np.ndarray:
+    """The offsets with the least `total` of their `bends`, from steps that start at `a`, until no point moves by
+    `tol_m`. `newton` gives the bounded least squares of each step, which is halved until the total falls."""
+    bend, slope = bends(track, a, power)
     for _ in range(rounds):
-        step = bounded_least_squares(slope, bend - slope @ a, lo, hi, a) - a
-        while (new := bends(track, a + step))[0] @ new[0] > bend @ bend and np.abs(step).max() > tol_m:
+        step = bounded_least_squares(*newton(bend, slope, a), *bounds, a) - a
+        while total((new := bends(track, a + step, power))[0]) > total(bend) and np.abs(step).max() > tol_m:
             step /= 2
-        a, (bend, slope) = np.clip(a + step, lo, hi), new
+        a, (bend, slope) = np.clip(a + step, *bounds), new
         if np.abs(step).max() <= tol_m:
             return a
-    raise RuntimeError("the smoothest line did not settle")
+    raise RuntimeError("the line did not settle")
 
 
 def bounded_least_squares(m, b, lo: np.ndarray, hi: np.ndarray, x0: np.ndarray) -> np.ndarray:

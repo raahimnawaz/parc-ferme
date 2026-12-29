@@ -11,6 +11,7 @@ from parc_ferme.sim.lapsim import deploy_threshold, simulate
 from parc_ferme.sim.model import circuit_model
 from parc_ferme.sim.raceline import (
     OffsetLapTime,
+    best_pieces,
     mask_runs,
     min_time_line,
     pattern_search,
@@ -75,6 +76,53 @@ def test_the_smoothest_line_opens_a_hairpin_whichever_line_describes_the_road():
     assert apex[T.smoothest_offsets] == pytest.approx([13.0, 13.0], rel=0.02)
     assert bent[T.smoothest_offsets][1] == pytest.approx(bent[T.smoothest_offsets][0], rel=2e-3)
     assert min(bent[T.min_curvature_offsets]) > 1.01 * bent[T.smoothest_offsets][0]
+
+
+@pytest.mark.parametrize("power", [2, 8])
+def test_curvature_and_its_derivative_are_right_for_every_power(power):
+    a = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    ring = T.build("ring", 50 * np.cos(a), 50 * np.sin(a))
+    bend, _ = T.bends(ring, np.zeros(len(ring.s)), power)
+    assert np.sum(np.abs(bend) ** power) == pytest.approx(2 * np.pi * 50.0 ** (1 - power), rel=1e-3)
+    road, h = short_stadium(radius=60.0, width=7.0), 1e-6
+    at, way = 2 * np.sin(np.arange(len(road.s)) / 9), np.random.default_rng(0).normal(size=len(road.s))
+    ahead, behind = (T.bends(road, at + d * way, power)[0] for d in (h, -h))
+    change = T.bends(road, at, power)[1] @ way
+    np.testing.assert_allclose((ahead - behind) / (2 * h), change, atol=1e-6 * np.abs(change).max())
+
+
+@pytest.mark.parametrize("radius", [10.0, 60.0])
+def test_the_evenest_line_takes_a_long_corner_on_one_wide_radius(radius):
+    road, tightest = short_stadium(radius=radius, width=7.0), {}
+    lo, hi = T.offset_bounds(road, 1.9)
+    for offsets in (T.smoothest_offsets, T.evenest_offsets):
+        a = offsets(road, 1.9)
+        assert np.all(a >= lo) and np.all(a <= hi)
+        tightest[offsets] = 1 / np.abs(T.line_from_offsets(road, a, "line").kappa).max()
+    assert 1.1 * tightest[T.smoothest_offsets] < tightest[T.evenest_offsets] < radius - lo.min()
+
+
+def test_two_lines_are_joined_where_each_is_the_better_one():
+    ref = short_stadium()
+    left, best = np.ones(len(ref.s)), np.where(ref.s < ref.length / 2, 1.0, -1.0)
+
+    def cost(a):
+        return np.mean((a - best) ** 2)
+
+    for pair in ((left, -left), (-left, left)):
+        assert cost(best_pieces(cost, ref, *pair)[0]) < 0.25 * min(cost(left), cost(-left))
+    assert np.array_equal(best_pieces(cost, ref, 3 * left, left)[0], left)
+
+
+def test_a_second_start_frees_a_search_that_is_stuck():
+    ref, car = short_stadium(radius=90.0, width=7.0), Car()
+    zones, (lo, hi) = np.zeros(len(ref.s), bool), T.offset_bounds(ref, 1.9)
+    one, two = (min_time_line(ref, car, zones, 1.9, spacings_m=(40.0,), evened=e) for e in (False, True))
+    assert two.lap_time_s < one.lap_time_s - 0.1 and two.evaluations > 2 * one.evaluations
+    assert np.all(two.offsets >= lo - 1e-9) and np.all(two.offsets <= hi + 1e-9)
+    assert np.array_equal(two.min_curvature.x, one.min_curvature.x)
+    with pytest.raises(ValueError, match="only the pattern search"):
+        circuit_model(None, Car(), method="global", evened=True)
 
 
 def test_the_search_starts_from_the_settled_line_only_when_asked():

@@ -41,7 +41,8 @@ def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
 
 def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
                   guard: dict[int, float] | None = None, seed: int | None = None,
-                  method: str = "pattern", surveyed=(), driving=None, settled: bool = False) -> CircuitModel:
+                  method: str = "pattern", surveyed=(), driving=None, settled: bool = False,
+                  evened: bool = False) -> CircuitModel:
     """S1 for this session (timing-feed layout, surveyed widths, elevation) and the minimum-time line for `car`;
     with no car, the minimum-curvature line, which no car's performance shapes. `guard` maps the corners whose
     lowest speeds straightening the straight-mode zones may not move to the distance [m] from each one's marker to
@@ -49,15 +50,16 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
     (`min_time_line`, whose order `seed` draws) or "global" (`global_line`, which draws nothing). `surveyed`
     names the parts of the surveyed road to drive on (`core.road.PARTS`); by default none, and the road is laid
     around the timing feed's line. `driving` (`models.driving`) searches for the line with the field's measured battery
-    power, pedal and losses. `settled` starts the pattern search from the smoothest line solved to the end."""
+    power, pedal and losses. `settled` starts the pattern search from the smoothest line solved to the end, and `evened`
+    searches from the most evenly curved line too and joins the quicker pieces."""
     if method not in ("pattern", "global"):
         raise ValueError(f"no line search {method!r}")
     if surveyed and method == "global":
         raise ValueError("the global line search has no surveyed road")
     if driving is not None and method == "global":
         raise ValueError("the global line search has no measured driving")
-    if settled and (method == "global" or car is None):
-        raise ValueError("only the pattern search has a start to settle")
+    if (settled or evened) and (method == "global" or car is None):
+        raise ValueError("only the pattern search has a start to settle, or a second one")
     laps = warmup.laps(s) if laps is None else laps
     loc = s.location[(s.location.x != 0) | (s.location.y != 0)]
     ref, stats = T.driven_line(s.circuit.name, loc, laps[laps.green])
@@ -84,7 +86,7 @@ def circuit_model(s: Session, car: Car | None, laps: pd.DataFrame | None = None,
         corners = [(fractions[n] + off / ref.length) % 1.0 for n, off in held.items()]
         best = (global_line(ref, car, zones_ref, width, corners=corners) if method == "global" else
                 min_time_line(ref, car, zones_ref, width, corners=corners, seed=seed, driving=driving,
-                              settled=settled))
+                              settled=settled, evened=evened))
         mc, line, evaluations = best.min_curvature, best.line, best.evaluations
     s_line, _ = ident.project(line, c.x_m.to_numpy(), c.y_m.to_numpy())
     zones = _on_line(line, ref, zones_ref)
