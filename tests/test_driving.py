@@ -61,8 +61,8 @@ def test_banking_takes_cornering_drag_off_the_tyres():
         assert found == pytest.approx(140, abs=0.1)
 
 
-def test_battery_use_is_a_share_of_the_limit_at_the_speed_it_was_read_at():
-    """The FIA's limit falls above 290 km/h, and the lap applies it again to the share it is given."""
+def flat_out():
+    """A ring, and the samples of laps round it at full pedal with 0.6 of the MGU-K's limit, half slow and half fast."""
     round_ = np.linspace(0, 2 * np.pi, 800, endpoint=False)
     ring = T.build("ring", 600 * np.cos(round_), 600 * np.sin(round_), ds=5.0)
     cda, cla = (float(x) for x in CAR.aero(False))
@@ -73,9 +73,23 @@ def test_battery_use_is_a_share_of_the_limit_at_the_speed_it_was_read_at():
          for v in (slow, fast)}
     lap = pd.DataFrame({"f": (np.arange(n) + 0.5) / n, "v": np.where(np.arange(n) < n // 2, slow, fast)})
     lap = lap.assign(a=lap.v.map(a), throttle=100, driver_number=1)
-    samples = pd.concat([lap.assign(lap_number=i) for i in range(laps)], ignore_index=True)
+    return ring, pd.concat([lap.assign(lap_number=i) for i in range(laps)], ignore_index=True)
+
+
+def test_battery_use_is_a_share_of_the_limit_at_the_speed_it_was_read_at():
+    """The FIA's limit falls above 290 km/h, and the lap applies it again to the share it is given."""
+    ring, samples = flat_out()
     at, share = battery_map(samples, ring, np.zeros(len(ring.s), bool), CAR, TRAIN)
-    assert len(at) == n and share == pytest.approx(0.6, abs=0.02)
+    assert len(at) == round(ring.length / BIN_M) and share == pytest.approx(0.6, abs=0.02)
+
+
+def test_a_pedal_the_feed_lost_isnt_full_pedal():
+    """The feed writes 104 there. Twice as many cars are slowing with a lost pedal as are flat out."""
+    ring, samples = flat_out()
+    lost = [samples.assign(lap_number=samples.lap_number + k, a=samples.a - 5, throttle=104) for k in (1000, 2000)]
+    samples = pd.concat([samples, *lost], ignore_index=True)
+    _, share = battery_map(samples, ring, np.zeros(len(ring.s), bool), CAR, TRAIN)
+    assert share == pytest.approx(0.6, abs=0.02)
 
 
 def test_the_battery_share_wraps_at_the_timing_line(road):

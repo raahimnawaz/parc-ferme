@@ -83,8 +83,8 @@ def battery_kw(v, a, k, grade, rise, wings, car, train, bank=None):
 def battery_map(samples, reference, wings, car, train):
     """Lap fractions and the share of the MGU-K's limit the field uses there at full pedal, with the wings open along
     the reference where `wings`. A sample counts only between two others at full pedal, because its acceleration spans
-    them. Places without enough samples are filled from their neighbours."""
-    flat = samples.throttle >= FLAT_OUT
+    them. The feed writes 104 where it has no pedal. Places without enough samples are filled from their neighbours."""
+    flat = samples.throttle.between(FLAT_OUT, 100)
     laps = flat.groupby([samples.driver_number, samples.lap_number])
     inside = laps.shift(1, fill_value=False) & laps.shift(-1, fill_value=False)
     w = samples[flat & inside & samples.a.notna() & samples.f.notna() & (samples.v > SLOWEST_MS)]

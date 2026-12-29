@@ -25,7 +25,8 @@ PUSH = {"Race": 1.03, "Qualifying": 1.02}  # laps kept, as a share of the driver
 
 
 def exits(car_data: pd.DataFrame, laps: pd.DataFrame) -> pd.DataFrame:
-    """Pedal samples after every corner of the given laps: driver, exit, slowest speed [m/s], seconds since, pedal."""
+    """Pedal samples after every corner of the given laps: driver, exit, slowest speed [m/s], seconds since, pedal.
+    Samples over 100% are left out: the feed writes 104 where it has no pedal."""
     parts = []
     for driver, d in car_data.sort_values("date").groupby("driver_number"):
         begins = laps[laps.driver_number == driver].sort_values("date_start")
@@ -45,10 +46,10 @@ def exits(car_data: pd.DataFrame, laps: pd.DataFrame) -> pd.DataFrame:
         since = t[after] - t[i][:, None]
         speeding = np.cumprod(np.c_[np.ones(len(i), bool), np.diff(v[after]) >= -1], axis=1).astype(bool)
         clear = np.where(speeding, since, 0).max(axis=1) >= CLEAR_S
-        keep = speeding & (since <= UNTIL_S) & clear[:, None]
+        keep = speeding & (since <= UNTIL_S) & clear[:, None] & (pedal[after] <= 1)
         row, col = np.nonzero(keep)
         parts.append(pd.DataFrame({"driver_number": driver, "exit": i[row], "slowest_ms": v[i[row]] / 3.6,
-                                   "t": since[row, col], "pedal": np.minimum(pedal[after[row, col]], 1)}))
+                                   "t": since[row, col], "pedal": pedal[after[row, col]]}))
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
 
 

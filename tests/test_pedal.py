@@ -152,6 +152,15 @@ def test_the_law_is_read_back_from_a_driver_with_a_known_foot():
     assert read.per_s == pytest.approx(FOOT.per_s, abs=0.02)
 
 
+def test_samples_without_a_pedal_are_left_out():
+    """The feed writes 104 where it has none."""
+    car_data, laps = driven()
+    every, lost = exits(car_data, laps), np.arange(len(car_data)) % 3 == 0
+    found = exits(car_data.assign(throttle=car_data.throttle.where(~lost, 104)), laps)
+    assert len(found) == pytest.approx(2 / 3 * len(every), rel=0.02)
+    np.testing.assert_allclose(law(found), law(every), atol=0.01)
+
+
 @pytest.mark.parametrize("kind, rain, used", [("Race", 0, True), ("Race", 1, False), ("Practice 1", 0, False)])
 def test_only_push_laps_of_dry_races_and_qualifying_are_measured(monkeypatch, kind, rain, used):
     car_data, laps = driven(1500)

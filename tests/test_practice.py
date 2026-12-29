@@ -11,10 +11,11 @@ from parc_ferme import practice
 START = pd.Timestamp("2026-06-12 11:30", tz="UTC")
 
 
-def session(sets, start=START, stuck=()):
+def session(sets, start=START, stuck=(), silent=()):
     """A practice session from its sets of tyres: driver, first lap and the time of every lap [s]. The cars go round a
-    circle, but the positions of the laps in `stuck` (driver, lap) don't move."""
-    laps, stints, positions = [], [], []
+    circle, but the positions of the laps in `stuck` (driver, lap) don't move, and those in `silent` have no
+    telemetry."""
+    laps, stints, positions, telemetry = [], [], [], []
     for k, (driver, first, times) in enumerate(sets, 1):
         for i, seconds in enumerate(times):
             laps.append({"driver_number": driver, "lap_number": first + i, "lap_duration": seconds,
@@ -26,6 +27,8 @@ def session(sets, start=START, stuck=()):
             positions.append(pd.DataFrame({"date": laps[-1]["date_start"] + pd.to_timedelta(t, unit="s"),
                                            "driver_number": driver, "x": 7000 * np.cos(angle),
                                            "y": 7000 * np.sin(angle), "z": 0}))
+            speed, throttle = (0, 104) if (driver, first + i) in silent else (200, 50)
+            telemetry.append(positions[-1][["date", "driver_number"]].assign(speed=speed, throttle=throttle))
         stints.append({"driver_number": driver, "stint_number": k, "lap_start": first,
                        "lap_end": first + len(times) - 1, "compound": "MEDIUM", "tyre_age_at_start": 0})
     drivers = sorted({driver for driver, *_ in sets})
@@ -33,7 +36,7 @@ def session(sets, start=START, stuck=()):
         laps=pd.DataFrame(laps), stints=pd.DataFrame(stints), pit=pd.DataFrame(), race_control=pd.DataFrame(),
         acronyms={d: f"D{d}" for d in drivers}, teams=dict.fromkeys(drivers, "one"), meta={"circuit_key": 15},
         circuit="Barcelona", weather=pd.DataFrame({"date": [start], "air_temperature": [20.0]}),
-        car_data=pd.DataFrame({"date": [start], "driver_number": [drivers[0]], "speed": [100]}),
+        car_data=pd.concat(telemetry, ignore_index=True),
         location=pd.concat(positions, ignore_index=True))
 
 
@@ -64,6 +67,11 @@ def test_a_lap_the_position_feed_lost_doesnt_count():
     assert green(table) == {(16, n) for n in range(2, 10)} | {(44, n) for n in (2, 3, 4, 7, 8, 9)}
 
 
+def test_a_lap_without_telemetry_doesnt_count():
+    table = practice.long_runs(session([(44, 1, [80.0] * 10), (16, 1, [80.0] * 10)], silent={(44, 5), (44, 6)}))
+    assert green(table) == {(16, n) for n in range(2, 10)} | {(44, n) for n in (2, 3, 4, 7, 8, 9)}
+
+
 def test_a_weekends_sessions_are_read_as_one(monkeypatch):
     later = START + pd.Timedelta(days=1)
     stored = {1: session([(44, 1, [80.0] * 6)]), 2: session([(44, 1, [80.0] * 3)], later),
@@ -72,7 +80,7 @@ def test_a_weekends_sessions_are_read_as_one(monkeypatch):
     weekend, table = practice.weekend((1, 2, 3))
     first, third = {(44, n) for n in range(2, 6)}, {(44, 100 + n) for n in range(2, 7)}  # the second has no long run
     assert green(table) == first | third
-    assert len(weekend.car_data) == len(weekend.weather) == 2 and len(weekend.location) == 13 * 200
+    assert len(weekend.car_data) == len(weekend.location) == 13 * 200 and len(weekend.weather) == 2
     assert weekend.meta == {"circuit_key": 15} and weekend.circuit == "Barcelona"
     # `models.driving` matches the feed's own laps to the table's by driver and number.
     both = weekend.laps.merge(table, on=["driver_number", "lap_number"], suffixes=("", "_table"))
