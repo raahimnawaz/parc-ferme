@@ -121,8 +121,11 @@ above 250 km/h, consistent with the wings still closing from straight mode.
 
 ## 3. On/off brake signal (S7)
 
-In racing laps the brake channel is 0 or 100. The value 104 appears in throttle and brake together at 0 km/h
-(10% of all samples, mostly the four retired cars): a "car stopped" marker, treated as missing.
+In racing laps the brake channel is 0 or 100. The value 104, in the brake, the throttle or both, means the feed has no
+new reading. It marks 10% of all samples. Of those, 80% are at 0 km/h, mostly from the four retired cars. The rest include
+short gaps on about 130 of the 1,234 timed laps, where the speed only repeats the last reading. The pedals are treated
+as missing, and the race pages and corner speeds leave the repeated speeds out. S5's acceleration fit still reads them, so
+Car systems shows no acceleration, load or grip within 0.6 s of a gap.
 
 The brake flag marks pedal application. The S5 state estimator supplies the deceleration profile where needed,
 with bench checks at feed-like sampling rates.

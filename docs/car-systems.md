@@ -233,7 +233,8 @@ estimate from speed changes and the brake switch on the 10 m grid.
 The synthetic check simulated one lap per team, rounded speed to whole km/h, sampled at about 3.7 Hz and dropped
 3.5% of samples, using seed 11307. The replay check used the 44 replay traces already on the grid. Grip errors
 are absolute differences in percentage points. Energy errors are absolute relative errors in percent. Targets
-were fixed before the run. Counts exclude unsupported points, zones or laps, recorded in the missing column.
+were fixed before the run. Counts exclude unsupported points, zones or laps, recorded in the missing column. The errors
+are those on the live page, built on 23 December.
 
 | Source | Quantity | Scored | Missing | Observed | Target | Result |
 |---|---|---:|---:|---|---|---|
@@ -250,7 +251,7 @@ These are sensitivity ranges. They do not guarantee a particular coverage level.
 truth. Neither measures actual wheel loads, tyre temperatures or battery state.
 
 Heat requires a supported acceleration estimate at every braking point. The page leaves heat blank on 23 of 44
-selectable laps, including Hamilton’s fastest lap 44. Across all green laps, 511 have usable heat and 238 carry
+selectable laps, including Hamilton’s fastest lap 44. Across all green laps, 501 have usable heat and 233 carry
 from the previous lap. Gaps and stint changes restart the periodic estimate. A missing value never becomes zero.
 
 At Turn 1 on Hamilton’s fastest lap the minimum in the corner window was at 820 m. Curvature was −0.01545 m⁻¹.
@@ -267,7 +268,7 @@ in `reports/11307/` and `reports/11315/` respectively. Run `parc-ferme debrief 1
 
 The raw speed samples have 28 distinct interruptions lasting 0.84–1.44 s that overlap braking on the selected
 laps. All 22 cars lack readings over each of those intervals in the archive. The same interruption can affect
-several cars. This produces 31 gaps on 23 laps, with 109 unsupported points out of 3,639 braking grid points.
+several cars. This produces 31 gaps on 23 laps, with 110 unsupported points out of 3,603 braking grid points.
 Hamilton’s fastest lap 44 loses four points at 750–780 m and three at 1,670–1,690 m.
 
 S5 needs speed on both sides of a sample and rejects intervals above 0.8 s. The hole between valid acceleration
