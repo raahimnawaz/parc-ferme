@@ -59,6 +59,9 @@ These are sized with the losses above switched on (all but the pedal, the hills 
 Kerbs, the differential, resistance to turning (yaw inertia), springs, dampers and ride height, how braking splits
 between the discs, the engine and the battery, and engine modes and wear. No channel in the feed shows them.
 
+Kerbs are the next suspect. A metre of road past the white lines would be enough at 11 of the 12 corners where [the season
+car](season-car.md#what-was-checked) is furthest too slow. How much drivers use may show as rubber on aerial photos.
+
 ## What real laps say so far
 
 **The driver's foot is well supported.** Against the median green lap in Barcelona's race, the model's speed misses by:
@@ -92,7 +95,8 @@ straight-mode drag off a simulated car that has them (0.149–0.162 m² across t
    the spinning parts to 0.02 s.
 4. **Add the drivetrain and the pedal to the car record** (`core/record.py`), so every model reads the same ones.
 
-Until then the published numbers don't use any of them.
+Until then the published numbers don't use any of them. [The season car](season-car.md) does. It runs with the losses, the
+pedal and the measured battery power, refitted to practice at 19 circuits, and it isn't the default yet.
 
 ## How drivers feed the power in
 

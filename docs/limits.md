@@ -26,17 +26,18 @@ session 11307) unless stated, and estimates are marked as such.
 7. **Published ranges are alarms.** Tyre grip and downforce have [ranges from published sources](barcelona-road.md#published-ranges-for-grip-and-downforce).
    A fit outside them means something else is wrong. It is reported, never clipped to the edge.
 8. **One car across circuits.** Tyres and car behaviour are shared. Each track gets one small grip adjustment and its own
-   downforce, because teams change wings.
+   downforce, because teams change wings. The first car built this way is [the season car](season-car.md).
 9. **The pass mark is a circuit the fit has never seen.** Held-out laps at a circuit already used are a check, not a pass.
+   The season car passes it at 6 of 18 circuits.
 
 ## 1. Parameter coupling (S3–S6)
 
-The feed has speed, throttle, rpm and gear at about 3.7 Hz, an on/off brake and positions snapped to one line. No
-wheel speeds, ride heights, loads, brake pressure or battery state.
+The feed has speed, throttle, rpm and gear at about 3.7 Hz, an on/off brake and positions [snapped to one
+line](circuits.md#data-checks). No wheel speeds, ride heights, loads, brake pressure or battery state.
 
 | Wanted | Confounded with | What separates it | What is reported |
 |---|---|---|---|
-| Tyre grip vs downforce (S3) | Each other | Speed dependence: slow corners mostly tyre grip, fast corners grip × downforce | Grip in slow and fast corners, about 1% (done). The split only where its interval excludes zero (Audi at Barcelona) |
+| Tyre grip vs downforce (S3) | Each other | Speed dependence: slow corners mostly tyre grip, fast corners grip × downforce | Grip in slow and fast corners, about 1% (done). The split only where its interval excludes zero (Audi at Barcelona). Over 19 circuits one tyre grip and a downforce for each fit practice, but [one downforce and a grip for each fit it as well](season-car.md#result) |
 | Drag (S4) | Deployed power, clipping, derating, and regen while coasting | Stretches with different power at the same drag: the clipping knee at constant throttle, ICE-only running after the battery empties, no deployment from 345 km/h (355 with Overtake), terminal speed. ICE power is a design target, not a rule | Each car's drag as a calibrated interval. At Barcelona it isn't resolved, per car or against cars with the same engine, and the bound from running above 345 km/h doesn't bind (measured, S4 below). Over 20 circuits, teams with the same engine are [told apart](team-drag.md) where the battery's power is known. A drag-to-power ratio across engines isn't built: it would cancel the engine the same way and leave the battery (estimate) |
 | Deployment (S4) | Drag | As above | Where each team deploys, harvests and clips, per straight. Total energy as an interval |
 | Fuel effect (S5) | Track evolution | Nothing in the data: both follow race lap for every car | Fixed from physics, labelled a model estimate. What's left of the race-lap trend is track evolution |

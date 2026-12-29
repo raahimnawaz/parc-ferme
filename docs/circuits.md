@@ -1,14 +1,16 @@
 # Every circuit
 
-What the lap model has for each 2026 circuit, where it came from, and how Barcelona's car does there. As of 2026-12-28
+What the lap model has for each 2026 circuit, where it came from, and how Barcelona's car does there. As of 2026-12-29
 the track builds at all 23 races.
 
 ## Result
 
-**Barcelona's car doesn't carry over yet.** A pass is a miss of 8.14 km/h or less over a circuit's corners. On the road
-the model uses today it passes nowhere. On the measured roads it passes at 1 of the 22 circuits, Interlagos, and Las
-Vegas, Mexico City and Monaco miss by less than 0.4 km/h. A better start for the line search, tried afterwards, adds Las
-Vegas.
+**Barcelona's car doesn't carry over.** One car fitted to practice at 19 circuits does better, and passes at 9 of 18: [the
+season car](season-car.md). This page is about Barcelona's.
+
+A pass is a miss of 8.14 km/h or less over a circuit's corners. On the road the model uses today it passes nowhere. On
+the measured roads it passes at 1 of the 22 circuits, Interlagos, and Las Vegas, Mexico City and Monaco miss the mark by
+less than 0.4 km/h. A better start for the line search, tried afterwards, adds Las Vegas.
 
 ![How far Barcelona's car misses at each circuit](circuits.png)
 
@@ -24,10 +26,10 @@ The last column was added after the others had been read. The measured road alon
 on today's road at 15 circuits and than a car without downforce at 14, short of the 16 that luck wouldn't give. With the
 finished start it passes both, at 17.
 
-**The road caused the worst misses.** The timing feed gives the path the cars took, not the road, and today's road is
-laid around that path as if it were the middle. So the model cuts every chicane a second time. At Montreal's T13 the
-drivers' tightest radius is 43 m and the model's was 110 m, which made it 80 km/h too fast. On the measured road the
-model's is 45 m and it is 8 km/h too slow. Fifteen corners were more than 25 km/h too fast on today's road, by 39 on
+**The road caused the worst misses.** The timing feed gives a line around the lap, not the road, and today's road is laid
+around that line as if it were the middle. So the model cuts every chicane a second time. At Montreal's T13 the feed's
+line turns at 43 m and the model's was 110 m, which made it 80 km/h too fast. On the measured road the model's is 45 m
+and it is 8 km/h too slow. Fifteen corners were more than 25 km/h too fast on today's road, by 39 on
 average. On the measured road those average 2 km/h too slow.
 
 **What's left is fast corners.**
@@ -50,7 +52,7 @@ car. Barcelona's race car falls short of it at all seven, by 15 to 59 km/h.
 **Part of that is the line, not the car.** The line search stops short at 16 of those 37 corners, at 10 circuits:
 started there from an even curve instead, the same search finds a lap more than 0.02 s quicker on at least 7 of 8 draws.
 With the quicker lap kept, on the finished start's lines, the 37 average 17 km/h too slow instead of 25. So they ask for
-less downforce than the medians above. Fixing the search is still to do.
+less downforce than the medians above. The season car's search [starts from both](season-car.md#changed-on-28-december).
 
 At five circuits one corner makes at least 70% of the squared miss. Four are fast: Austin T4 (59 km/h too slow), Spa T10
 (39), Madring T11 (36) and Interlagos T6 (11). The fifth is Montreal's T8, a chicane taken at 121 km/h (26 too slow).
@@ -145,20 +147,23 @@ enough).
 - **The model seems to give steep banking too much.** With slopes on, that car goes from 11 km/h too slow at Zandvoort
   to 7 too fast. The shared grip falls to make up for it, and the six flatter circuits go from 1.5 too fast to 2.8 too
   slow. Why hasn't been traced.
-- **Drivers use more road than the model may.** By the feed's positions the field's own line has the car over a white
-  line at 62 of the 172 corners outside Shanghai. The model stays 0.3 m inside them, and has no kerbs or track limits.
+- **How much of the kerbs drivers use isn't known.** The model stays 0.3 m inside the white lines, and has no kerbs or
+  track limits. The feed can't show what drivers do, since it [puts every car on one line](#data-checks). A metre of road
+  past the white lines would be enough at 11 of the 12 corners where [the season car](season-car.md#what-was-checked) is
+  furthest too slow.
 - **Lap times aren't scored.** On the measured roads the model's race lap is 1.4 s slow (Lusail) to 9.4 s fast (Sepang).
   It doesn't have traffic, tyre saving or each race's energy limit. With each race's own measured driving, on the
   finished start's lines, the median lap goes from 4.1 s too fast to 1.6.
 - **The line depends on where its search starts.** The search moves one point at a time and stays near its start. The
   same car's laps from the two starts differ by 0.2 s at the median circuit and 1.6 s at Spielberg. From an even curve
   it finds a quicker line at [16 of the 37 fast corners](#result), and at [Barcelona's T14](barcelona-whole-model.md).
+  The season car's search joins the two, and two more starts gain it less than 0.05 s at 19 of the 22 circuits.
 - **Some corners are out of reach.** With Barcelona's tyre grip, 21 of the 179 corners ask for more than 6 m² of
   downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
   whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
 - **Five roads had one width almost all the way round** in these runs: Baku, Las Vegas, Lusail, Monaco and Singapore.
-  Monaco's kerbs have been measured since, on a quarter of the lap. At Baku's T15 the model turns at 43 m where the
-  feed's line turns at 23, and is 26 km/h too fast, the most of any corner on the measured roads.
+  Monaco's kerbs have been measured since, on a quarter of the lap. At Baku's T15 the car is 26 km/h too fast, the most
+  of any corner on the measured roads. The season car leaves Baku, Las Vegas and Singapore out of its fit.
 
 ## What is in
 
@@ -185,11 +190,19 @@ keep their own zones. Laps on wet tyres don't count as green.
 | Spa | One pit stop too few for Antonelli; the soft tyre's wear is too uncertain |
 | Interlagos | Only 56% green laps: it rained |
 
-Two circuits pass every check with a fault in the feed's path, which the model uses as the drivers' line:
+**The position feed puts every car on one line.** In the races 90% of the positions are within 0.09 m of the same line, at
+every circuit. Real cars differ by metres when they pass, defend or run wide. So the feed says where a car is along the
+lap, never how far across the road, and its line isn't the drivers'. At Melbourne's T6 it runs along the outside of the
+road, and at Shanghai's T16 a car on it would pull 5.5 g.
+
+**The speed feed runs about 0.09 s behind the positions**, from 0.05 (Montreal) to 0.21 (Suzuka). That is 5 m at 200
+km/h. It is off everywhere but Monaco, where the positions are rebuilt from the speeds. Nothing here is corrected for it.
+
+At two circuits that line has a fault of its own, though they pass every check:
 
 - **Shanghai's follows the middle of the road**, 0.2 m off it, where the others run 0.9 to 3.7 m to one side. Its
   positions also jump: between two samples they typically move 26% more or less than the car's speed says, where 4 to 7%
-  is normal. So Shanghai has no drivers' line to compare with.
+  is normal.
 - **Spielberg's doubles back** on itself for 2 m on the pit straight. The modelled lap doesn't show it: 306 km/h there,
   and the real cars do 302.
 
@@ -309,16 +322,13 @@ and past Suzuka's T9, where the track crosses itself, the road's edges were read
 
 ## Still to do
 
-- **One car from every circuit.** One circuit doesn't pin down downforce, so the car should come from all of them: one
-  tyre grip, and a downforce for each circuit, since teams change wings. That downforce can be read from practice and
-  tested on the race. Drive it the way the field drives, from the finished start: driven that way, the model prefers
-  those lines, and on average they match the real corner speeds better. This is S10's gate, the tyre and downforce
-  split. Slopes stay out of it until they help at a circuit the car hasn't seen. Its rules are in [the season
-  car](season-car.md).
-- Use the roads. They stay off until a car that fits them exists.
+- **Measure how far over the white lines drivers go**, from the rubber on the aerial photos, at the corners where [the
+  season car](season-car.md#where-it-still-goes-wrong) is furthest too slow.
+- **Find why the model gives steep banking too much.** Slopes stay off until they help at circuits the car hasn't seen.
+- **Switch the roads on.** They are off by default, because Barcelona's car doesn't fit them. The season car does.
+- **A car for each team**, as a difference from the season car.
 - The FIA's energy limits for each race, engine-part use and penalties.
 - Laps with car damage, which still count as green.
 - One shared record of the car on each lap, which every model reads.
 - The synthetic S9 test at every circuit.
-- Heights at the 13 circuits without them, and white lines at Singapore and Las Vegas.
-- Kerbs and track limits.
+- Heights at the 13 circuits without them, and white lines at Baku, Las Vegas and Singapore.

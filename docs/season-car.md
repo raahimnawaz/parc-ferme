@@ -1,15 +1,142 @@
 # The season car
 
-One car for the whole field, for every circuit of 2026. [Barcelona's car](circuits.md) gets slow corners right at the
-other circuits and takes the ones over 160 km/h about 26 km/h too slowly. One race doesn't pin down downforce, and the
-line search stops short of the fastest line at 16 of those 37 corners. This car is fitted to the practice sessions of
-every circuit at once. Tyre grip is the same everywhere, and each circuit has its own downforce, since teams change
-wings. It is then tested on the races, which the fit never reads.
+One car for the whole field, for every circuit of 2026. It is fitted to practice at 19 circuits at once: tyre grip is the
+same everywhere, and each circuit has its own downforce, since teams change wings. It is then tested on the races, which
+the fit never reads. It is the middle of the field, not any team's car.
 
 It is the first step of S12. The car each team gets comes later, as a difference from this one.
 
-**Not run yet.** The rules below were written on 24 December 2026 and [changed on 28 December](#changed-on-28-december),
-both before any race was scored with this car.
+## Result
+
+**It misses corner speeds by 8.7 km/h on average, against 14.7 for [Barcelona's car](circuits.md), and passes at 9 of 18
+circuits.** Barcelona's car passes at one. That is with each circuit's own practice in the fit.
+
+**At a circuit the fit has never seen, it misses by 10.5 km/h and passes at 6 of 18.** That is the project's [real pass
+mark](limits.md#rules-for-every-number-on-the-page). Its battery power and pedal still come from that circuit's practice,
+so a circuit that hasn't run yet would be harder still.
+
+The [rules](#the-test) were written before any race was scored, and the races were scored once, on 29 December 2026.
+
+![The season car's miss at every circuit, and the downforce it reads](season-car.png)
+
+| Rule | Needed | Result |
+|---|---|---|
+| 1. Circuits passed, at 8.14 km/h or less | | **9 of 18** |
+| 2. Closer than Barcelona's car | 13 of 18 | **17** |
+| 3. Closer than with one downforce for every circuit | 13 of 18 | **17** |
+| 4. Closer 60 m after slow corners | 13 of 18 | **17** |
+| 5. The race asks for the same downforce, within 10% | 13 of 18 | **14** |
+| 6. Its 80% ranges hold known answers | 70 to 90% of the time | Grip 80% and 82%, downforce 76% and **69.7%, a miss** |
+| 7. Closer on the way into fast corners | 11 of 14 | **14** |
+
+It passes at Austin, the Hungaroring, Interlagos, Madring, Melbourne, Mexico City, Miami, Monaco and Montreal. Rule 6
+misses by 0.3 points, in made-up seasons whose errors grow with speed. So the downforce ranges here are slightly too
+narrow.
+
+**What each piece is worth**, over the 18 circuits:
+
+| Version | Average miss [km/h] | Passes |
+|---|---|---|
+| Barcelona's car | 14.7 | 1 |
+| `carried`: its grip and downforce, on the season car's lines and driving | 10.3 | 5 |
+| `one`: a circuit the fit has never seen | 10.5 | 6 |
+| **`wing`: the season car** | **8.7** | **9** |
+| `level`: with the races' own grip | 8.7 | 9 |
+| `track`: with a small grip adjustment per circuit | 8.5 | 10 |
+| `own`: the best car of this kind for each race | 7.2 | 13 |
+| `copy`: practice's own corner speeds, no car | 3.1 | 17 |
+
+- **Better lines and measured driving bring 4.4 of the 6.0 km/h gained.** The car's own numbers bring the other 1.6.
+- **The races have the same grip as practice's long runs**, within 0.4%.
+- **Practice's own speeds are much closer than any car.** Once a weekend has had its practice, copying them forecasts
+  corner speeds best. The model is for what practice can't show, such as a circuit that hasn't run yet.
+
+**The car.** Tyre grip is 1.72 (80% range 1.67 to 1.77) and the typical downforce 3.34 m². Both are inside the published
+ranges. By circuit, downforce runs from 2.7 m² at Sepang to 3.8 at Lusail. Sepang, Barcelona, Madring and Silverstone
+read under the published 3.2. Monza reads 3.8, high for a circuit where teams run their smallest wings. Lusail's race
+asks for 4.4, just over the range.
+
+**It isn't proven to be downforce.** Rule 5 says each circuit's number repeats from practice to race. It doesn't say what
+the number is. Practice fits slightly better if circuits differ in tyre grip instead, by 5%, with one downforce
+everywhere. In 200 made-up seasons where only downforce differed, none leaned that far towards grip. So S10's gate is met
+as it was written, but the split between grip and downforce is still open.
+
+**The guessed roads** miss by 17.7 km/h (Baku), 11.5 (Singapore) and 6.4 (Las Vegas). Barcelona's car is closer at all
+three. They say nothing about either car until their width is measured.
+
+**The lap isn't scored.** The car's lap is 0.9 s quicker than the field's typical race lap at the median circuit, from
+4.0 quicker at Monaco to 0.6 slower at Lusail.
+
+Every circuit is in [season-car.csv](season-car.csv) and every corner in [season-car-corners.csv](season-car-corners.csv).
+
+## Where it still goes wrong
+
+![Where in the corner the season car goes wrong](season-car-slices.png)
+
+**One corner at a time.** One corner makes 31 to 80% of each circuit's squared miss. Without it, 15 of the 18 would be
+within the pass mark.
+
+| Corner speed [km/h] | Corners | Average error, Barcelona's car | Season car | Typical miss, Barcelona's car | Season car |
+|---|---|---|---|---|---|
+| Under 90 | 41 | +1 | +4 | 6 | 7 |
+| 90-120 | 34 | 0 | +2 | 6 | 7 |
+| 120-160 | 35 | −12 | −2 | 15 | 11 |
+| 160-200 | 20 | −22 | −1 | 24 | 9 |
+| Over 200 | 13 | −32 | −7 | 36 | 12 |
+
+The fast corners are where it gained. In 100 slices around each corner, it is still 13 km/h too fast leaving corners
+under 120 km/h, where Barcelona's car is 22, and 8 too slow turning into faster ones, where Barcelona's is 13 to 25.
+
+### What was checked
+
+These checks came after the scores, on the lines that were scored. None of them changes the car.
+
+| Suspect | Check | Answer |
+|---|---|---|
+| The car's numbers | The best grip and downforce for each race, on the same lines | A small part. Over the 143 corners the miss goes from 8.8 to 7.6, and 11 of the 22 furthest corners stay at least 12 off |
+| The line search is stuck | Search from two more starting lines, and keep what is quicker by the model's own clock | No. That gains less than 0.05 s at 19 of 22 circuits. Montreal gains 0.14, Suzuka 0.07 and Sepang 0.06 |
+| Corners in a sequence | Compare corners with and without another one close by | No. They miss by 8.9 with one within 100 m, and by 8.1 with none within 250 m |
+| The feed's clocks | Match the speeds to the distance between positions | A little. [Speeds run about 0.09 s late](circuits.md#data-checks). Reading them 0.1 s earlier takes 2 to 3 km/h off the errors at turn-in and on the way out, adds 3 to 5 before braking, and changes no count |
+| Banking | Practice again, with the measured slopes on | Yes, at Zandvoort. T3 leans 18% and goes from 42 km/h too slow to right. [Other corners there get worse](circuits.md#known-errors). Of the 12 slowest-reading corners only two more have a measured slope: Montreal's T8 is flat and Austin's T4 leans out by 3% |
+| A slow choice of line | The line that takes one corner as fast as possible, at any cost to the lap | No. At the 12 corners where the car is at least 12 km/h too slow, the best line found is still 8 to 20 short |
+| Kerbs | The same, with a metre of road past each white line | Possible. That is enough road at 11 of the 12, all but Zandvoort's T3 |
+
+So where the car is much too slow, it is missing grip or road, not a better line. The rules allow a car that far over the
+white line, but how much of it drivers use is measured at one corner only: at [Barcelona's
+T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line and not past it.
+
+| Furthest corners | Real lowest speed [km/h] | Error | With the best line for that corner | And a metre of kerb |
+|---|---|---|---|---|
+| Zandvoort T3 | 121 | −39 | −20 | −18 |
+| Silverstone T10 | 253 | −25 | −9 | +13 |
+| Shanghai T16 | 147 | −21 | −12 | +11 |
+| Lusail T15 | 219 | −19 | −15 | +1 |
+| Suzuka T9 | 130 | −16 | −12 | 0 |
+| Monza T7 | 165 | −16 | −15 | +6 |
+| Melbourne T6 | 187 | −15 | −12 | +12 |
+| Zandvoort T8 | 181 | +19 | | |
+| Suzuka T6 | 156 | +18 | | |
+| Spa T12 | 150 | +18 | | |
+| Madring T7 | 81 | +16 | | |
+| Silverstone T16 | 96 | +16 | | |
+
+### Known errors
+
+- **Ten corners are at least 12 km/h too fast** and haven't been traced: Austin T6, Madring T7, Monaco T12, Sepang T1,
+  Silverstone T16, Spa T12, Suzuka T6, Yas Marina T6, and Zandvoort T8 and T9.
+- **The car is slowest about 12 m before the drivers are**, in slow and fast corners alike, with the feed's delay taken
+  out. Why isn't known.
+- **Shanghai is the weakest circuit.** Its practice has almost no telemetry, so the fit reads the sprint, and its
+  positions jump. It misses rules 3, 4 and 5, so no verdict rests on it.
+- **The feed's own line isn't the drivers' line.** At Melbourne's T6 it runs along the outside of the road, and at
+  Shanghai's T16 it would take 5.5 g. So this page doesn't compare the car's path with it.
+
+### Next
+
+1. Measure how far over the white lines drivers go, from the rubber on the aerial photos, at the corners in the table.
+2. Trace the ten corners where it is too fast.
+3. Find why the model gives steep banking too much, so the roads can have their slopes.
+4. Measure the roads at Baku, Las Vegas and Singapore, and add them to the fit.
 
 ## The car
 
@@ -48,10 +175,11 @@ done for each of the eight draws of the line search, and every number is the ave
 
 ## The test
 
-At each race the car runs in that race's air, on a line searched there, with practice's battery power and pedal. It is
-scored on the field's median lowest speed at each corner, on the same corners and measurement windows as [Barcelona's
-car](circuits.md). Hungary's race feed is broken, so there the fit reads first and third practice and is scored on the
-second.
+The rules were written on 24 December 2026 and [changed on 28 December](#changed-on-28-december), both before any race
+was scored with this car. At each race the car runs in that race's air, on a line searched there, with practice's
+battery power and pedal. It is scored on the field's median lowest speed at each corner, on the same corners and
+measurement windows as [Barcelona's car](circuits.md). Hungary's race feed is broken, so there the fit reads first and
+third practice and is scored on the second.
 
 | Version | What it knows |
 |---|---|
