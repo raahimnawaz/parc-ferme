@@ -11,8 +11,10 @@ def braking_inputs(v, accel_g, brake, dt, *, interval=True, edges=True):
     A fractional on/off switch on the grid brackets a transition between two samples.
     Count that interval only when speed loss exceeds road losses (wheel_brake_kw).
     Never join the last speed of one lap to its own first speed.
+    Without a brake reading (NaN), count any speed loss beyond road losses.
     """
     valid = np.isfinite(accel_g)
+    brake = np.nan_to_num(brake, nan=100.)
     active = brake >= 50
     if edges:
         transition = (brake > 0) | np.r_[brake[1:] > 0, False]

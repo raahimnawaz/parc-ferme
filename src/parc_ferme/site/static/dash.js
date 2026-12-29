@@ -85,7 +85,10 @@
   // ---------- data ----------
   const lapOf = c => D.cars[c][state.lap];
   const chan = (c, k) => { const a = lapOf(c).ch[k]; return k === 't' ? a.map(v => v / 1000) : k === 'rpm' ? a.map(v => v * 10) : a.slice(); };
-  const at = (arr, x) => { const f = Math.min(Math.max(x / DX, 0), N - 1), i = Math.floor(f), j = Math.min(i + 1, N - 1); return arr[i] + (arr[j] - arr[i]) * (f - i); };
+  const at = (arr, x) => { const f = Math.min(Math.max(x / DX, 0), N - 1), i = Math.floor(f), j = Math.min(i + 1, N - 1); return arr[i] == null || arr[j] == null ? null : arr[i] + (arr[j] - arr[i]) * (f - i); };
+  const pct = v => v == null ? '—' : v.toFixed(0);
+  // like the fuel estimate, no number unless 95% of the stretch has a pedal reading
+  const fullThrottle = arr => { const read = arr.filter(v => v != null); return read.length < 0.95 * arr.length ? null : read.filter(v => v >= 98).length / read.length * 100; };
   const tAt = (side, x) => x >= L - 1e-6 ? lapOf(side === 'A' ? state.a : state.b).time : at(cache[side].t, x);
   let cache = {};
 
@@ -93,7 +96,7 @@
   const PANELS = [
     { id: 'v', name: 'Speed', unit: 'km/h', h: 150, key: 'v', sim: 'v', fmt: v => v.toFixed(0) },
     { id: 'dt', name: 'Time gap', unit: 's', h: 104, delta: true },
-    { id: 'thr', name: 'Accelerator pedal', unit: '%, recorded', h: 64, key: 'thr', fmt: v => v.toFixed(0) },
+    { id: 'thr', name: 'Accelerator pedal', unit: '%, recorded', h: 64, key: 'thr', fmt: pct },
     { id: 'drive', name: 'Wheel-power demand', unit: '%, sim', h: 64, simOnly: true },
     { id: 'brk', name: 'Brake', unit: '', h: 42, key: 'brk' },
     { id: 'gear', name: 'Gear', unit: '', h: 64, key: 'gear', fmt: v => v.toFixed(0) },
@@ -303,7 +306,7 @@
       if (R.r.hidden) return;
       const lg = R.lg;
       if (p.delta) { const d = at(cache.dt, x); put(lg, 'D', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(3)} s`); }
-      else if (p.id === 'brk') { const f = v => state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
+      else if (p.id === 'brk') { const f = v => v == null ? '—' : state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
       else if (p.id === 'ers') { const dep = at(cache.S.dep, x), reg = at(cache.S.reg, x); put(lg, 'E', dep > 1 ? `+${dep.toFixed(0)} deploy` : reg > 1 ? `−${reg.toFixed(0)} harvest` : '0'); }
       else if (p.id === 'drive') put(lg, 'Q', at(cache.S.thr, x).toFixed(0));
       else if (p.id === 'soc' || p.id === 'heat') put(lg, 'Q', at(cache.S[p.id], x).toFixed(2));
@@ -388,18 +391,17 @@
       return Math.abs(v - best) < 5e-4 ? 'pp' : pb != null && Math.abs(v - pb) < 5e-4 ? 'pg' : '';
     };
     const delta = (a, b, nd) => { const d = b - a; return `<td class="${d > 0 ? '' : 'neg'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(nd)}</td>`; };
-    const share = (arr, f) => arr.filter(f).length / arr.length * 100;
     const sec = k => la.s[k] == null || lb.s[k] == null
       ? `<tr><td>Sector ${k + 1}</td><td>${la.s[k] == null ? '—' : la.s[k].toFixed(3)}</td><td>${lb.s[k] == null ? '—' : lb.s[k].toFixed(3)}</td><td>—</td></tr>`
       : `<tr><td>Sector ${k + 1}</td><td class="${cls(A, la.s[k], k)}">${la.s[k].toFixed(3)}</td><td class="${cls(B, lb.s[k], k)}">${lb.s[k].toFixed(3)}</td>${delta(la.s[k], lb.s[k], 3)}</tr>`;
     const topA = Math.max(...cache.A.v), topB = Math.max(...cache.B.v);
-    const ftA = share(cache.A.thr, v => v >= 98), ftB = share(cache.B.thr, v => v >= 98);
+    const ftA = fullThrottle(cache.A.thr), ftB = fullThrottle(cache.B.thr);
     $('#summary').innerHTML = `<thead><tr><th></th><th><i class="sw" style="background:${cache.ca};margin-right:6px;vertical-align:middle"></i>${esc(state.a)}</th><th><i class="sw" style="background:${cache.cb};margin-right:6px;vertical-align:middle"></i>${esc(state.b)}</th><th>Δ</th></tr></thead><tbody>
       <tr><td>Lap</td><td class="${cls(A, la.time)}">${fmtLap(la.time)}</td><td class="${cls(B, lb.time)}">${fmtLap(lb.time)}</td>${delta(la.time, lb.time, 3)}</tr>
       ${sec(0)}${sec(1)}${sec(2)}
       ${la.st && lb.st ? `<tr><td>Speed trap<small>km/h</small></td><td>${la.st.toFixed(0)}</td><td>${lb.st.toFixed(0)}</td>${delta(la.st, lb.st, 0)}</tr>` : ''}
       <tr><td>Top speed<small>km/h</small></td><td>${topA}</td><td>${topB}</td>${delta(topA, topB, 0)}</tr>
-      <tr><td>Full throttle<small>% of lap</small></td><td>${ftA.toFixed(0)}</td><td>${ftB.toFixed(0)}</td>${delta(ftA, ftB, 0)}</tr></tbody>`;
+      <tr><td>Full throttle<small>% of lap</small></td><td>${pct(ftA)}</td><td>${pct(ftB)}</td>${ftA == null || ftB == null ? '<td>—</td>' : delta(ftA, ftB, 0)}</tr></tbody>`;
     $('#lapNote').textContent = typical ? `median of ${la.laps} and ${lb.laps} green laps` : `lap ${la.lap} and lap ${lb.lap}`;
     $('#sumLegend').hidden = typical;
     const note = $('#sumNote'), adjA = D.adjusted[state.a], adjB = D.adjusted[state.b];
@@ -424,7 +426,7 @@
     const A = D.cars[state.a], B = D.cars[state.b];
     const ta = tAt('A', b) - tAt('A', a), tb = tAt('B', b) - tAt('B', a), d = tb - ta;
     const idx = []; for (let i = Math.ceil(a / DX); i <= Math.floor(b / DX); i++) idx.push(i);
-    const minv = arr => Math.min(...idx.map(i => arr[i])), ft = arr => idx.filter(i => arr[i] >= 98).length / idx.length * 100;
+    const minv = arr => Math.min(...idx.map(i => arr[i])), ft = arr => pct(fullThrottle(idx.map(i => arr[i])));
     const who = Math.abs(d) < 0.0005 ? 'Level' : `${esc((d > 0 ? A : B).last)} faster by <b>${Math.abs(d).toFixed(3)} s</b>`;
     el.className = '';
     el.innerHTML = `<div class="dim">${Math.round(a).toLocaleString('en-GB')}–${Math.round(b).toLocaleString('en-GB')} m · ${Math.round(b - a)} m</div><div class="big">${who}</div>
@@ -432,7 +434,7 @@
       <tr><td>Time<small>s</small></td><td>${ta.toFixed(3)}</td><td>${tb.toFixed(3)}</td></tr>
       <tr><td>Average speed<small>km/h</small></td><td>${((b - a) / ta * 3.6).toFixed(1)}</td><td>${((b - a) / tb * 3.6).toFixed(1)}</td></tr>
       <tr><td>Lowest speed<small>km/h</small></td><td>${minv(cache.A.v)}</td><td>${minv(cache.B.v)}</td></tr>
-      <tr><td>Full throttle<small>%</small></td><td>${ft(cache.A.thr).toFixed(0)}</td><td>${ft(cache.B.thr).toFixed(0)}</td></tr></table>`;
+      <tr><td>Full throttle<small>%</small></td><td>${ft(cache.A.thr)}</td><td>${ft(cache.B.thr)}</td></tr></table>`;
   }
   $('#clearRef').addEventListener('click', () => { state.ref = null; lastCur = null; Object.values(charts).forEach(c => c.redraw(false)); drawMap(); onCursor(); drawWindow(); });
 

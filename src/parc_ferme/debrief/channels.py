@@ -4,6 +4,7 @@ channels for each team's car, and the sim car's parameters with the lap-time eff
 Distance is corrected distance, as MoTeC and ATLAS build it: speed integrated over the lap and scaled to the lap
 length. The speed channel is right to 0.1% (the speed_scale check), while the position feed's timestamps jitter.
 Channels are stored as integers: time in ms, speed in km/h, throttle and brake in %, gear, engine speed in 10 rpm.
+Where the feed has no throttle or brake reading it writes 104, and the lap has None from the last reading to the next.
 """
 
 import copy
@@ -29,8 +30,14 @@ def _num(v) -> float | None:
     return None if v is None or pd.isna(v) else float(v)
 
 
+def integers(values, scale=1) -> list:
+    """Rounded, with None where a value is missing."""
+    rounded = np.rint(np.asarray(values) * scale)
+    return np.where(np.isfinite(rounded), np.nan_to_num(rounded).astype(int).astype(object), None).tolist()
+
+
 def _pack(ch: dict) -> dict:
-    return {k: np.rint(np.asarray(a) * SCALE.get(k, 1)).astype(int).tolist() for k, a in ch.items()}
+    return {k: integers(a, SCALE.get(k, 1)) for k, a in ch.items()}
 
 
 def grid(length_m: float, dx: float = DX_M) -> np.ndarray:
@@ -66,15 +73,18 @@ def lap_grid(car_data: pd.DataFrame, laps: pd.DataFrame, length_m: float, dx: fl
         xx = dist / dist[-1] * length_m
         lap = {"t": np.interp(xg, xx, tt)}
         for k, col in CHANNELS.items():
-            lap[k] = np.interp(xg, xx, np.interp(tt, tc, c[col].to_numpy(float)))
+            values = c[col].to_numpy(float)
+            if k in ("thr", "brk"):
+                values = np.where(values > 100, np.nan, values)
+            lap[k] = np.interp(xg, xx, np.interp(tt, tc, values))
         lap |= {"lap_time": float(w.lap_time), "s": [_num(w.s1), _num(w.s2), _num(w.s3)], "st": _num(w.st_speed)}
         out[(w.driver, int(w.lap_number))] = lap
     return out
 
 
 def car_laps(laps_on_grid: dict, length_m: float, dx: float = DX_M) -> dict:
-    """Per driver: the fastest lap, the typical lap (every green lap's channels, median point by point) and the
-    driver's best lap and sector times."""
+    """Per driver: the fastest lap, the typical lap (every green lap's channels, median point by point, over the laps
+    with a reading there) and the driver's best lap and sector times."""
     xg = grid(length_m, dx)
     by: dict[str, dict] = {}
     for (code, n), lap in laps_on_grid.items():
@@ -87,6 +97,7 @@ def car_laps(laps_on_grid: dict, length_m: float, dx: float = DX_M) -> dict:
         times = np.array([lap["lap_time"] for lap in laps.values()])
         sectors = np.array([[np.nan if x is None else x for x in lap["s"]] for lap in laps.values()])
         traps = [lap["st"] for lap in laps.values() if lap["st"] is not None]
+        pedal, brake = (np.ma.masked_invalid(stack[k]) for k in ("thr", "brk"))
         v = np.median(stack["v"], 0)
         # the median speed trace integrates to a time no lap took: scale it to the median lap from timing
         t = np.r_[0.0, np.cumsum(dx / (0.5 * (v[1:] + v[:-1]) / 3.6))]
@@ -98,9 +109,9 @@ def car_laps(laps_on_grid: dict, length_m: float, dx: float = DX_M) -> dict:
             "typical": {"laps": len(laps), "time": median_lap,
                         "s": [_num(x) for x in np.nanmedian(sectors, 0)],
                         "st": float(np.median(traps)) if traps else None,
-                        "ch": _pack({"t": t, "v": v, "thr": np.median(stack["thr"], 0),
-                                     "brk": 100 * np.mean(stack["brk"] > 50, 0), "gear": np.median(stack["gear"], 0),
-                                     "rpm": np.median(stack["rpm"], 0)})},
+                        "ch": _pack({"t": t, "v": v, "thr": np.ma.median(pedal, 0).filled(np.nan),
+                                     "brk": 100 * (brake > 50).mean(0).filled(np.nan),
+                                     "gear": np.median(stack["gear"], 0), "rpm": np.median(stack["rpm"], 0)})},
             "pb": [_num(x) for x in np.nanmin(sectors, 0)],
             "pb_lap": float(times.min()),
         }
