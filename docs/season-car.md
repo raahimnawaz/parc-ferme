@@ -1,10 +1,10 @@
 # The season car
 
 One car for the whole field, for every circuit of 2026. [Barcelona's car](circuits.md) gets slow corners right at the
-other circuits and takes fast ones about 20 km/h too slowly. One race doesn't pin down downforce, and the line search
-stops short of the fastest line at about half of those corners. This car is fitted to the practice sessions of every
-circuit at once. Tyre grip is the same everywhere, and each circuit has its own downforce, since teams change wings. It
-is then tested on the races, which the fit never reads.
+other circuits and takes the ones over 160 km/h about 26 km/h too slowly. One race doesn't pin down downforce, and the
+line search stops short of the fastest line at 16 of those 37 corners. This car is fitted to the practice sessions of
+every circuit at once. Tyre grip is the same everywhere, and each circuit has its own downforce, since teams change
+wings. It is then tested on the races, which the fit never reads.
 
 It is the first step of S12. The car each team gets comes later, as a difference from this one.
 
@@ -89,7 +89,7 @@ later in the season, which a forecast couldn't.
 ### Changed on 28 December
 
 - **The line has a second start, and rule 7 is new.** Checks of Barcelona's car, on the race lines it already had, showed
-  the search stopping short at 18 of 37 fast corners, and that freeing it brings the car closer to the real race speeds
+  the search stopping short at 16 of 37 fast corners, and that freeing it brings the car closer to the real race speeds
   there. How the two lines are joined was chosen on the model's own lap time alone.
 - **`carried` is new**, so the gain from the lines can be told from the gain from the car.
 - **Spielberg is out**, so a rule that needed 16 of 22 circuits needs 15 of 21.
