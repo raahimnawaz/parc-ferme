@@ -84,20 +84,30 @@
 
   // ---------- data ----------
   const lapOf = c => D.cars[c][state.lap];
-  const chan = (c, k) => { const a = lapOf(c).ch[k]; return k === 't' ? a.map(v => v / 1000) : k === 'rpm' ? a.map(v => v * 10) : a.slice(); };
-  const at = (arr, x) => { const f = Math.min(Math.max(x / DX, 0), N - 1), i = Math.floor(f), j = Math.min(i + 1, N - 1); return arr[i] + (arr[j] - arr[i]) * (f - i); };
-  const tAt = (side, x) => x >= L - 1e-6 ? lapOf(side === 'A' ? state.a : state.b).time : at(cache[side].t, x);
+  const chan = (c, k) => {
+    const ch = lapOf(c).ch;
+    // the clock runs on where the feed lost the car: a time was read only where a speed was
+    return ch[k].map((v, i) => v == null || (k === 't' && ch.v[i] == null) ? null : k === 't' ? v / 1000 : k === 'rpm' ? v * 10 : v);
+  };
+  const at = (arr, x) => { const f = Math.min(Math.max(x / DX, 0), N - 1), i = Math.floor(f), j = Math.min(i + 1, N - 1); return arr[i] == null || arr[j] == null ? null : arr[i] + (arr[j] - arr[i]) * (f - i); };
+  const less = (b, a) => a == null || b == null ? null : b - a;
+  const whole = v => v == null ? '—' : v.toFixed(0);
+  // like the fuel estimate, no number unless 95% of the stretch was read
+  const recorded = arr => { const read = arr.filter(v => v != null); return read.length < 0.95 * arr.length ? null : read; };
+  const fullThrottle = arr => { const read = recorded(arr); return read && read.filter(v => v >= 98).length / read.length * 100; };
+  const extreme = (f, arr) => { const read = recorded(arr); return read && f(...read); };
+  const tAt = (side, x) => x <= 0 ? 0 : x >= L - 1e-6 ? lapOf(side === 'A' ? state.a : state.b).time : at(cache[side].t, x);
   let cache = {};
 
   // ---------- channels ----------
   const PANELS = [
-    { id: 'v', name: 'Speed', unit: 'km/h', h: 150, key: 'v', sim: 'v', fmt: v => v.toFixed(0) },
+    { id: 'v', name: 'Speed', unit: 'km/h', h: 150, key: 'v', sim: 'v', fmt: whole },
     { id: 'dt', name: 'Time gap', unit: 's', h: 104, delta: true },
-    { id: 'thr', name: 'Accelerator pedal', unit: '%, recorded', h: 64, key: 'thr', fmt: v => v.toFixed(0) },
+    { id: 'thr', name: 'Accelerator pedal', unit: '%, recorded', h: 64, key: 'thr', fmt: whole },
     { id: 'drive', name: 'Wheel-power demand', unit: '%, sim', h: 64, simOnly: true },
     { id: 'brk', name: 'Brake', unit: '', h: 42, key: 'brk' },
-    { id: 'gear', name: 'Gear', unit: '', h: 64, key: 'gear', fmt: v => v.toFixed(0) },
-    { id: 'rpm', name: 'Engine speed', unit: 'rpm', h: 64, key: 'rpm', fmt: v => (v / 1000).toFixed(1) + 'k' },
+    { id: 'gear', name: 'Gear', unit: '', h: 64, key: 'gear', fmt: whole },
+    { id: 'rpm', name: 'Engine speed', unit: 'rpm', h: 64, key: 'rpm', fmt: v => v == null ? '—' : (v / 1000).toFixed(1) + 'k' },
     { id: 'ers', name: 'ERS power', unit: 'kW, sim', h: 78, simOnly: true },
     { id: 'soc', name: 'Battery', unit: 'MJ, sim', h: 56, simOnly: true },
     { id: 'heat', name: 'Front-disc heat', unit: 'MJ, sim', h: 56, simOnly: true },
@@ -171,7 +181,7 @@
     if (p.delta) {
       const dt = cache.dt;
       return {
-        data: [X, dt.map(v => Math.max(v, 0)), dt.map(v => Math.min(v, 0)), dt],
+        data: [X, dt.map(v => v == null ? null : Math.max(v, 0)), dt.map(v => v == null ? null : Math.min(v, 0)), dt],
         series: [{}, line('transparent', { width: 0, fill: alpha(ca, 0.2), fillTo: 0 }),
           line('transparent', { width: 0, fill: alpha(cb, 0.2), fillTo: 0 }), line('#ffffff')],
         y: { range: (u, mn, mx) => { const m = Math.max(Math.abs(mn), Math.abs(mx), 0.05) * 1.15; return [-m, m]; } },
@@ -302,8 +312,8 @@
       const R = rows[p.id];
       if (R.r.hidden) return;
       const lg = R.lg;
-      if (p.delta) { const d = at(cache.dt, x); put(lg, 'D', `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(3)} s`); }
-      else if (p.id === 'brk') { const f = v => state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
+      if (p.delta) { const d = at(cache.dt, x); put(lg, 'D', d == null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(3)} s`); }
+      else if (p.id === 'brk') { const f = v => v == null ? '—' : state.lap === 'typical' ? `${Math.round(v)}%` : (v > 50 ? 'On' : 'Off'); put(lg, 'A', f(at(cache.A.brk, x))); put(lg, 'B', f(at(cache.B.brk, x))); }
       else if (p.id === 'ers') { const dep = at(cache.S.dep, x), reg = at(cache.S.reg, x); put(lg, 'E', dep > 1 ? `+${dep.toFixed(0)} deploy` : reg > 1 ? `−${reg.toFixed(0)} harvest` : '0'); }
       else if (p.id === 'drive') put(lg, 'Q', at(cache.S.thr, x).toFixed(0));
       else if (p.id === 'soc' || p.id === 'heat') put(lg, 'Q', at(cache.S[p.id], x).toFixed(2));
@@ -345,10 +355,10 @@
       const K = 25; let wa = 0, wb = 0;
       for (let k = 0; k < K; k++) {
         const xa = k * L / K, xb = (k + 1) * L / K;
-        const diff = (tAt('B', xb) - tAt('B', xa)) - (tAt('A', xb) - tAt('A', xa));
-        const col = Math.abs(diff) < 0.004 ? NEUTRAL : diff > 0 ? ca : cb;
+        const diff = less(less(tAt('B', xb), tAt('B', xa)), less(tAt('A', xb), tAt('A', xa)));
+        const col = diff == null ? 'transparent' : Math.abs(diff) < 0.004 ? NEUTRAL : diff > 0 ? ca : cb;
         if (diff >= 0.004) wa++; else if (diff <= -0.004) wb++;
-        const who = Math.abs(diff) < 0.004 ? 'Level' : `${diff > 0 ? A.last : B.last} faster by ${Math.abs(diff).toFixed(3)} s`;
+        const who = diff == null ? '—' : Math.abs(diff) < 0.004 ? 'Level' : `${diff > 0 ? A.last : B.last} faster by ${Math.abs(diff).toFixed(3)} s`;
         s += `<path class="seg-path" d="${subPath(xa, xb)}" stroke="${col}" stroke-width="${SW.toFixed(1)}" data-v="${esc(who)}" data-l="Mini-sector ${k + 1} of ${K} · ${Math.round(xa)}–${Math.round(xb)} m"/>`;
       }
       legend = `<span><i style="background:${ca}"></i>${esc(A.last)} faster in ${wa}</span><span><i style="background:${cb}"></i>${esc(B.last)} faster in ${wb}</span><span><i style="background:${NEUTRAL}"></i>level</span><span class="dim">of 25 mini-sectors</span>`;
@@ -387,19 +397,18 @@
       const best = k == null ? D.best.lap : D.best.s[k], pb = k == null ? car.pb_lap : car.pb[k];
       return Math.abs(v - best) < 5e-4 ? 'pp' : pb != null && Math.abs(v - pb) < 5e-4 ? 'pg' : '';
     };
-    const delta = (a, b, nd) => { const d = b - a; return `<td class="${d > 0 ? '' : 'neg'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(nd)}</td>`; };
-    const share = (arr, f) => arr.filter(f).length / arr.length * 100;
+    const delta = (a, b, nd) => { const d = less(b, a); return d == null ? '<td>—</td>' : `<td class="${d > 0 ? '' : 'neg'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toFixed(nd)}</td>`; };
     const sec = k => la.s[k] == null || lb.s[k] == null
       ? `<tr><td>Sector ${k + 1}</td><td>${la.s[k] == null ? '—' : la.s[k].toFixed(3)}</td><td>${lb.s[k] == null ? '—' : lb.s[k].toFixed(3)}</td><td>—</td></tr>`
       : `<tr><td>Sector ${k + 1}</td><td class="${cls(A, la.s[k], k)}">${la.s[k].toFixed(3)}</td><td class="${cls(B, lb.s[k], k)}">${lb.s[k].toFixed(3)}</td>${delta(la.s[k], lb.s[k], 3)}</tr>`;
-    const topA = Math.max(...cache.A.v), topB = Math.max(...cache.B.v);
-    const ftA = share(cache.A.thr, v => v >= 98), ftB = share(cache.B.thr, v => v >= 98);
+    const topA = extreme(Math.max, cache.A.v), topB = extreme(Math.max, cache.B.v);
+    const ftA = fullThrottle(cache.A.thr), ftB = fullThrottle(cache.B.thr);
     $('#summary').innerHTML = `<thead><tr><th></th><th><i class="sw" style="background:${cache.ca};margin-right:6px;vertical-align:middle"></i>${esc(state.a)}</th><th><i class="sw" style="background:${cache.cb};margin-right:6px;vertical-align:middle"></i>${esc(state.b)}</th><th>Δ</th></tr></thead><tbody>
       <tr><td>Lap</td><td class="${cls(A, la.time)}">${fmtLap(la.time)}</td><td class="${cls(B, lb.time)}">${fmtLap(lb.time)}</td>${delta(la.time, lb.time, 3)}</tr>
       ${sec(0)}${sec(1)}${sec(2)}
       ${la.st && lb.st ? `<tr><td>Speed trap<small>km/h</small></td><td>${la.st.toFixed(0)}</td><td>${lb.st.toFixed(0)}</td>${delta(la.st, lb.st, 0)}</tr>` : ''}
-      <tr><td>Top speed<small>km/h</small></td><td>${topA}</td><td>${topB}</td>${delta(topA, topB, 0)}</tr>
-      <tr><td>Full throttle<small>% of lap</small></td><td>${ftA.toFixed(0)}</td><td>${ftB.toFixed(0)}</td>${delta(ftA, ftB, 0)}</tr></tbody>`;
+      <tr><td>Top speed<small>km/h</small></td><td>${whole(topA)}</td><td>${whole(topB)}</td>${delta(topA, topB, 0)}</tr>
+      <tr><td>Full throttle<small>% of lap</small></td><td>${whole(ftA)}</td><td>${whole(ftB)}</td>${delta(ftA, ftB, 0)}</tr></tbody>`;
     $('#lapNote').textContent = typical ? `median of ${la.laps} and ${lb.laps} green laps` : `lap ${la.lap} and lap ${lb.lap}`;
     $('#sumLegend').hidden = typical;
     const note = $('#sumNote'), adjA = D.adjusted[state.a], adjB = D.adjusted[state.b];
@@ -422,17 +431,18 @@
     const a = Math.min(state.ref, other), b = Math.max(state.ref, other);
     if (b - a < DX) { el.innerHTML = 'Move the cursor away from the reference cursor to measure a stretch.'; return; }
     const A = D.cars[state.a], B = D.cars[state.b];
-    const ta = tAt('A', b) - tAt('A', a), tb = tAt('B', b) - tAt('B', a), d = tb - ta;
+    const ta = less(tAt('A', b), tAt('A', a)), tb = less(tAt('B', b), tAt('B', a)), d = less(tb, ta);
     const idx = []; for (let i = Math.ceil(a / DX); i <= Math.floor(b / DX); i++) idx.push(i);
-    const minv = arr => Math.min(...idx.map(i => arr[i])), ft = arr => idx.filter(i => arr[i] >= 98).length / idx.length * 100;
-    const who = Math.abs(d) < 0.0005 ? 'Level' : `${esc((d > 0 ? A : B).last)} faster by <b>${Math.abs(d).toFixed(3)} s</b>`;
+    const minv = arr => whole(extreme(Math.min, idx.map(i => arr[i]))), ft = arr => whole(fullThrottle(idx.map(i => arr[i])));
+    const secs = t => t == null ? '—' : t.toFixed(3), mean = t => t == null ? '—' : ((b - a) / t * 3.6).toFixed(1);
+    const who = d == null ? '—' : Math.abs(d) < 0.0005 ? 'Level' : `${esc((d > 0 ? A : B).last)} faster by <b>${Math.abs(d).toFixed(3)} s</b>`;
     el.className = '';
     el.innerHTML = `<div class="dim">${Math.round(a).toLocaleString('en-GB')}–${Math.round(b).toLocaleString('en-GB')} m · ${Math.round(b - a)} m</div><div class="big">${who}</div>
       <table><tr><td></td><th>${esc(state.a)}</th><th>${esc(state.b)}</th></tr>
-      <tr><td>Time<small>s</small></td><td>${ta.toFixed(3)}</td><td>${tb.toFixed(3)}</td></tr>
-      <tr><td>Average speed<small>km/h</small></td><td>${((b - a) / ta * 3.6).toFixed(1)}</td><td>${((b - a) / tb * 3.6).toFixed(1)}</td></tr>
+      <tr><td>Time<small>s</small></td><td>${secs(ta)}</td><td>${secs(tb)}</td></tr>
+      <tr><td>Average speed<small>km/h</small></td><td>${mean(ta)}</td><td>${mean(tb)}</td></tr>
       <tr><td>Lowest speed<small>km/h</small></td><td>${minv(cache.A.v)}</td><td>${minv(cache.B.v)}</td></tr>
-      <tr><td>Full throttle<small>%</small></td><td>${ft(cache.A.thr).toFixed(0)}</td><td>${ft(cache.B.thr).toFixed(0)}</td></tr></table>`;
+      <tr><td>Full throttle<small>%</small></td><td>${ft(cache.A.thr)}</td><td>${ft(cache.B.thr)}</td></tr></table>`;
   }
   $('#clearRef').addEventListener('click', () => { state.ref = null; lastCur = null; Object.values(charts).forEach(c => c.redraw(false)); drawMap(); onCursor(); drawWindow(); });
 
@@ -561,7 +571,7 @@
     const [ca, cb] = colours();
     cache = { A: {}, B: {}, ca, cb };
     ['t', 'v', 'thr', 'brk', 'gear', 'rpm'].forEach(k => { cache.A[k] = chan(state.a, k); cache.B[k] = chan(state.b, k); });
-    cache.dt = cache.B.t.map((t, i) => t - cache.A.t[i]);
+    cache.dt = cache.B.t.map((t, i) => less(t, cache.A.t[i]));
     const race = D.barcelona?.replays[state.a]?.[state.lap];
     const selected = state.model === 'previous' && race?.previous ? { ...race, ...race.previous } : race;
     const sim = D.barcelona ? (state.model === 'path' ? race?.path : selected) : D.sims[D.cars[state.a].team];
