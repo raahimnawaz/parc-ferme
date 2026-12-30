@@ -13,9 +13,9 @@ from ..core.track import Registration
 from ..sim.lapsim import fia_to_lap
 from ..telemetry import moving_fixes
 
-DETECTION_GAP_S = 1.0         # FIA Barcelona-Catalunya Doc 31, 13 June 2026. The FIA sets it per circuit
-GAP_SE_S = 0.1                # standard error of a gap from the position feed, against Barcelona's timing loops
-GAP_MARGIN_S = 3 * GAP_SE_S   # misses none of the 448 training-lap crossings the loops put under the Detection Gap
+DETECTION_GAP_S = 1.0         # at every race of 2026, from its power unit information. The FIA sets it per event
+GAP_SE_S = 0.1                # standard error of a gap from the position feed against the timing loops: 0.06 to 0.16
+GAP_MARGIN_S = 3 * GAP_SE_S   # misses 38 of the 9,728 training-lap crossings the loops put under it at 17 races
 
 
 def race_tracks(location, ref, origin):
@@ -44,14 +44,30 @@ def road_gaps(tracks, driver, t, s, length):
     return gap
 
 
-def overtake_possible(tracks, driver, t, length, meta):
-    """Whether `driver` may have Overtake at each time t [s], on a lap `length` long. Always, at a circuit whose lines
-    aren't in rules_2026.toml."""
+def overtake_lines(session, ref):
+    """How far along `ref` the race's Detection and Activation Lines are [m]. None where any lap may have Overtake: out
+    of a race, or at a circuit whose lines aren't in the rules."""
+    key = session.meta["circuit_key"]
+    fia = rules()["fia_map"].get(str(key), {})
+    if session.meta["session_name"] not in ("Race", "Sprint"):
+        return None
+    if "overtake" in fia:
+        corners = session.circuit.corners
+        s, _ = Registration.identity().project(ref, corners.x_m.to_numpy(), corners.y_m.to_numpy())
+        at = dict(zip(corners.number, s, strict=True))
+        return tuple(float((at[corner] + past) % ref.length) for corner, past in fia["overtake"])
+    if "detection_m" in fia:
+        return tuple(fia_to_lap([fia["detection_m"], fia["activation_m"]], ref.length, key))
+    return None
+
+
+def overtake_possible(tracks, driver, t, length, lines):
+    """Whether `driver` may have Overtake at each time t [s], on a lap `length` long with its Detection and Activation
+    `lines` (`overtake_lines`). Always, without them."""
     t = np.asarray(t, float)
-    fia = rules()["fia_map"].get(str(meta["circuit_key"]), {})
-    if meta["session_name"] not in ("Race", "Sprint") or "detection_m" not in fia:
+    if lines is None:
         return np.ones(len(t), bool)
-    detection, activation = fia_to_lap([fia["detection_m"], fia["activation_m"]], length, meta["circuit_key"])
+    detection, activation = lines
     clock, distance = tracks[driver]
     at = np.interp(t, clock, distance)
     crossed = at - (at - activation) % length - (activation - detection) % length  # before the last Activation Line

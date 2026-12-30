@@ -19,7 +19,7 @@ from ..core.car import G, air_density
 from ..core.ers import LIMIT_KW, deploy_fraction_array
 from ..core.track import driven_line
 from ..telemetry import placed_samples
-from .overtake import overtake_possible, race_tracks, road_gaps
+from .overtake import overtake_lines, overtake_possible, race_tracks, road_gaps
 
 LIMITS = dict(
     ice_kw=430.0,         # estimate, not a rule: 51.6% brake efficiency on the 3000 MJ/h fuel flow (C5.2.3)
@@ -59,7 +59,7 @@ def runs(session, limits=LIMITS):
     origin = samples.date_start.min()
     samples["clock"] = (samples.date_start - origin).dt.total_seconds() + samples.t
     samples = samples[samples.t >= 0].sort_values(["driver_number", "clock"], ignore_index=True)
-    tracks = race_tracks(loc, ref, origin)
+    tracks, lines = race_tracks(loc, ref, origin), overtake_lines(session, ref)
     wx = session.weather
     rho = min(air_density(r.pressure, r.air_temperature, r.humidity) for r in wx.itertuples())
     wx_clock = (wx.date - origin).dt.total_seconds().to_numpy()
@@ -77,7 +77,7 @@ def runs(session, limits=LIMITS):
                 continue
             near = np.abs(wx_clock - r.clock.iloc[0]) <= 180
             wind = float(wx.wind_speed[near].max() if near.any() else wx.wind_speed.max())
-            overtake = bool(overtake_possible(tracks, number, r.clock, length, session.meta).any())
+            overtake = bool(overtake_possible(tracks, number, r.clock, length, lines).any())
             rows.append(dict(driver=r.driver.iloc[0], team=r.team.iloc[0], lap=int(lap), samples=len(run),
                              duration_s=float(r.t.iloc[-1] - r.t.iloc[0]), entry_kph=float(r.v.iloc[0] * 3.6),
                              exit_kph=float(r.v.iloc[-1] * 3.6), max_kph=float(r.v.max() * 3.6),

@@ -15,8 +15,9 @@ from parc_ferme.bench.fake import GEARING, render
 from parc_ferme.circuit import TUMFTM_NAMES
 from parc_ferme.core import road
 from parc_ferme.core import track as T
-from parc_ferme.core.car import Car, rules
+from parc_ferme.core.car import Car, air_density, race_car, race_rules, rules
 from parc_ferme.models import grip
+from parc_ferme.models.battery import recharge_limit
 from parc_ferme.sim.drivetrain import DRAG
 from parc_ferme.sim.lapsim import simulate, straight_zones
 from parc_ferme.sim.model import CircuitModel
@@ -30,6 +31,8 @@ def test_every_race_of_2026_has_a_length_and_zones():
     assert len(TABLE) == 21 and not IN_THE_RULES & set(TABLE)
     assert IN_THE_RULES | set(TABLE) <= set(rules()["active_aero"]["zones"])
     assert {"15"} | set(TABLE) <= set(rules()["fia_map"])  # Spielberg's length is the centreline database's
+    # Barcelona's Overtake lines are distances on the FIA's map, and its race has the usual recharge limit.
+    assert all({"overtake", "recharge_mj"} <= set(rules()["fia_map"][key]) for key in ("19", *TABLE))
     keys = [key for pair in bench.SESSIONS.values() for key in pair if key is not None]
     assert len(bench.SESSIONS) == 22 and len(set(keys)) == len(keys) == 43  # Interlagos had a wet qualifying
 
@@ -49,6 +52,30 @@ def test_a_circuits_numbers_are_possible(key):
     inside = spans[:len(spans) - len(across)]
     assert all(a < b for a, b in inside) and all(p[1] <= q[0] for p, q in zip(inside, inside[1:], strict=False))
     assert not across or not inside or (across[0][1] <= inside[0][0] and inside[-1][1] <= across[0][0])
+
+
+@pytest.mark.parametrize("key", ["19", *sorted(TABLE, key=int)])
+def test_a_circuits_overtake_lines_and_recharge_limit_are_possible(key):
+    c = rules()["fia_map"][key]
+    (detect, before), (activate, past) = c["overtake"]
+    assert 1 <= detect <= activate <= 22 and abs(before) < 150 and abs(past) < 150
+    assert detect < activate or before < past
+    assert c["recharge_mj"] in (7.0, 8.0, 8.5)  # FIA C5.2.10
+
+
+def test_a_race_has_the_recharge_limit_the_fia_gave_it():
+    usual = rules()
+    assert usual["power_unit"]["harvest_per_lap_mj"] == 8.5
+    assert race_rules(39) == usual | {"power_unit": usual["power_unit"] | {"harvest_per_lap_mj": 7.0}}  # Monza
+    assert race_rules(15) == race_rules(63) == usual  # Barcelona, and a circuit that isn't in 2026
+
+
+def test_a_races_car_has_its_circuits_limit_and_the_days_air():
+    air = dict(pressure=[985.0, 986.0, 991.0], air_temperature=[24.0, 25.0, 27.0], humidity=[50.0, 48.0, 40.0])
+    monza = SimpleNamespace(meta={"circuit_key": 39}, weather=pd.DataFrame(air))
+    car = race_car(monza, 20.0, mu=1.6)
+    assert car == Car(fuel_kg=20.0, rho=air_density(986.0, 25.0, 48.0), mu=1.6, rules=race_rules(39))
+    assert recharge_limit(car) == 7.5  # Overtake's 0.5 MJ on top
 
 
 def test_the_drawn_corners_are_numbered_without_gaps():

@@ -6,6 +6,9 @@
 # zones      where straight mode is allowed on a dry track, between two corners. The flaps may open `opens_m` past the
 #            first corner's marker, where the race field's median speed is `kph` (the Hungaroring's from second practice:
 #            its race feed is broken), and the zone ends `closes_m` before the next corner's marker
+# recharge_mj  the most a race lap may recharge the battery, from the event's power unit information (FIA C5.2.10)
+# overtake   the map's two Overtake lines: Detection, where the gap to the car ahead is read, and Activation, where
+#            Overtake turns on or off. Each is a corner and the metres past its marker, negative before it
 # width_m    width between the white lines, for circuits the centreline database doesn't cover
 # corners    number, x and y in timing-feed metres, where MultiViewer has no markers: the FIA's numbers, each moved to
 #            the tightest point of the driven line nearby
@@ -13,6 +16,8 @@
 
 [9]  # Austin
 length_m = 5513
+recharge_mj = 8.5
+overtake = [[20, 24], [20, 108]]
 zones = [
     {after = 20, before = 1, opens_m = 108, kph = 187, closes_m = 98},
     {after = 11, before = 12, opens_m = 127, kph = 188, closes_m = 94},
@@ -20,6 +25,8 @@ zones = [
 
 [144]  # Baku
 length_m = 6003
+recharge_mj = 8.5
+overtake = [[16, 98], [17, -21]]
 width_m = 13.0     # press reports before the first race. 7.6 m past the old town, T8 to T11
 zones = [
     {after = 19, before = 1, opens_m = 68, kph = 293, closes_m = 19},
@@ -28,6 +35,8 @@ zones = [
 
 [4]  # Hungaroring
 length_m = 4381
+recharge_mj = 8.5
+overtake = [[14, -101], [14, 47]]
 zones = [
     {after = 14, before = 1, opens_m = 131, kph = 203, closes_m = 93},
     {after = 1, before = 2, opens_m = 111, kph = 186, closes_m = 100},
@@ -37,6 +46,8 @@ zones = [
 
 [14]  # Interlagos
 length_m = 4309
+recharge_mj = 8.0
+overtake = [[12, 26], [13, 46]]
 zones = [
     {after = 14, before = 1, opens_m = 113, kph = 290, closes_m = 54},
     {after = 3, before = 4, opens_m = 132, kph = 262, closes_m = 100},
@@ -44,6 +55,8 @@ zones = [
 
 [152]  # Las Vegas
 length_m = 6201
+recharge_mj = 8.0
+overtake = [[16, 29], [16, 69]]
 width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
 zones = [
     {after = 4, before = 5, opens_m = 54, kph = 250, closes_m = 39},
@@ -53,6 +66,8 @@ zones = [
 
 [150]  # Lusail
 length_m = 5419
+recharge_mj = 8.0
+overtake = [[16, 79], [16, 124]]
 width_m = 12.0     # MotoGP's circuit page
 zones = [
     {after = 16, before = 1, opens_m = 125, kph = 192, closes_m = 142},
@@ -64,6 +79,8 @@ zones = [
 [153]  # Madring
 name = "Madring"
 length_m = 5414
+recharge_mj = 8.5
+overtake = [[22, -38], [22, 39]]
 width_m = 12.0     # the circuit's own figure for most corners; 15 m on the main straight and at T1
 zones = [
     {after = 22, before = 1, opens_m = 116, kph = 205, closes_m = 86},
@@ -79,6 +96,8 @@ corners = [
 
 [10]  # Melbourne
 length_m = 5278
+recharge_mj = 8.0
+overtake = [[13, 34], [14, -59]]
 zones = [
     {after = 14, before = 1, opens_m = 75, kph = 197, closes_m = 58},
     {after = 2, before = 3, opens_m = 125, kph = 233, closes_m = 47},
@@ -89,6 +108,8 @@ zones = [
 
 [65]  # Mexico City
 length_m = 4304
+recharge_mj = 8.5
+overtake = [[15, -23], [17, -24]]
 zones = [
     {after = 17, before = 1, opens_m = 162, kph = 262, closes_m = 98},
     {after = 3, before = 4, opens_m = 144, kph = 219, closes_m = 49},
@@ -97,6 +118,8 @@ zones = [
 
 [151]  # Miami
 length_m = 5412
+recharge_mj = 8.5
+overtake = [[17, 54], [18, 63]]
 width_m = 11.9     # median between the white lines in Miami-Dade's aerial photo; 9.8 to 15.2 round the lap
 zones = [
     {after = 19, before = 1, opens_m = 103, kph = 277, closes_m = 69},
@@ -106,12 +129,16 @@ zones = [
 
 [22]  # Monaco
 length_m = 3337
+recharge_mj = 8.5
+overtake = [[16, 84], [18, 40]]
 width_m = 9.5      # median from kerb to kerb where IGN's aerial photo shows both, 595 m of the lap; no race barriers in it
 positions = {11299 = 11293}  # the race's positions stop after six and a half minutes; second practice's don't
 zones = []
 
 [23]  # Montreal
 length_m = 4361
+recharge_mj = 8.0
+overtake = [[13, -3], [14, 79]]
 zones = [
     {after = 14, before = 1, opens_m = 104, kph = 202, closes_m = 26},
     {after = 7, before = 8, opens_m = 127, kph = 218, closes_m = 69},
@@ -121,6 +148,8 @@ zones = [
 
 [39]  # Monza
 length_m = 5793
+recharge_mj = 7.0
+overtake = [[11, -116], [11, 46]]
 zones = [
     {after = 11, before = 1, opens_m = 249, kph = 272, closes_m = 70},
     {after = 3, before = 4, opens_m = 198, kph = 282, closes_m = 43},
@@ -131,6 +160,8 @@ zones = [
 [12]  # Sepang
 name = "Sepang"
 length_m = 5543
+recharge_mj = 8.5
+overtake = [[15, 46], [15, 86]]
 zones = [
     {after = 15, before = 1, opens_m = 152, kph = 163, closes_m = 170},
     {after = 3, before = 4, opens_m = 118, kph = 268, closes_m = 82},
@@ -145,6 +176,8 @@ corners = [
 
 [49]  # Shanghai
 length_m = 5451
+recharge_mj = 8.5
+overtake = [[16, -9], [16, 106]]
 zones = [
     {after = 16, before = 1, opens_m = 108, kph = 221, closes_m = 92},
     {after = 4, before = 6, opens_m = 82, kph = 232, closes_m = 100},
@@ -154,6 +187,8 @@ zones = [
 
 [2]  # Silverstone
 length_m = 5891
+recharge_mj = 8.0
+overtake = [[17, 43], [17, 100]]
 zones = [
     {after = 18, before = 1, opens_m = 91, kph = 235, closes_m = 224},
     {after = 5, before = 6, opens_m = 58, kph = 241, closes_m = 136},
@@ -163,6 +198,8 @@ zones = [
 
 [61]  # Singapore
 length_m = 4927
+recharge_mj = 8.5
+overtake = [[17, -47], [17, 55]]
 width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
 zones = [
     {after = 19, before = 1, opens_m = 53, kph = 230, closes_m = 17},
@@ -174,6 +211,8 @@ zones = [
 
 [7]  # Spa
 length_m = 7004
+recharge_mj = 8.5
+overtake = [[19, -12], [19, 120]]
 zones = [
     {after = 19, before = 1, opens_m = 180, kph = 216, closes_m = 83},
     {after = 1, before = 2, opens_m = 141, kph = 203, closes_m = 178},
@@ -184,6 +223,8 @@ zones = [
 
 [46]  # Suzuka
 length_m = 5807
+recharge_mj = 8.5
+overtake = [[17, -5], [18, -54]]
 zones = [
     {after = 18, before = 1, opens_m = 43, kph = 243, closes_m = 192},
     {after = 14, before = 15, opens_m = 150, kph = 215, closes_m = 206},
@@ -191,6 +232,8 @@ zones = [
 
 [70]  # Yas Marina
 length_m = 5281
+recharge_mj = 8.5
+overtake = [[16, -6], [16, 104]]
 zones = [
     {after = 16, before = 1, opens_m = 106, kph = 178, closes_m = 34},
     {after = 3, before = 5, opens_m = 125, kph = 263, closes_m = 38},
@@ -200,6 +243,8 @@ zones = [
 
 [55]  # Zandvoort
 length_m = 4259
+recharge_mj = 8.5
+overtake = [[13, -51], [14, -114]]
 zones = [
     {after = 14, before = 1, opens_m = 130, kph = 279, closes_m = 100},
     {after = 10, before = 11, opens_m = 116, kph = 168, closes_m = 79},

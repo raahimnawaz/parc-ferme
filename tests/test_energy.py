@@ -4,6 +4,7 @@ import pytest
 
 from parc_ferme.core.car import Car, G
 from parc_ferme.core.track import Track
+from parc_ferme.models.battery import BRAKING, segments
 from parc_ferme.models.energy import power_balance, windows
 
 
@@ -65,6 +66,32 @@ def test_windows_exclude_invalid_pedals_and_gaps():
     for r in rows:
         assert r["end_s"] - r["start_s"] >= 1.5
         assert all(not r["start_s"] <= t <= r["end_s"] for t in [2.5, 5., 8., 13.75])
+
+
+def at_300(length=40, **wrong):
+    """A steady 300 km/h on a straight, but for the samples given as `at` and what the feed says there."""
+    x, t = np.arange(900.), np.arange(length) / 4
+    speed = np.full(length, 300.)
+    speed[wrong["at"]] = wrong["kph"]
+    return (pd.DataFrame(dict(s=t * 300 / 3.6, t=t, v=speed / 3.6, throttle=100, brake=0)),
+            Track("straight", x, x, x*0, x*0, x*0, x*0, 1., z=x*0))
+
+
+@pytest.mark.parametrize("at", [slice(12, 13), slice(9, 13)])
+def test_no_window_crosses_a_speed_the_car_cannot_have_had(at):
+    """One false reading, as at Suzuka, or an old one the feed goes on repeating."""
+    rows = windows(*at_300(at=at, kph=203.), np.ones(900, int), Car())
+    assert len(rows) >= 4
+    assert {r["entry_kph"] for r in rows} == {r["exit_kph"] for r in rows} == {300.}
+
+
+def test_a_false_speed_doesnt_say_what_the_battery_gave():
+    """Off full throttle, only braking changes a car's speed that fast."""
+    samples, ref = at_300(at=slice(0, 1), kph=203.)
+    assert (segments(samples.assign(throttle=80), ref, [], Car(), samples.t.iloc[-1])[:, 5] == 350).all()
+    samples, ref = at_300(at=slice(20, 24), kph=[255., 210., 165., 120.])
+    parts = segments(samples.assign(throttle=0, brake=100)[:24], ref, [], Car(), samples.t[23])
+    assert (parts[:, 1] == BRAKING).all()
 
 
 def test_joint_fit_holds_out_whole_laps_and_rolls_without_teacher_forcing():

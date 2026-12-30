@@ -5,7 +5,7 @@ import json
 import pandas as pd
 
 from ..bench import energy as bench_energy
-from ..core.car import Car
+from ..core.car import race_car
 from ..models.battery import ledger, linked_ledger
 from ..models.energy import analyse, held_out
 from ..models.energy_fit import evaluate, scores
@@ -17,7 +17,7 @@ def study(session, fuel_kg, version, out=None):
     rows = analyse(session, fuel_kg, multi_lap=True, battery_laps=battery_laps)
     if rows.empty:
         raise ValueError("no usable straight-line windows")
-    car = Car(fuel_kg=fuel_kg, rho=rows.rho_kg_m3.iloc[0])
+    car = race_car(session, fuel_kg)
     baseline, base_pred, _, baseline_skipped = evaluate(rows, calibration["battery"]["scales"], car, battery_laps)
     params, pred, runs, skipped = evaluate(rows, calibration["linked"]["scales"], car, battery_laps, linked=True)
     if pred.empty:

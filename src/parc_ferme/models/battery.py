@@ -6,6 +6,7 @@ from scipy import sparse
 from scipy.optimize import linprog
 
 from ..core.car import G
+from .energy import wrong_steps
 
 UNKNOWN, STRAIGHT, COAST, BRAKING, OTHER = range(5)
 PHASES = ("unknown", "straight", "lift_coast", "braking", "other")
@@ -24,7 +25,9 @@ def segments(samples, ref, straight_windows, car, duration):
     dt = np.diff(t)
     if np.any(dt <= 0) or t[0] < 0 or t[-1] > duration + 1e-6:
         raise ValueError("non-monotonic or out-of-lap battery samples")
-    edge = np.where((dt <= .55) & (phase[:-1] == phase[1:]), phase[:-1], UNKNOWN)
+    # Only the brakes can change the speed faster than full power does.
+    measured = (dt <= .55) & (phase[:-1] == phase[1:]) & (~wrong_steps(t, v, car) | (phase[:-1] == BRAKING))
+    edge = np.where(measured, phase[:-1], UNKNOWN)
     known = {}
     for w in straight_windows:
         if w["phase"] == "full throttle":

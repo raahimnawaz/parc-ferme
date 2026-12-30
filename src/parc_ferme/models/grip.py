@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 
-from ..core.car import Car, G
+from ..core.car import Car, G, race_car
 from ..core.track import Track
 from ..sim.lapsim import simulate
 
@@ -379,13 +379,11 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
     on another line, which the field car and its misfit move with. `surveyed` names the
     parts of the surveyed road the field car is fitted and searched on, and `driving` the measured way it is driven
     (`circuit_model`); the comparison between teams doesn't use either."""
-    from ..core.car import air_density
     from ..sim.drivetrain import DRAG
     from ..sim.model import circuit_model
 
-    wx = s.weather
-    rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
-    car = Car(fuel_kg=FUEL_AVG_KG, rho=rho, **({} if driving is None else DRAG))
+    car = race_car(s, FUEL_AVG_KG, **({} if driving is None else DRAG))
+    rho = car.rho
     shape = circuit_model(s, None, laps, surveyed=surveyed, driving=driving)
     speeds = corner_speeds(s, laps, shape)
     minima = with_dirty_air(speeds.limited, laps) if "gap_ahead" in laps else speeds.limited

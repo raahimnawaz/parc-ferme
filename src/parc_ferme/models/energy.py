@@ -5,11 +5,13 @@ import pandas as pd
 from scipy.integrate import trapezoid
 
 from .. import warmup
-from ..core.car import Car, G, air_density, rules
+from ..core.car import G, race_car, rules
 from ..core.track import Registration, driven_line
 from ..sim.lapsim import inside, straight_zones
 from ..telemetry import placed_samples
-from .overtake import overtake_possible, race_tracks
+from .overtake import overtake_lines, overtake_possible, race_tracks
+
+STALE_S = 0.3  # about one sample of the car feed: a reading can be as old as the one before it
 
 
 def power_balance(t, v, z, car):
@@ -23,9 +25,20 @@ def power_balance(t, v, z, car):
     return (kinetic + road) / duration / 1000, aero / duration / 1000
 
 
+def full_power(car):
+    """The most the engine and battery can put through the wheels together [W]."""
+    return car.driveline_eff * (car.ice_w + car.mguk_w)
+
+
+def wrong_steps(t, v, car):
+    """Between which samples the speed [m/s] changes by more than full power could have changed it, even starting
+    `STALE_S` earlier. The feed has false readings, and repeats of old ones, that nothing marks."""
+    return car.mass * np.abs(np.diff(v**2)) / 2 > full_power(car) * (np.diff(t) + STALE_S)
+
+
 def windows(samples, ref, zones, car, overtake=False):
-    """Disjoint stretches inside one zone and pedal phase. Skip transitions and feed gaps. `overtake` says for all
-    samples, or for each, whether the car may have Overtake's battery limit."""
+    """Disjoint stretches inside one zone and pedal phase. Skip transitions, feed gaps and false speeds. `overtake`
+    says for all samples, or for each, whether the car may have Overtake's battery limit."""
     position = samples.s.to_numpy()
     zone = zones[np.rint(position / ref.ds).astype(int) % len(zones)]
     pedal = np.select([samples.throttle.between(99, 100), samples.throttle == 0], [1, 2])
@@ -34,7 +47,7 @@ def windows(samples, ref, zones, car, overtake=False):
     z = np.interp(position, ref.s, ref.z, period=ref.length)
     overtake = np.broadcast_to(overtake, len(t))
     dt = np.diff(t)
-    breaks = (np.diff(phase) != 0) | (np.diff(zone) != 0) | (dt > 0.55) | (dt <= 0)
+    breaks = (np.diff(phase) != 0) | (np.diff(zone) != 0) | (dt > 0.55) | (dt <= 0) | wrong_steps(t, v, car)
     rows = []
     for group in np.split(np.arange(len(t)), np.flatnonzero(breaks) + 1):
         i, last = group[0], group[-1]
@@ -61,9 +74,10 @@ def held_out(lap):
 
 def analyse(session, fuel_kg, *, multi_lap=False, battery_laps=None):
     """Straight windows on fastest or all green laps. Reserve three-lap blocks for validation."""
-    config = rules()["active_aero"]["zones"].get(str(session.meta["circuit_key"]))
+    circuit = session.meta["circuit_key"]
+    config = rules()["active_aero"]["zones"].get(str(circuit))
     if not config:
-        raise ValueError("no straight-mode zones configured for this circuit")
+        raise ValueError("this circuit has no straight-mode zones to fit")
     if session.meta["year"] != 2026 or not np.isfinite(fuel_kg) or fuel_kg < 0:
         raise ValueError("S4 requires a 2026 session and a finite nonnegative fuel load")
     laps = warmup.laps(session)
@@ -75,19 +89,18 @@ def analyse(session, fuel_kg, *, multi_lap=False, battery_laps=None):
     s, _ = Registration.identity().project(ref, corners.x_m.to_numpy(), corners.y_m.to_numpy())
     apex = dict(zip(corners.number, s, strict=True))
     zones = np.zeros(len(ref.s), int)
-    for number, (_, start, end) in enumerate(straight_zones(ref, apex, session.meta["circuit_key"]), 1):
+    for number, (_, start, end) in enumerate(straight_zones(ref, apex, circuit), 1):
         zones[inside(ref.s, [(start, end)])] = number
-    wx = session.weather
-    car = Car(fuel_kg=fuel_kg, rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
+    car = race_car(session, fuel_kg)
     selected = green if multi_lap else green.loc[green.groupby("driver_number").lap_time.idxmin()]
     samples = placed_samples(session.car_data, loc, selected, ref)
     timing = selected.set_index(["driver", "lap_number"])
     origin = session.laps.date_start.min()
-    tracks = race_tracks(loc, ref, origin)
+    tracks, lines = race_tracks(loc, ref, origin), overtake_lines(session, ref)
     records = []
     for (driver, lap), group in samples.groupby(["driver", "lap_number"]):
         clock = (timing.date_start.loc[driver, lap] - origin).total_seconds() + group.t.to_numpy()
-        overtake = overtake_possible(tracks, group.driver_number.iloc[0], clock, ref.length, session.meta)
+        overtake = overtake_possible(tracks, group.driver_number.iloc[0], clock, ref.length, lines)
         straight = windows(group, ref, zones, car, overtake)
         if battery_laps is not None:
             from .battery import segments

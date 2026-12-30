@@ -36,14 +36,23 @@ def _toml(name: str) -> dict:
 
 @cache
 def rules() -> dict:
-    """The 2026 rules, with every circuit's lap length and straight-mode zones. `circuits` holds the circuit table
-    itself, by OpenF1 key."""
+    """The 2026 rules, with every circuit's lap length, Overtake lines and straight-mode zones. `circuits` holds the
+    circuit table itself, by OpenF1 key."""
     table = _toml("rules_2026.toml") | {"circuits": _toml("circuits_2026.toml")}
     for key, circuit in table["circuits"].items():
-        table["fia_map"][key] = {"length_m": circuit["length_m"]}
+        table["fia_map"][key] = {name: circuit[name] for name in ("length_m", "recharge_mj", "overtake")}
         table["active_aero"]["zones"][key] = [[z["after"], z["before"]] for z in circuit["zones"]]
         table["active_aero"]["lines"][key] = {str(z["after"]): z for z in circuit["zones"]}
     return table
+
+
+@cache
+def race_rules(circuit: int) -> dict:
+    """The rules at one circuit's race, by OpenF1 key: the FIA lowers the recharge limit at some."""
+    table = rules()
+    unit = table["power_unit"]
+    limit = table["fia_map"].get(str(circuit), {}).get("recharge_mj", unit["harvest_per_lap_mj"])
+    return table | {"power_unit": unit | {"harvest_per_lap_mj": limit}}
 
 
 @dataclass(frozen=True)
@@ -105,3 +114,10 @@ class Car:
     def aero(self, straight: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         return (np.where(straight, self.cda_straight, self.cda_corner),
                 np.where(straight, self.cla_straight, self.cla_corner))
+
+
+def race_car(session, fuel_kg: float, **values) -> Car:
+    """The nominal car at a session's race: its circuit's recharge limit, in the session's median air."""
+    wx = session.weather
+    rho = air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median())
+    return Car(fuel_kg=fuel_kg, rho=rho, rules=race_rules(session.meta["circuit_key"]), **values)
