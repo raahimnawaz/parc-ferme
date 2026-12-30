@@ -142,7 +142,7 @@ STEPS = tuple(Step(f"S{n}", *row) for n, row in enumerate((
      "Its fuel interval covered 280 of 299 audit laps."),
     ("Tyres and whole-stint forecast", "Stopped, known errors",
      "How much a stint will slow down, forecast at the stop.",
-     "Its intervals cover real held-out stints. Partly met: 13 of 14 at Barcelona, 19 of 27 at Spielberg."),
+     "Its intervals cover real held-out stints. Partly met: 12 of 13 at Barcelona, 19 of 27 at Spielberg."),
     ("Brakes", "Built at Barcelona", "Braking work at each corner, across a lap or a stint.",
      "Checked against hidden speeds and synthetic braking in the Braking study."),
     ("g-g-v envelope", "In progress", "A two-track car with tyre load transfer in place of the point mass.",

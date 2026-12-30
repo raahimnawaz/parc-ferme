@@ -3,7 +3,7 @@
 Everything known to change a lap that the published numbers don't yet account for, with its size in lap time.
 
 Each size is how much the model's Barcelona race lap changes when the effect is switched on and nothing else is
-refitted. The lap is S3's fitted field car with 35 kg of fuel, spending the battery energy it harvests: 78.0 s, with the wings opening at the FIA's lines. The
+refitted. The lap is S3's fitted field car with 35 kg of fuel, spending the battery energy it harvests: 78.1 s, with the wings opening at the FIA's lines. The
 fastest real race lap was 80.1 s and the median green lap 83.7 s. Plus is slower. A refit of grip and drag would take
 up part of each size, so they rank the effects but don't add up to the model's error.
 
@@ -11,19 +11,19 @@ up part of each size, so they rank the effects but don't add up to the model's e
 
 | Effect | Added alone [s] | Taken out last [s] | Where its numbers come from |
 |---|---|---|---|
-| Tyres drag the car back as they corner | +0.70 | +0.78 | Published tyre data (Limebeer, Perantoni and Rao) |
-| Rolling drag grows with downforce. Today's constant rolling drag is worth 0.15 s and is replaced | +0.65 | +0.75 | Published (TUM `laptime-simulation`) |
-| Drivers feed the power in after a corner | +0.44 | +0.49 | Measured in Barcelona's race |
+| Tyres drag the car back as they corner | +0.71 | +0.77 | Published tyre data (Limebeer, Perantoni and Rao) |
+| Rolling drag grows with downforce. Today's constant rolling drag is worth 0.16 s and is replaced | +0.66 | +0.74 | Published (TUM `laptime-simulation`) |
+| Drivers feed the power in after a corner | +0.43 | +0.49 | Measured in Barcelona's race |
 | Wheels, tyres and brake discs have to be spun up | +0.39 | +0.37 | Estimate: they act like 44 kg of extra mass |
-| The driven tyres slip | +0.36 | +0.43 | Published tyre data, as above |
-| Crests and dips change the tyres' load | +0.21 | +0.08 | Track heights in the position feed |
-| The engine's own spin and the drive lost at each upshift, together | +0.15 | +0.16 | [Measured for each team](#what-an-upshift-gives-or-costs) |
-| The electric motor loses 3% | +0.09 | +0.09 | FIA C5.2.21 |
+| The driven tyres slip | +0.37 | +0.42 | Published tyre data, as above |
+| Crests and dips change the tyres' load | +0.20 | +0.12 | Track heights in the position feed |
+| The engine's own spin and the drive lost at each upshift, together | +0.16 | +0.14 | [Measured for each team](#what-an-upshift-gives-or-costs) |
+| The electric motor loses 3% | +0.08 | +0.07 | FIA C5.2.21 |
 | Wings take 0.4 s to close | 0.00 | | FIA rules, [measured earlier](barcelona-energy-split.md#4-the-heavy-braking-sections) |
-| The gearbox loses 4%, not 5% | −0.11 | −0.15 | Published (TUM) |
+| The gearbox loses 4%, not 5% | −0.11 | −0.14 | Published (TUM) |
 | Gears, and less engine power below 10,500 rpm | +0.01 | | Measured gears, FIA power curve |
 
-All of them but the pedal, the hills and the wings: **+2.2 s**. With the pedal as well: **+2.7 s**, a lap of 80.7 s.
+All of them but the pedal, the hills and the wings: **+2.2 s**. With the pedal as well: **+2.6 s**, a lap of 80.7 s.
 
 Switches on `simulate`: `train=Drivetrain.team(name, date)` for the gears and losses, `pedal=law(measure(session))` for
 the driver's foot, `hills=True` and `wing_close_s=0.4`.
@@ -34,13 +34,13 @@ These are sized with the losses above switched on (all but the pedal, the hills 
 
 | Effect | Size [s] | Roadmap step |
 |---|---|---|
-| Turbulent air behind another car | 4% less downforce in every corner: +0.26. 24% less, the most measured on older cars: +1.74 | S16 |
-| Wind | 3 m/s: 0.33 between the best and worst direction. 6 m/s: 0.67. Close to zero averaged over directions | S11 |
+| Turbulent air behind another car | 4% less downforce in every corner: +0.29. 24% less, the most measured on older cars: +1.80 | S16 |
+| Wind | 3 m/s: 0.31 between the best and worst direction. 6 m/s: 0.66. Close to zero averaged over directions | S11 |
 | The tow behind another car | 13% less drag on the straights: −0.26 | S16 |
-| Tyre temperature and wear, and the track rubbering in | Each 1% of grip: −0.28 | S13, S14, S16 |
-| Brakes getting weaker as they heat up over a race (fade) | How much they fade isn't measured. 5% weaker: +0.08. 10% weaker: +0.19 | None for races yet. S14 has brake temperature, for qualifying |
-| Air temperature | 5 °C warmer: +0.04 | S11 |
-| Tyres grip less per kilo as load rises | 10 kg of fuel costs 0.22 instead of 0.19 | S8: the two-track car has it |
+| Tyre temperature and wear, and the track rubbering in | Each 1% of grip: −0.26 | S13, S14, S16 |
+| Brakes getting weaker as they heat up over a race (fade) | How much they fade isn't measured. 5% weaker: +0.09. 10% weaker: +0.19 | None for races yet. S14 has brake temperature, for qualifying |
+| Air temperature | 5 °C warmer: +0.05 | S11 |
+| Tyres grip less per kilo as load rises | 10 kg of fuel costs 0.22 instead of 0.18 | S8: the two-track car has it |
 | Brakes take 0.2–0.3 s to build | +0.01 to +0.02, by hand | None: too small |
 | Charging at full throttle, 250 kW zones, and the limit on how fast battery power may fall | Not sized here | S9 |
 
@@ -68,10 +68,10 @@ car](season-car.md#what-was-checked) is furthest too slow. How much drivers use 
 
 | Speed miss [km/h rms] | Default | With pedal | With losses | With both |
 |---|---|---|---|---|
-| Part-throttle sections | 20.7 | 16.8 | 18.4 | 14.2 |
-| Full-throttle sections | 20.0 | 17.5 | 22.9 | 20.3 |
-| Braking | 19.1 | 19.5 | 16.5 | 16.7 |
-| Whole lap | 20.1 | 17.6 | 20.4 | 17.7 |
+| Part-throttle sections | 20.6 | 16.8 | 18.4 | 14.3 |
+| Full-throttle sections | 19.8 | 17.4 | 22.9 | 20.5 |
+| Braking | 18.9 | 19.3 | 16.3 | 16.3 |
+| Whole lap | 19.9 | 17.6 | 20.3 | 17.8 |
 
 The pedal was fitted to the throttle channel, never to speed or lap time. Even with both, the model is 1.5 s quicker
 than the median driver through the part-throttle sections.
@@ -83,7 +83,7 @@ rise or fall, that shrinks to 0.406 against 0.402, and if it may curve they fit 
 don't publish their battery power, and it hides the losses.
 
 **Leaving them out biases drag, equally for every team.** A model without the losses reads 0.15 m² too much
-straight-mode drag off a simulated car that has them (0.149–0.162 m² across the eleven teams' drivetrains).
+straight-mode drag off a simulated car that has them (0.150–0.162 m² across the eleven teams' drivetrains).
 
 ## Before the losses go on by default
 
@@ -116,7 +116,7 @@ back whenever the car slows.
 
 The rate belongs to the circuit: from 13% a second in Budapest's race to 43% in Baku's. Races and qualifying agree on
 which circuits are slow (correlation 0.79 over 18 circuits). So fit it at the circuit being modelled: the season's
-average would give +0.14 s at Barcelona, not +0.44 s. Redrawing the drivers 40 times keeps it within 0.36–0.53 s (95%).
+average would give +0.14 s at Barcelona, not +0.43 s. Redrawing the drivers 40 times keeps it within 0.36–0.53 s (95%).
 
 Two simplifications: the pedal is read as a share of the power on offer, and corners that lead straight into another
 follow the same line, though it was fitted without them.
@@ -132,17 +132,17 @@ the same method reads where no shift happened.
 
 | Team | Push per upshift [kJ] | Drive lost [ms] | Same car, this drivetrain [s] |
 |---|---|---|---|
-| McLaren | 10.5 | 4.5 | −0.051 |
-| Mercedes | 9.3 | 5.2 | −0.049 |
-| Ferrari | 9.2 | 6.6 | −0.038 |
-| Alpine | 8.6 | 6.4 | −0.029 |
-| Williams | 8.3 | 6.9 | −0.030 |
-| Cadillac | 8.3 | 8.3 | −0.015 |
-| Haas | 8.0 | 8.9 | −0.035 |
-| Red Bull | 4.8 | 14.7 | +0.011 |
-| Racing Bulls | 3.0 | 17.7 | +0.025 |
-| Audi | 2.8, then 6.6 from Monza | 21.6, then 11.0 | +0.069 |
-| Aston Martin | 0.2, then 2.4 from Baku | 24.4, then 20.1 | +0.141 |
+| McLaren | 10.5 | 4.5 | −0.057 |
+| Mercedes | 9.3 | 5.2 | −0.031 |
+| Ferrari | 9.2 | 6.6 | −0.043 |
+| Alpine | 8.6 | 6.4 | −0.030 |
+| Williams | 8.3 | 6.9 | −0.026 |
+| Cadillac | 8.3 | 8.3 | −0.022 |
+| Haas | 8.0 | 8.9 | −0.015 |
+| Red Bull | 4.8 | 14.7 | −0.004 |
+| Racing Bulls | 3.0 | 17.7 | +0.015 |
+| Audi | 2.8, then 6.6 from Monza | 21.6, then 11.0 | +0.073 |
+| Aston Martin | 0.2, then 2.4 from Baku | 24.4, then 20.1 | +0.139 |
 
 The last column is lap time against the eleven-team mean, with each team's June gears and shifts on the same car.
 

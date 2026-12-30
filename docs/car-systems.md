@@ -199,9 +199,9 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
 - **Bands.** Wheel loads and grip use S7's speed rounding and drag range, the wing state where it is unknown,
   and the S5 acceleration's error. The heat band varies drag for the same measured speed change. Wheel
   loads add the CoG height, the three balances and the downforce: ClA over the interval the page quotes for the fit
-  (2.404 m² with a log standard error of 0.366, giving 1.667–3.468 m² on this draw), times the team's relative
+  (2.378 m² with a log standard error of 0.377, giving 1.630–3.468 m² on this draw), times the team's relative
   downforce over its interval (3–10% by team). That makes the load bands wide, about ±0.6 kN a wheel from downforce
-  alone at 250 km/h. The lowest line draw of about 1.6 m² falls below the field interval. The tests sample
+  alone at 250 km/h. The lowest of eight line draws, 1.70 m², falls inside the field interval. The tests sample
   interior chassis and aerodynamic parameters as well as checking load conservation.
 - **The grip envelope's own uncertainty** (the fit's μ and ClA, and the team's grip) moves every grip-used reading at
   a given speed together. It cancels when one corner is compared lap to lap, which is what the Tyres panel shows
@@ -219,7 +219,7 @@ deployment and recovery from the race replay of the same lap (model: the sim's s
    braking power and front-disc heat must match the sim's own. Each check has a tolerance the plan states before the
    run. Only cornering grip met its target.
 3. **Disc heat against replay.** Both checks now pass on the replay’s own speed and brake switch. The maximum
-   lap-mean error fell from 8.39% to 2.54% and the maximum zone-peak error fell from 13.50% to 4.39%.
+   lap-mean error fell from 8.51% to 2.66% and the maximum zone-peak error fell from 13.17% to 3.98%.
 
 A failed check doesn't hold a panel back. The panel carries a known-error note saying what failed and by how much,
 and the result is written at the panel's text.
@@ -234,19 +234,19 @@ The synthetic check simulated one lap per team, rounded speed to whole km/h, sam
 3.5% of samples, using seed 11307. The replay check used the 44 replay traces already on the grid. Grip errors
 are absolute differences in percentage points. Energy errors are absolute relative errors in percent. Targets
 were fixed before the run. Counts exclude unsupported points, zones or laps, recorded in the missing column. The errors
-are those on the live page, built on 23 December.
+are those on the live page, built on 29 December.
 
 | Source | Quantity | Scored | Missing | Observed | Target | Result |
 |---|---|---:|---:|---|---|---|
-| Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 109 | 0 | median 0.53 pp, p95 2.09 pp | ≤3 and ≤6 pp | Pass |
-| Sampled sim | Braking grip at ≤−2 g | 470 | 4 | median 4.69 pp, p95 43.20 pp | ≤5 and ≤10 pp | Miss |
-| Sampled sim | Wheel energy per brake application | 165 | 1 | median 16.78%, max 100% | ≤5% and ≤10% | Miss |
-| Sampled sim | Peak front heat per application | 151 | 15 | median 7.88%, max 14.47% | max ≤10% | Miss |
-| Sampled sim | Heat deposited per lap | 10 | 1 | median 6.97%, max 7.41% | max ≤5% | Miss |
-| Replay | Peak front heat per application | 668 | 0 | median 1.55%, max 4.39% | max ≤10% | Pass |
-| Replay | Mean front heat per lap | 44 | 0 | median 1.78%, max 2.54% | max ≤5% | Pass |
+| Sampled sim | Cornering grip at ≥99% use and ≤0.2 g absolute longitudinal acceleration | 110 | 0 | median 0.51 pp, p95 2.09 pp | ≤3 and ≤6 pp | Pass |
+| Sampled sim | Braking grip at ≤−2 g | 470 | 4 | median 4.55 pp, p95 43.06 pp | ≤5 and ≤10 pp | Miss |
+| Sampled sim | Wheel energy per brake application | 164 | 1 | median 16.40%, max 100% | ≤5% and ≤10% | Miss |
+| Sampled sim | Peak front heat per application | 150 | 15 | median 7.82%, max 14.48% | max ≤10% | Miss |
+| Sampled sim | Heat deposited per lap | 10 | 1 | median 7.03%, max 7.41% | max ≤5% | Miss |
+| Replay | Peak front heat per application | 650 | 0 | median 1.73%, max 3.98% | max ≤10% | Pass |
+| Replay | Mean front heat per lap | 44 | 0 | median 2.03%, max 2.66% | max ≤5% | Pass |
 
-The grip bands contained 79.8% of supported cornering points and 58.3% of supported hard-braking points.
+The grip bands contained 79.1% of supported cornering points and 58.3% of supported hard-braking points.
 These are sensitivity ranges. They do not guarantee a particular coverage level. Both checks use simulated
 truth. Neither measures actual wheel loads, tyre temperatures or battery state.
 
@@ -258,8 +258,8 @@ At Turn 1 on Hamilton’s fastest lap the minimum in the corner window was at 82
 The summed load midpoints were 8.49 kN on the left versus 1.87 kN on the right, confirming the
 right-turn sign convention.
 
-The selected driver file is fetched on demand. The largest is 97,827 bytes and the embedded systems index is
-1,455 bytes. To reproduce the build, keep the Barcelona side reports and the Spielberg S6 comparison summary
+The selected driver file is fetched on demand. The largest is 138,282 bytes and the embedded systems index is
+1,473 bytes. To reproduce the build, keep the Barcelona side reports and the Spielberg S6 comparison summary
 in `reports/11307/` and `reports/11315/` respectively. Run `parc-ferme debrief 11307` and serve `_site/` over HTTP.
 
 ## Braking and heat recovery
@@ -291,22 +291,22 @@ the grip calculation and the rule for suppressing a trace with unsupported braki
 
 Median absolute relative errors below use the same reference laps for all four methods. The 44 replays have a
 denser speed trace than the feed. A second check drew ten fresh sets of sample times and dropouts per team
-(seeds 11309–11318). These are 110 observations of 11 simulated laps, with 99 complete heat traces and 1,470
+(seeds 11309–11318). These are 110 observations of 11 simulated laps, with 99 complete heat traces and 1,468
 supported zone peaks. The new draws test sensitivity to sampling on the same circuit.
 
 | Method | Replay mean heat | Replay zone peak | Fresh sampled heat deposited | Fresh sampled zone peak |
 |---|---:|---:|---:|---:|
-| Original | 7.12% | 6.49% | 14.59% | 14.62% |
-| Include switch transitions | 5.38% | 4.58% | 9.67% | 9.87% |
-| Interval energy alone | 6.23% | 5.89% | 15.52% | 15.82% |
-| Both, now used | 1.78% | 1.55% | 6.87% | 7.80% |
+| Original | 7.64% | 6.79% | 14.49% | 14.51% |
+| Include switch transitions | 5.38% | 4.70% | 9.64% | 9.87% |
+| Interval energy alone | 6.41% | 6.05% | 15.74% | 15.95% |
+| Both, now used | 2.03% | 1.73% | 6.87% | 7.81% |
 
 On the original sampled benchmark, median zone work error fell from 21.21% to 15.59%, peak heat from 15.26%
 to 7.03%, and deposited heat from 13.30% to 6.21%. On the fresh draws the maximum errors for heat deposited
-and peak heat were 9.72% and 21.32%. Small reference work can make zone percentages extremely unstable.
+and peak heat were 9.91% and 21.36%. Small reference work can make zone percentages extremely unstable.
 
 For grip under hard braking, replacing only estimated longitudinal acceleration with simulation truth cut
-the 95th-percentile error from 42.03 to 2.85 percentage points across 4,712 matched points. This diagnoses
+the 95th-percentile error from 42.03 to 2.86 percentage points across 4,713 matched points. This diagnoses
 acceleration timing and magnitude as a major source of error. The public feed cannot supply that exact signal.
 
 ### Replay acceleration
@@ -332,13 +332,13 @@ at eight evenly spaced midpoints. The previous brake switch defines the braking 
 
 | Held-out sample | Readings | Telemetry MAE | Replay MAE | Linear interpolation MAE |
 |---|---:|---:|---:|---:|
-| Unseen drivers, braking | 2,373 | 5.40 | 5.56 | 2.94 |
-| Final stints, braking | 1,740 | 5.21 | 5.29 | 3.00 |
-| Braking, combined | 4,113 | 5.32 | 5.44 | 2.97 |
-| All readings, combined | 20,425 | 2.55 | 4.52 | 1.67 |
+| Unseen drivers, braking | 2,373 | 5.40 | 5.55 | 2.94 |
+| Final stints, braking | 1,740 | 5.21 | 5.24 | 3.00 |
+| Braking, combined | 4,113 | 5.32 | 5.42 | 2.97 |
+| All readings, combined | 20,425 | 2.55 | 4.44 | 1.67 |
 
 All errors are in km/h. The mean braking error is slightly above the telemetry estimate's; its 95th percentile
-fell from 17.82 to 14.83 km/h.
+fell from 17.82 to 14.49 km/h.
 Linear interpolation between the adjacent retained speeds reached 8.75 km/h. This simple baseline
 estimates missing speed well but cannot tell us how brake force varied inside the interval. The test
 uses later samples, measured lap duration and observed race conditions. It checks speed reconstruction,
@@ -363,18 +363,18 @@ average and integrate back to speed. Both endpoints agree with the observations 
 A weight of zero gives linear speed interpolation. A weight of one keeps the full shape.
 
 We fitted a single weight on 4,701 masked braking readings from 542 training laps by minimizing absolute
-speed error. We froze it at 0.352384 before scoring the two held-out splits, with the same masking and
+speed error. We froze it at 0.358966 before scoring the two held-out splits, with the same masking and
 support rules as the previous study. Neither the clock nor the fit sees the hidden speeds.
 
 | Barcelona speed error in km/h | Linear | Full shape | Fitted blend |
 |---|---:|---:|---:|
-| Braking MAE on 279 unseen-driver laps | 2.939 | 3.144 | 2.873 |
-| Braking MAE on 214 final-stint laps | 3.004 | 3.034 | 2.895 |
-| Braking MAE on all 4,113 hidden brake-on readings | 2.967 | 3.098 | 2.882 |
-| Braking 95th percentile of absolute error | 8.754 | 9.286 | 8.834 |
-| MAE on all 20,425 hidden readings | 1.673 | 2.031 | 1.659 |
+| Braking MAE on 279 unseen-driver laps | 2.939 | 3.130 | 2.867 |
+| Braking MAE on 214 final-stint laps | 3.004 | 3.011 | 2.888 |
+| Braking MAE on all 4,113 hidden brake-on readings | 2.967 | 3.080 | 2.876 |
+| Braking 95th percentile of absolute error | 8.754 | 9.431 | 8.890 |
+| MAE on all 20,425 hidden readings | 1.673 | 2.029 | 1.658 |
 
-The blend improved mean braking error on 324 of 493 laps. The full shape helped only 202. The blend
+The blend improved mean braking error on 325 of 493 laps. The full shape helped only 205. The blend
 slightly worsened the 95th percentile. These are offline reconstruction tests that use both neighbouring
 measurements and observed conditions. There are no measurements of real tyre grip or disc heat here.
 
@@ -383,31 +383,32 @@ measurements and observed conditions. There are no measurements of real tyre gri
 Each circuit has 11 synthetic team cars at 20 kg fuel. A separate field car at 40 kg fuel supplies the replay
 shape. Ten draws per team use irregular sampling, speed rounding and 3.5% random dropout, seeds 12001–12010.
 The cars share a solver and a racing line. This makes the synthetic alignment more favourable than on track.
-The Barcelona weight stays fixed for Spielberg. Both arms use the same 10 m clock, switch edges, support,
-mass, drag bounds and cooling law. The speed curve changes heat by redistributing energy relative to brake
-transitions and cooling. The original telemetry method already uses linearly interpolated speeds for heat.
+The Barcelona weight stays fixed for Spielberg. Spielberg's rows date from 23 December, when that weight was
+0.352384. Both arms use the same 10 m clock, switch edges, support, mass, drag bounds and cooling law. The speed
+curve changes heat by redistributing energy relative to brake transitions and cooling. The original telemetry
+method already uses linearly interpolated speeds for heat.
 
 | Circuit and median absolute error | Linear | Full shape | Fitted blend | Reduction vs linear |
 |---|---:|---:|---:|---:|
-| Barcelona braking grip | 4.08 pp | 1.41 pp | 2.89 pp | 29.0% |
-| Barcelona peak heat per zone | 7.96% | 3.86% | 7.02% | 11.9% |
-| Barcelona heat deposited per lap | 6.84% | 2.47% | 5.74% | 16.1% |
-| Barcelona mean stored heat | 8.58% | 4.31% | 7.50% | 12.6% |
+| Barcelona braking grip | 4.06 pp | 1.40 pp | 2.89 pp | 28.9% |
+| Barcelona peak heat per zone | 7.92% | 3.88% | 6.90% | 12.9% |
+| Barcelona heat deposited per lap | 6.75% | 2.45% | 5.76% | 14.8% |
+| Barcelona mean stored heat | 8.49% | 4.27% | 7.51% | 11.5% |
 | Spielberg braking grip | 4.67 pp | 1.89 pp | 3.34 pp | 28.5% |
 | Spielberg peak heat per zone | 7.37% | 3.21% | 6.29% | 14.7% |
 | Spielberg heat deposited per lap | 6.92% | 3.10% | 5.96% | 13.8% |
 | Spielberg mean stored heat | 7.50% | 3.69% | 6.55% | 12.7% |
 
 Grip uses the midpoint of the model band on supported points where true acceleration is at most −2 g.
-We scored 4,730 points at Barcelona and 4,570 at Spielberg. With the current smoothed telemetry method,
-median errors were 3.92 and 5.41 percentage points. We scored peaks in the original synthetic braking
-zones even when the sampled switch missed the event. Barcelona had 103 complete heat traces and 1,726
+We scored 4,733 points at Barcelona and 4,570 at Spielberg. With the current smoothed telemetry method,
+median errors were 3.90 and 5.41 percentage points. We scored peaks in the original synthetic braking
+zones even when the sampled switch missed the event. Barcelona had 103 complete heat traces and 1,729
 scored zones. Spielberg had 104 and 1,243. Each circuit had 110 draws. Unavailable traces stay missing.
 
-**Limits.** The blend’s 95th-percentile grip errors were 31.91 and 36.24 pp against a 10 pp limit.
-The worst peak heat errors were 14.80% and 23.21% against 10%. The worst errors in deposited heat
-were 8.07% and 9.78% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
-95th-percentile grip errors to 37.14 and 42.66 pp, worse than linear interpolation on both tracks.
+**Limits.** The blend’s 95th-percentile grip errors were 31.83 and 36.24 pp against a 10 pp limit.
+The worst peak heat errors were 14.66% and 23.21% against 10%. The worst errors in deposited heat
+were 8.05% and 9.78% against 5%. Sampling the prior 10 m earlier on the distance axis raised the
+95th-percentile grip errors to 36.83 and 42.66 pp, worse than linear interpolation on both tracks.
 The heat model shares the simulator’s front share and cooling assumptions. Keep the method in Validation
 and preserve the 21 of 44 fully supported real Barcelona traces. Test brake switch timing and alignment
 on the retained observations before reconsidering it.
@@ -426,11 +427,11 @@ parc-ferme debrief 11315
 ### Why the extra traces stay off
 
 We removed three consecutive readings around a random brake-on sample in each of 110 otherwise intact
-synthetic feeds. In 98 cases the gap triggered the braking support check and was short enough to bridge.
+synthetic feeds. In 100 cases the gap triggered the braking support check and was short enough to bridge.
 We scored the same original braking zone even if the switch disappeared. With the new interval method, the
-95th-percentile error in that zone’s peak rose from 9.81% intact to 13.02% after interpolation. The worst
-bridged peak missed by 18.99%, above the predeclared 10% maximum. The original method with the S5 acceleration
-bridge missed by up to 34.71%. No interpolated lap counts as complete.
+95th-percentile error in that zone’s peak rose from 9.54% intact to 13.16% after interpolation. The worst
+bridged peak missed by 18.96%, above the predeclared 10% maximum. The original method with the S5 acceleration
+bridge missed by up to 33.36%. No interpolated lap counts as complete.
 
 More races can test the method over different braking profiles and provide examples of repeated driver
 behaviour. They cannot restore a missing sample or reveal brake pressure, front bias, recovery or cooling
