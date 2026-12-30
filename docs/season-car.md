@@ -137,8 +137,11 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 1. Measure how far over the white lines drivers go, from the rubber on the aerial photos, at the corners in the table.
 2. Trace the ten corners where it is too fast.
 3. Find why the model gives steep banking too much, so the roads can have their slopes.
-4. Add Baku and Singapore to the fit. Their roads [have been measured
-   since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only readable around T1 to T3.
+4. Steady the line search, whose corner speeds [change by 2 to 6 km/h](circuits.md#known-errors) with where its control
+   points start.
+5. Then fit the car again on the [corrected road places](circuits.md#where-the-roads-sit), with Baku and Singapore in.
+   Their widths [have been measured since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only
+   readable around T1 to T3.
 
 ## The car
 
@@ -148,7 +151,7 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 | Downforce in corners | One number per circuit | Fitted to that circuit's practice |
 | Battery power around the lap, pedal after corners | Per circuit | [Measured](barcelona-exits.md) in that circuit's practice |
 | Drag, gears, drivetrain losses, weight, power limits | The same everywhere | Measured earlier, or the rules |
-| Road | Measured position at every circuit, and a measured width at 19. No dips or slopes, which [don't help yet](circuits.md#known-errors) | Photos, maps and published widths |
+| Road | Measured position at every circuit ([12 of the 19 it was fitted on have moved 1 to 6 m since](circuits.md#where-the-roads-sit)), and a measured width at 19. No dips or slopes, which [don't help yet](circuits.md#known-errors) | Photos, maps and published widths |
 | Line | Searched for this car from two starts, the smoothest line and the most evenly curved one. The quicker pieces of both are joined and searched once more | |
 
 **Circuits.** The fit reads 19. Spielberg is left out, because its battery use stays unread until S9's next test there.

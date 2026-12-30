@@ -166,10 +166,12 @@ enough).
   satellite photos](#three-street-circuits-from-satellite-photos). At Baku's T15 the car is 26 km/h too fast, the most of
   any corner on the measured roads. The road there was taken as 13 m wide, and it is about 9. The season car leaves Baku,
   Las Vegas and Singapore out of its fit.
-- **Six measured roads sit 2 to 6 m off the timing feed's line**: Monza's the furthest, then Austin's, Yas Marina's,
-  Miami's, Interlagos's and Melbourne's. The model still gets their shape right to about 0.1 m. But moving Monza's road to
-  where the cars' line fits it best changes the season car's corner speeds by 2.8 km/h typically, when a new search order
-  alone changes them by 0.6. At Yas Marina it is 6.0 against 3.4, and at Austin 2.1 against 1.5. Why hasn't been traced.
+- **Fourteen measured roads sat 1 to 6 m out of place** in these runs, Monza's the furthest. They [have been moved
+  since](#where-the-roads-sit). The model got their shape right to about 0.1 m either way.
+- **The line search's corner speeds depend on where its control points start.** Slide them 6 to 16 m along Monza's, Yas
+  Marina's or Austin's road, with nothing else changed, and corner speeds change by 1.8 to 5.8 km/h typically, and by up
+  to 16 at one corner (Monza's T11). Moving the road does no more (2.0 to 5.0), because it slides them too. Any new fit
+  should steady the search first.
 
 ## What is in
 
@@ -264,10 +266,11 @@ surveyed road. It is off by default. They are kept out of this repository becaus
 to others.
 
 The centre of the road is the FIA map's, scaled to the official lap length. At Baku, Singapore and Las Vegas it isn't
-scaled, because the photos put the map's own size within 0.15% of the ground. On Singapore's approach to T1 the centre is
-the photo's, up to 4.5 m from the map's. White lines were found on public aerial photos unrolled along it. At Barcelona
-the finder lands 0.46 m (left) and 0.63 m (right) RMS from the hand-checked edges. Shadows, pit roads and walls were
-patched by eye.
+scaled, because the photos put the map's own size within 0.15% of the ground. At Yas Marina and Mexico City the scaled
+map is 0.60 and 0.24% larger than OpenStreetMap's circuit, so it is taken down to that size (laps of 5,249 and 4,293 m).
+On Singapore's approach to T1 the centre is the photo's, up to 4.5 m from the map's. White lines were found on public
+aerial photos unrolled along it. At Barcelona the finder lands 0.46 m (left) and 0.63 m (right) RMS from the
+hand-checked edges. Shadows, pit roads and walls were patched by eye.
 
 | Circuit | Width: median, 5-95% [m] | From | Climb [m] | Steepest cross-slope |
 |---|---|---|---|---|
@@ -308,6 +311,49 @@ pit building) is bridged. The slopes lean into the corners at every circuit, as 
 published figure. **Las Vegas's heights are misplaced:** they were read 4 m to the side of the road's middle on average,
 and 8 m at worst, on an older fit of the map that came out 0.44% too large. The tests with slopes above used them. The
 season car has no slopes.
+
+### Where the roads sit
+
+A road's shape and width don't say where it lies under the timing feed's positions. The first placement was up to 6 m out,
+for three reasons: the fit of the FIA map to the cars' line stopped early (Monza was still 4.7 m short), nothing placed a
+road again after its photo was read, and the two maps above were too big. Three clues now place each road:
+
+- **The cars' line**, across the road all round the lap: the road's middle plus a fitted share of its racing path.
+- **The timing lines**, along the lap: when the feed has a car crossing the lines drawn on the FIA map, against when timing
+  has it there, once one delay per circuit is taken out.
+- **The pit lane**, across it: cars at the limiter against OpenStreetMap's pit lane, its circuit laid on the road by shape.
+
+Each clue counts by how well it agrees with the others over all circuits. Only positions and clock times go in, never
+the model's speeds. A road moves only when the answer is over 1 m and over twice its own error. Barcelona's was checked
+by hand and stays; it asks for 0.4 m.
+
+| Circuit | Moved [m] | Pit lane off [m] | Timing lines off [m] |
+|---|---|---|---|
+| Monza | 5.7 ± 0.6 | 0.7 → 0.2 | 7.4 → 2.5 |
+| Yas Marina | 5.2 ± 1.0 | 2.7 → 0.2 | 1.2 → 0.3 |
+| Miami | 3.7 ± 0.9 | 2.3 → 0.1 | 0.6 → 1.8 |
+| Austin | 3.5 ± 0.7 | 0.8 → 0.3 | 0.7 → 1.0 |
+| Interlagos | 3.1 ± 0.4 | 2.1 → 0.1 | 1.7 → 4.3 |
+| Suzuka | 2.5 ± 0.5 | 2.5 → 0.5 | 2.1 → 0.4 |
+| Mexico City | 2.1 ± 0.5 | 0.3 → 0.6 | 1.6 → 0.0 |
+| Melbourne | 1.8 ± 0.5 | | 1.1 → 2.1 |
+| Singapore | 1.7 ± 0.4 | | 1.3 → 0.5 |
+| Spa | 1.5 ± 0.5 | 0.5 → 0.1 | 0.5 → 0.6 |
+| Silverstone | 1.5 ± 0.5 | | 1.7 → 1.4 |
+| Sepang | 1.4 ± 0.6 | 1.5 → 0.2 | 3.7 → 2.9 |
+| Spielberg | 1.4 ± 0.5 | | |
+| Monaco | 1.0 ± 0.3 | | 2.6 → 1.9 |
+
+The other nine ask for 0.4 to 1.4 m, too little or too uncertain to act on, and stay where they are.
+
+**Checks.** The rubber on the aerial photos, which no clue uses, is darker under the cars' line after the move at all
+nine of these circuits that have one, and darker than after most moves of the same length in other directions. Each clue
+was also left out and predicted from the others: pit lanes go from 1.42 m off to 0.93. Timing lines hardly improve, from
+2.34 to 2.23, and they still disagree by 2.5 to 4.3 m at Interlagos, Sepang, Montreal and Monza. Why isn't known.
+
+**Still from the old places:** the season car and its races. The straight-mode zones, which every page uses, were read
+off the old placement too, and sit up to 13 m out along the lap at Yas Marina. At the three circuits tested that changes
+a lap by less than 1 ms and no speed by more than 0.6 km/h, so they were left.
 
 ### Three street circuits from satellite photos
 
