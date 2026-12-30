@@ -170,6 +170,7 @@ enough).
 | Part | Source |
 |---|---|
 | Lap length, wing-opening lines, zone ends | The FIA's circuit map for each race. Only the numbers are kept here, in `core/circuits_2026.toml` |
+| Overtake's Detection and Activation Lines, the most energy a lap may recover | The FIA's circuit map and power unit information for each race, in the same file. Spielberg's are in `core/rules_2026.toml` |
 | Road width, 16 circuits | [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database) |
 | Road width, one figure all round | Published: Baku 13 m, Lusail 12 m, [Madring](https://www.madring.com/en/circuit) 12 m. Measured on photos: Miami 11.9 m, Monaco 9.5 m from kerb to kerb. **Assumed: Singapore and Las Vegas 12 m** |
 | Corner positions at Madring and Sepang | The FIA map; no other source has them |
@@ -177,6 +178,37 @@ enough).
 
 Zones are measured from the corner before, so they don't depend on where a session's laps start. Barcelona and Spielberg
 keep their own zones. Laps on wet tyres don't count as green.
+
+## A page for each race
+
+Besides Barcelona and Spielberg, 16 races pass the data checks and build a full page. Their pace, timing, fuel,
+acceleration and drag hold up (Monaco has no straight-mode zones, so no drag). **Their car doesn't.** Each page still fits
+its own grip and downforce to that one race, on the road laid around the timing feed's line. No page gets both inside the
+[published ranges](barcelona-road.md#published-ranges-for-grip-and-downforce) of about 1.45 to 2.0 and 3.2 to 4.3 m², and
+three get no downforce at all. The car carries into the page's lap sim, team grip and time per kilogram of fuel.
+
+[The season car](season-car.md) has a grip of 1.72 everywhere. Over the 13 of these circuits with a measured width it
+misses corner speeds by 9.1 km/h on average, where the pages' own cars miss by 13.2, even though those are fitted to the
+race they are scored on and it never saw one. So the pages should use it before they go up.
+
+| Race | Page's grip | Page's downforce [m²] | Page's miss [km/h] | Season car's downforce [m²] | Season car's miss [km/h] |
+|---|---|---|---|---|---|
+| Melbourne | 2.54 | 0.1 | 16.2 | 3.2 | 7.7 |
+| Shanghai | 3.13 | 0.6 | 8.6 | 3.4 | 9.1 |
+| Suzuka | 2.07 | 2.4 | 11.6 | 3.3 | 10.9 |
+| Miami | 1.47 | 5.1 | 8.9 | 3.3 | 6.7 |
+| Montreal | 1.67 | 0.0 | 18.5 | 3.4 | 7.9 |
+| Monaco | 1.40 | 3.6 | 12.8 | 3.2 | 7.0 |
+| Silverstone | 2.34 | 0.7 | 18.6 | 3.1 | 11.9 |
+| Zandvoort | 2.63 | 0.9 | 13.5 | 3.5 | 16.2 |
+| Madring | 1.85 | 0.0 | 29.7 | 3.0 | 7.9 |
+| Baku (guessed width) | 2.00 | 0.0 | 15.1 | 3.3 | 17.7 |
+| Singapore (guessed width) | 1.57 | 2.6 | 10.0 | 3.3 | 11.5 |
+| Austin | 2.07 | 2.1 | 7.1 | 3.5 | 7.5 |
+| Mexico City | 1.62 | 0.8 | 7.3 | 3.3 | 7.2 |
+| Las Vegas (guessed width) | 1.28 | 6.2 | 16.9 | 3.3 | 6.4 |
+| Lusail | 2.64 | 1.3 | 11.1 | 3.8 | 9.7 |
+| Yas Marina | 2.34 | 1.3 | 7.4 | 3.5 | 8.8 |
 
 ## Data checks
 

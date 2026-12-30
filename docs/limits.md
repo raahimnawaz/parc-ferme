@@ -124,8 +124,13 @@ above 250 km/h, consistent with the wings still closing from straight mode.
 In racing laps the brake channel is 0 or 100. The value 104, in the brake, the throttle or both, means the feed has no
 new reading. It marks 10% of all samples. Of those, 80% are at 0 km/h, mostly from the four retired cars. The rest include
 short gaps on about 130 of the 1,234 timed laps, where the speed only repeats the last reading. The pedals are treated
-as missing, and the race pages and corner speeds leave the repeated speeds out. S5's acceleration fit still reads them, so
-Car systems shows no acceleration, load or grip within 0.6 s of a gap.
+as missing, and the race pages, the corner speeds and S5's acceleration leave the repeated speeds out. Car systems shows
+no acceleration, load or grip within 0.6 s of a gap.
+
+**Some wrong speeds carry no mark.** The feed goes on repeating an old one, or drops by 60 to 120 km/h at full throttle
+for a few readings and jumps back. So S4's straights and S5's acceleration never run across a step that full power
+couldn't have made, even starting 0.3 s earlier, which is about one reading. S5 also shows nothing beyond 6.5 g of
+braking, or beyond full power or 2 g forwards. One such step is enough to put a car's whole drag range near zero.
 
 The brake flag marks pedal application. The S5 state estimator supplies the deceleration profile where needed,
 with bench checks at feed-like sampling rates.
@@ -344,14 +349,15 @@ windows. The battery balance constrains those windows using the rest of the lap.
 
 Such a lap can be fast for two reasons besides the car's own drag.
 
-**Overtake.** A car less than 1.0 s behind any other car at the Detection Line (Turn 13's apex) may
-use Overtake from the Activation Line (the entry to Turn 14) until it next reaches that line. It then
-has 350 kW up to 337 km/h, where the normal cap is down to 115 kW, and may recover 0.5 MJ more (FIA
-Section B, B7.2, and the FIA's Barcelona event document 31). The feed doesn't show who has it.
+**Overtake.** A car less than 1.0 s behind any other car at the Detection Line (Turn 13's apex at
+Barcelona) may use Overtake from the Activation Line (the entry to Turn 14) until it next reaches that
+line. It then has 350 kW up to 337 km/h, where the normal cap is down to 115 kW, and may recover 0.5 MJ
+more (FIA Section B, B7.2, and each race's power unit information). The feed doesn't show who has it.
 `models/overtake.py` measures the gap from the position feed, to about 0.1 s, and allows Overtake
-unless the gap is over 1.3 s. Against the timing loops this misses none of the 448 training-lap
-crossings under 1.0 s and lets in 239 of the other 2,028. Overtake is possible on at least part of 36%
-of training laps.
+unless the gap is over 1.3 s. Against Barcelona's timing loops this misses none of the 448 training-lap
+crossings under 1.0 s and lets in 239 of the other 2,028. Over 17 races it misses 38 of 9,728, at most
+1.3% at any of them, and lets in 3,796 of the other 29,795. Overtake is possible on at least part of 36%
+of Barcelona's training laps.
 
 **The tow.** At 330–345 km/h a car 1.0–1.6 s behind another shows about 7% less drag than on its own
 clear laps, and under 15% less on 95% of laps, which the 15% allowance covers. Less than 0.5 s behind,
@@ -366,16 +372,18 @@ they reach 56%.
 | Laps that may have Overtake | 166/300 | 1.13 m² |
 | Laps that may have Overtake and a strong tow (as fitted) | 299/300 | 1.24 m² |
 
-Only Barcelona's lines are in `core/rules_2026.toml`. At any other circuit every lap gets both
-allowances, which makes the intervals wider still.
+Every race of 2026 has its own lines, placed from its corners as the FIA's circuit map draws them.
+Moving them 50 m either way changes a race's typical interval by at most 0.04 m². Without them every
+lap gets both allowances, and the intervals come out 0.3 to 0.7 m² wider.
 
 ### Full-lap battery balance
 
 The ledger covers the timing line to the timing line. At each segment the store gains
 85% of harvested shaft work or spends deployed shaft work (unit discharge efficiency).
-Charge stays within the configured 4 MJ window and recovered energy within 9.0 MJ per lap: 8.5 MJ,
-plus the 0.5 MJ that Overtake may add, allowed on every lap (FIA Art. C5.2.9 and C5.2.10, Section B
-B7.2.1). The independent-lap control has free start and end charges on every lap. The linked fit has
+Charge stays within the configured 4 MJ window and recovered energy within the race's own limit, plus
+the 0.5 MJ that Overtake may add, allowed on every lap (FIA Art. C5.2.9 and C5.2.10, Section B B7.2.1,
+and each race's power unit information). The limit is 8.5 MJ at most circuits, 8.0 MJ at Melbourne,
+Montreal, Spielberg, Silverstone, Interlagos, Las Vegas and Lusail, and 7.0 MJ at Monza. The independent-lap control has free start and end charges on every lap. The linked fit has
 free endpoints only at the ends of a consecutive sequence. Inside it, the end charge of
 one lap is the start charge of the next. The recovery budget resets at every timing line.
 
