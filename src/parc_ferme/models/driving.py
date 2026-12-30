@@ -9,7 +9,7 @@ and the slope are accounted for, as the median of many laps in every 50 m. It is
 model recovers enough to pay for it.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -106,17 +106,18 @@ def battery_map(samples, reference, wings, car, train):
     return (np.arange(n) + 0.5) / n, share.clip(0, 1)
 
 
-def measure(session, laps, surveyed=()) -> Driving:
+def measure(session, laps, surveyed=(), car: Car | None = None) -> Driving:
     """How the field drives these `laps` of a session, placed on the road with its `surveyed` parts
-    (`core.road.PARTS`), whose slopes and dips the battery's power is worked out on."""
+    (`core.road.PARTS`), whose slopes and dips the battery's power is worked out on. `car` gives the drag and the
+    weight it is worked out with, by default the field's in a race. A lap driven this way needs the same ones."""
     from ..sim.model import circuit_model
 
     if session.meta["circuit_key"] == SPIELBERG:
         raise ValueError("Spielberg's battery use stays unread until S9's next test there has run")
     model, wx = circuit_model(session, None, laps, surveyed=surveyed), session.weather
     reference, line = model.reference, model.line
-    car = Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG,
-              rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
+    car = replace(car or Car(fuel_kg=grip.FUEL_AVG_KG, **DRAG),
+                  rho=air_density(wx.pressure.median(), wx.air_temperature.median(), wx.humidity.median()))
     samples = placed_samples(session.car_data, session.location, laps, reference, max_location_gap_s=MAX_GAP_S)
     at, _ = Registration.identity().project(line, reference.x, reference.y, lap=True)
     wings = np.interp(at, line.s, model.zones.astype(float), period=line.length) > 0.5

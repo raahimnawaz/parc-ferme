@@ -20,7 +20,7 @@ from scipy.interpolate import RectBivariateSpline
 from scipy.optimize import minimize
 from scipy.special import logsumexp
 
-from ..core.car import Car
+from ..core.car import Car, G
 from .grip import sim_corner_minima
 
 GRIPS = np.exp(np.linspace(np.log(1.3), np.log(2.6), 29))  # cars the lap sim is run for
@@ -60,6 +60,17 @@ class SeasonCar:
             return replace(car, mu=self.grip, cla_corner=self.downforce)
         here = self.circuits.loc[circuit]
         return replace(car, mu=float(here.grip), cla_corner=float(here.downforce))
+
+
+def grip_used(v, kg, area, rho):
+    """The tyre grip a corner takes at speed `v` [m/s], times its radius [m]: sideways force over the tyres' load, with
+    a downforce `area` [m^2]. At the same corner the radius drops out, so two speeds compare the grip they use."""
+    return kg * v ** 2 / (kg * G + 0.5 * rho * area * v ** 2)
+
+
+def speed_using(used, kg, area, rho):
+    """The speed [m/s] that uses this much grip (`grip_used`)."""
+    return np.sqrt(used * kg * G / (kg - 0.5 * rho * area * used))
 
 
 def corner_table(line, zones, car: Car, windows, driven=None) -> np.ndarray:

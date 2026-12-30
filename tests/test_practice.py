@@ -91,3 +91,23 @@ def test_a_weekend_without_long_runs_is_refused(monkeypatch):
     monkeypatch.setattr(practice, "Session", {1: session([(44, 1, [80.0] * 3)])}.__getitem__)
     with pytest.raises(ValueError, match="no long runs"):
         practice.weekend((1,))
+
+
+def test_a_push_lap_is_close_to_the_drivers_own_best():
+    slow_car = [100.0, 84.0, 99.0, 84.9, 98.0, 86.0, 97.0]
+    table = practice.push_laps(session([(44, 1, [96.0, 80.0, 95.0, 80.9, 94.0, 82.0, 93.0]), (11, 1, slow_car)]))
+    assert green(table) == {(44, 2), (44, 4), (11, 2), (11, 4)}
+
+
+@pytest.mark.parametrize("lost", ["stuck", "silent"])
+def test_a_push_lap_the_feed_lost_doesnt_count(lost):
+    sets = [(d, 1, [96.0, 80.0, 95.0, 80.5, 94.0]) for d in (44, 11, 16)]
+    assert (44, 4) not in green(practice.push_laps(session(sets, **{lost: [(44, 4)]})))
+
+
+def test_a_weekends_push_laps_are_read_as_one_session(monkeypatch):
+    held = {1: session([(44, 1, [96.0, 80.0, 95.0, 80.5])]), 2: session([(44, 1, [96.0, 79.0, 95.0, 88.0])])}
+    monkeypatch.setattr(practice, "Session", held.get)
+    pooled, table = practice.weekend((1, 2), practice.push_laps)
+    assert green(table) == {(44, 2), (44, 4), (44, 102)}
+    assert set(pooled.laps.lap_number) == {1, 2, 3, 4, 101, 102, 103, 104}

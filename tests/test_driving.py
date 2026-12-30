@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from parc_ferme.core import track as T
-from parc_ferme.core.car import Car, G
+from parc_ferme.core.car import Car, G, air_density
 from parc_ferme.models import grip
 from parc_ferme.models.driving import BIN_M, MIN_SAMPLES, Driving, battery_kw, battery_map, measure
 from parc_ferme.sim.drivetrain import Drivetrain, gear_at
@@ -99,6 +99,25 @@ def test_a_speed_the_feed_held_isnt_a_steady_one():
     samples = pd.concat([samples.assign(lost=False), *held], ignore_index=True)
     _, share = battery_map(samples, ring, np.zeros(len(ring.s), bool), CAR, TRAIN)
     assert share == pytest.approx(0.6, abs=0.02)
+
+
+def test_battery_use_is_worked_out_with_the_car_it_is_given(monkeypatch):
+    """The feed shows how fast a car gains speed. Against 0.2 m² more drag the same gain takes more battery."""
+    ring, samples = flat_out()
+    model = SimpleNamespace(reference=ring, line=ring, zones=np.zeros(len(ring.s), bool))
+    monkeypatch.setattr("parc_ferme.sim.model.circuit_model", lambda *_, **__: model)
+    monkeypatch.setattr("parc_ferme.models.driving.placed_samples", lambda *_, **__: samples)
+    foot = SimpleNamespace(exits=lambda *_: None, law=lambda _: DRIVING.pedal)
+    monkeypatch.setattr("parc_ferme.models.driving.pedal", foot)
+    weather = pd.DataFrame({"pressure": [1013.0], "air_temperature": [20.0], "humidity": [50.0]})
+    lap = pd.DataFrame({"driver_number": [1], "lap_number": [1]})
+    session = SimpleNamespace(meta={"circuit_key": 15, "date_start": "2026-06-14"}, weather=weather, laps=lap,
+                              car_data=None, location=None)
+    less, more = (measure(session, lap, car=replace(CAR, cda_corner=area)) for area in (1.1, 1.3))
+    slow = (less.at > 0.05) & (less.at < 0.45)
+    extra = 0.5 * air_density(1013.0, 20.0, 50.0) * 0.2 * 60.0 ** 3 / (TRAIN.gearbox * TRAIN.motor)
+    gained = (more.share - less.share)[slow] * CAR.mguk_w / extra
+    assert ((gained > 1.0) & (gained < 1.08)).all()  # the drag's own power, and a little lost to more wheel slip
 
 
 def test_the_battery_share_wraps_at_the_timing_line(road):
