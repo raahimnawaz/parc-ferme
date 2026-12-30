@@ -60,7 +60,8 @@ Kerbs, the differential, resistance to turning (yaw inertia), springs, dampers a
 between the discs, the engine and the battery, and engine modes and wear. No channel in the feed shows them.
 
 Kerbs are the next suspect. A metre of road past the white lines would be enough at 11 of the 12 corners where [the season
-car](season-car.md#what-was-checked) is furthest too slow. How much drivers use may show as rubber on aerial photos.
+car](season-car.md#what-was-checked) is furthest too slow, where a better line alone is enough at 4. How much drivers use
+may show as rubber on aerial photos.
 
 ## What real laps say so far
 

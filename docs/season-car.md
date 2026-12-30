@@ -95,26 +95,26 @@ used one of the eight draws, and the last two used three, so read those three as
 | Suspect | Check | Answer |
 |---|---|---|
 | The car's numbers | The best grip and downforce for each race, on the same lines | A small part. Over the 143 corners the miss goes from 8.8 to 7.6, and 11 of the 22 furthest corners stay at least 12 off |
-| The line search is stuck | Search from two more starting lines, and keep what is quicker by the model's own clock | No. That gains less than 0.05 s at 19 of 22 circuits. Montreal gains 0.14, Suzuka 0.07 and Sepang 0.06 |
+| The line search is stuck | Search from two more starting lines, then with [all of the line moving at once](line-search.md), and keep what is quicker by the model's own clock | Yes. More starting lines gain less than 0.05 s at 19 of 22 circuits, but they jam the same way. Moving the whole line at once gains 0.5 to 1.6 s at all 22, in practice and on the roads as corrected since |
 | Corners in a sequence | Compare corners with and without another one close by | No. They miss by 8.9 with one within 100 m, and by 8.1 with none within 250 m |
 | The feed's clocks | Match the speeds to the distance between positions | A little. [Speeds run about 0.09 s late](circuits.md#data-checks). Reading them 0.1 s earlier takes 2 to 3 km/h off the errors at turn-in and on the way out, adds 3 to 5 before braking, and changes no count |
 | Banking | Practice again, with the measured slopes on | Yes, at Zandvoort. T3 leans 18% and goes from 42 km/h too slow to right. [Other corners there get worse](circuits.md#known-errors). Of the 12 slowest-reading corners only two more have a measured slope: Montreal's T8 is flat and Austin's T4 leans out by 3% |
-| A slow choice of line | The line that takes one corner as fast as possible, at any cost to the lap | No. At the 12 corners where the car is at least 12 km/h too slow, the best line found is still 8 to 20 short |
+| A slow choice of line | The line that takes one corner as fast as possible, at any cost to the lap, searched for both ways | Partly. Of the 12 corners where the car is at least 12 km/h too slow, the best line gets within 3 km/h of the real speed, or past it, at 4 and within 3.1 at 2 more. At the other 6 it stays 7 to 18 short. The lap gets quicker too at 11 of the 12 |
 | Kerbs | The same, with a metre of road past each white line | Possible. That is enough road at 11 of the 12, all but Zandvoort's T3 |
 
-So where the car is much too slow, it is missing grip or road, not a better line. The rules allow a car that far over the
-white line, but how much of it drivers use is measured at one corner only: at [Barcelona's
-T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line and not past it.
+So part of the miss is the line search, not the car. At the 6 corners no line reaches, the car is missing grip or road. The
+rules allow a car a metre over the white line, but how much of that drivers use is measured at one corner only: at
+[Barcelona's T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line and not past it.
 
 | Furthest corners | Real lowest speed [km/h] | Error | With the best line for that corner | And a metre of kerb |
 |---|---|---|---|---|
-| Zandvoort T3 | 121 | −39 | −20 | −18 |
-| Silverstone T10 | 253 | −25 | −9 | +13 |
+| Zandvoort T3 | 121 | −39 | −18 | −16 |
+| Silverstone T10 | 253 | −25 | +14 | +16 |
 | Shanghai T16 | 147 | −21 | −12 | +11 |
-| Lusail T15 | 219 | −19 | −15 | +1 |
-| Suzuka T9 | 130 | −16 | −12 | 0 |
-| Monza T7 | 165 | −16 | −15 | +6 |
-| Melbourne T6 | 187 | −15 | −12 | +12 |
+| Lusail T15 | 219 | −19 | −7 | +13 |
+| Suzuka T9 | 130 | −16 | −7 | +1 |
+| Monza T7 | 165 | −16 | −9 | +9 |
+| Melbourne T6 | 187 | −15 | −11 | +12 |
 | Zandvoort T8 | 181 | +19 | | |
 | Suzuka T6 | 156 | +18 | | |
 | Spa T12 | 150 | +18 | | |
@@ -137,9 +137,8 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 1. Measure how far over the white lines drivers go, from the rubber on the aerial photos, at the corners in the table.
 2. Trace the ten corners where it is too fast.
 3. Find why the model gives steep banking too much, so the roads can have their slopes.
-4. Steady the line search, whose corner speeds [change by 2 to 6 km/h](circuits.md#known-errors) with where its control
-   points start.
-5. Then fit the car again on the [corrected road places](circuits.md#where-the-roads-sit), with Baku and Singapore in.
+4. Fit the car again, with [the line search that doesn't wobble](line-search.md), on the [corrected road
+   places](circuits.md#where-the-roads-sit), with Baku and Singapore in.
    Their widths [have been measured since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only
    readable around T1 to T3.
 

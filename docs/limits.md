@@ -85,12 +85,13 @@ missing effect with its size in lap time.
 
 **Evidence at Barcelona.** With each corner's window on the field's own apex, the fitted field car misses the nine
 fitted corners' minimum speeds by 8.7 km/h rms. That is one draw: the line search stops short of the fastest line, at
-a point its sweep order sets. Over eight orders the misfit ran from 7.6 to 8.8 km/h (mean 8.4 ± 0.5). The sim was
-too fast at Turn 1 on every draw (+11 ± 2 km/h) and too slow at Turn 14 (−20 ± 2 km/h) and at Turns 5 and 12 (−4 and
-−5 km/h, standard deviation at most 0.9), so those biases belong to the point mass and the track, not to one line.
-Turn 9 moved most with the line (+6 ± 4 km/h). On the minimum-curvature line, which no car shapes, the field car
-misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran 1.5% long), the same eight draws
-missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard deviation 4 to 10 km/h). A
+a point its sweep order sets ([a steadier one](line-search.md) isn't used here yet). Over eight orders the misfit ran
+from 7.6 to 8.8 km/h (mean 8.4 ± 0.5). The sim was too fast at Turn 1 on every draw (+11 ± 2 km/h) and too slow at Turn
+14 (−20 ± 2 km/h) and at Turns 5 and 12 (−4 and −5 km/h, standard deviation at most 0.9), so those biases belong to the
+point mass and the track, not to one line. Turn 9 moved most with the line (+6 ± 4 km/h). On the minimum-curvature line,
+which no car shapes, the field car misses by only 4.4 km/h. Before S1 measured distance along the smoothed path (it ran
+1.5% long), the same eight draws missed by 9.2 ± 0.8 km/h and Turns 3, 9 and 14 changed sign from draw to draw (standard
+deviation 4 to 10 km/h). A
 1e-5 change to the car doesn't move the line (README roadmap, S2). Straight-line braking plateaus at about 3.5 g
 above 250 km/h, consistent with the wings still closing from straight mode.
 

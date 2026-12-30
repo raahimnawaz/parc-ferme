@@ -27,12 +27,18 @@ class Pedal(NamedTuple):
 
 
 @njit(cache=True)
+def pressed_past_full(share, v, gain, asked, dt, pedal):
+    """`press` before the pedal is held at the floor, so it still says how much a smaller `share` would matter."""
+    fed = min(1.0, max(0.0, gain / GAINING, 1.0 - (asked - gain) / GAINING))
+    start = min(1.0, max(0.0, pedal.start + pedal.per_ms * v))
+    over = max(share - start, 0.0) * np.exp(-(1.0 - fed) * dt / SETTLE_S)
+    return min(share, start) + over + fed * pedal.per_s * dt
+
+
+@njit(cache=True)
 def press(share, v, gain, asked, dt, pedal):
     """Pedal `dt` seconds later, at speed v. A driver whose car gains speed (`gain` [m/s^2]), or gains all of what the
     pedal asks for (`asked`), adds pedal at the steady rate. One whose car a corner or the brakes hold back settles to
     the pedal that an exit from this speed starts with. In between it is some of each, so two lines that hardly differ
     give laps that hardly differ."""
-    fed = min(1.0, max(0.0, gain / GAINING, 1.0 - (asked - gain) / GAINING))
-    start = min(1.0, max(0.0, pedal.start + pedal.per_ms * v))
-    over = max(share - start, 0.0) * np.exp(-(1.0 - fed) * dt / SETTLE_S)
-    return min(1.0, min(share, start) + over + fed * pedal.per_s * dt)
+    return min(1.0, pressed_past_full(share, v, gain, asked, dt, pedal))

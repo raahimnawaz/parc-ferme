@@ -13,7 +13,8 @@ acceleration is limited. Where a corner leads onto a straight, the faster line g
 apex and an earlier, straighter exit. This optimises the offset directly against the QSS lap time, starting from the
 minimum-curvature line, so it can only match or improve on it. It moves one control at a time, so it can stay on the
 shape it starts from where another is quicker: 0.4-0.6 s at Barcelona's T14 (docs/barcelona-whole-model.md). Searching
-from a second line too, and joining the quicker pieces of both (`evened`), frees most of those corners.
+from a second line too, and joining the quicker pieces of both (`evened`), frees some of those corners. `whole_line`
+moves every control at once: its laps are 0.5-1.6 s quicker, and its corner speeds don't depend on where it starts.
 """
 
 from dataclasses import dataclass, replace
@@ -222,6 +223,15 @@ def best_pieces(cost, ref: Track, a: np.ndarray, b: np.ndarray) -> tuple[np.ndar
     return a, tried
 
 
+def start_threshold(ref: Track, car: Car, zones: np.ndarray, start: Track, driving=None) -> float:
+    """The speed below which the battery is used on the line a search starts from, which the search keeps. Measured
+    driving says itself where the battery is used."""
+    if driving is not None:
+        return VMAX
+    zones = np.interp(start.s / start.length, ref.s / ref.length, zones.astype(float), period=1.0)
+    return deploy_threshold(start, car, zones, rise=start.rise() if ref.dips else None)
+
+
 def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, margin: float = 0.3,
                   spacings_m=(80.0, 40.0, 20.0), corners=None, seed: int | None = None, driving=None,
                   settled: bool = False, evened: bool = False) -> LineResult:
@@ -239,11 +249,7 @@ def min_time_line(ref: Track, car: Car, zones: np.ndarray, car_width: float, mar
     starts = [f(ref, car_width, margin) for f in (smoothest_offsets if settled else min_curvature_offsets,
                                                   *[evenest_offsets] * evened)]
     start = line_from_offsets(ref, starts[0], f"{ref.name} min-curvature")
-    v_star = VMAX  # measured driving says itself where the battery is used
-    if driving is None:
-        v_star = deploy_threshold(start, car, np.interp(start.s / start.length, ref.s / ref.length,
-                                                        zones.astype(float), period=1.0),
-                                  rise=start.rise() if ref.dips else None)
+    v_star = start_threshold(ref, car, zones, start, driving)
     lap_time = OffsetLapTime(ref, car, zones, v_star, start=starts[0], driving=driving)
     t0, start_steering = lap_time.time_and_steering(starts[0])
     steer_w = STEERING_WEIGHT_S / start_steering

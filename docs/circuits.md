@@ -150,14 +150,15 @@ enough).
 - **How much of the kerbs drivers use isn't known.** The model stays 0.3 m inside the white lines, and has no kerbs or
   track limits. The feed can't show what drivers do, since it [puts every car on one line](#data-checks). A metre of road
   past the white lines would be enough at 11 of the 12 corners where [the season car](season-car.md#what-was-checked) is
-  furthest too slow.
+  furthest too slow. A better line is enough at 4 of them.
 - **Lap times aren't scored.** On the measured roads the model's race lap is 1.4 s slow (Lusail) to 9.4 s fast (Sepang).
   It doesn't have traffic, tyre saving or each race's energy limit. With each race's own measured driving, on the
   finished start's lines, the median lap goes from 4.1 s too fast to 1.6.
 - **The line depends on where its search starts.** The search moves one point at a time and stays near its start. The
   same car's laps from the two starts differ by 0.2 s at the median circuit and 1.6 s at Spielberg. From an even curve
   it finds a quicker line at [16 of the 37 fast corners](#result), and at [Barcelona's T14](barcelona-whole-model.md).
-  The season car's search joins the two, and two more starts gain it less than 0.05 s at 19 of the 22 circuits.
+  The season car's search joins the two. It still stops 0.5 to 1.6 s short of what [moving the
+  whole line at once](line-search.md) finds.
 - **Some corners are out of reach.** With Barcelona's tyre grip, 21 of the 179 corners ask for more than 6 m² of
   downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
   whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
@@ -168,10 +169,11 @@ enough).
   Las Vegas and Singapore out of its fit.
 - **Fourteen measured roads sat 1 to 6 m out of place** in these runs, Monza's the furthest. They [have been moved
   since](#where-the-roads-sit). The model got their shape right to about 0.1 m either way.
-- **The line search's corner speeds depend on where its control points start.** Slide them 6 to 16 m along Monza's, Yas
-  Marina's or Austin's road, with nothing else changed, and corner speeds change by 1.8 to 5.8 km/h typically, and by up
-  to 16 at one corner (Monza's T11). Moving the road does no more (2.0 to 5.0), because it slides them too. Any new fit
-  should steady the search first.
+- **The line search's corner speeds depend on where its control points start** in these runs. Slide them 6 to 16 m along
+  Monza's, Yas Marina's or Austin's road, with nothing else changed, and corner speeds change by 1.8 to 5.8 km/h
+  typically, and by up to 16 at one corner (Monza's T11). Moving the road does no more (2.0 to 5.0), because it slides
+  them too. [A steadier search](line-search.md) has been built since. It changes them by 0.1 to 0.7 typically, and nothing
+  on this page uses it yet.
 
 ## What is in
 
