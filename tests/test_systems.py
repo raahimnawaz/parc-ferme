@@ -82,13 +82,14 @@ def test_green_carry_and_views(inputs, bench_session):
 @pytest.mark.parametrize("lost_s,heat_known", [(1.5, True), (2.6, False)])
 def test_a_gap_in_the_speed_blanks_the_car_but_a_short_one_keeps_its_brake_heat(inputs, bench_session, lost_s,
                                                                                 heat_known):
-    """The heat needs only the speed lost across the gap. S5's acceleration runs on there, over the repeated speed."""
+    """The heat needs only the speed lost across the gap. S5 has no acceleration there."""
     model, field, _, track = inputs
     lap = channels.lap_grid(bench_session.car_data, bench_session.laps, track.length_m)["AAA", 2]
     car, accel = systems.team_car(field, ROW, 1.15, PHASES), np.full_like(lap["v"], -1.9)
     whole = systems.derive(lap, accel, 790., track, car)
     gone = abs(lap["t"]-lap["t"][whole["brake_kw"].argmax()]) < lost_s/2
-    cut = systems.derive(lap | {k: np.where(gone, np.nan, lap[k]) for k in channels.CHANNELS}, accel, 790., track, car)
+    cut = systems.derive(lap | {k: np.where(gone, np.nan, lap[k]) for k in channels.CHANNELS},
+                         np.where(gone, np.nan, accel), 790., track, car)
     away = abs(lap["t"][:, None]-lap["t"][gone]).min(axis=1)
     for k in ("ax", "ay", "load_lo", "load_hi", "grip_lo", "grip_hi", "ring_x", "ring_lo", "ring_hi"):
         lost = np.isnan(cut[k]) if cut[k].ndim == 1 else np.isnan(cut[k]).all(axis=1)
@@ -101,7 +102,7 @@ def test_a_gap_in_the_speed_blanks_the_car_but_a_short_one_keeps_its_brake_heat(
 
 
 def test_no_shown_acceleration_comes_from_a_repeated_speed(inputs, bench_session):
-    """The feed repeats its last row in a gap. S5 fits those speeds too, which bends its acceleration beside the gap."""
+    """The feed repeats its last row in a gap. A fit to those speeds would bend the acceleration beside the gap."""
     model, field, _, track = inputs
     number, start, duration = bench_session.laps.loc[1, ["driver_number", "date_start", "lap_time"]]
     whole = bench_session.car_data.query("driver_number == @number").sort_values("date", ignore_index=True)

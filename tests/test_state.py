@@ -1,8 +1,11 @@
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.integrate import trapezoid
 
 from parc_ferme.bench import state as bench
+from parc_ferme.core.car import Car
+from parc_ferme.debrief.state import accelerations
 from parc_ferme.models.state import estimate_fuel, fuel, gap_bridges, interval, smooth
 
 
@@ -101,3 +104,59 @@ def test_short_gap_curve_meets_both_flanks_and_integrates_to_measured_speed_chan
     curve = (1-q)**2*accel[i] + 2*q*(1-q)*c + q**2*accel[j]
     assert curve[[0, -1]] == pytest.approx(accel[[i, j]])
     assert trapezoid(curve, q)*(t[j]-t[i])*9.81*3.6 == pytest.approx(speed[j]-speed[i], abs=.001)
+
+
+def braking_and_away(hold=()):
+    """A car brakes from 300 to 100 km/h, then accelerates. The feed goes on repeating the last row over `hold`, writes
+    104 there after two of them, and its pedals come back one row before its speed."""
+    t = np.arange(48) / 4
+    speed = np.where(t < 3, 300., np.where(t < 4.5, 300 - (t - 3) * 400 / 3, 100 + (t - 4.5) * 16))
+    car = pd.DataFrame(dict(speed=np.rint(speed), rpm=9000 + 10 * np.arange(48), n_gear=5, throttle=100, brake=0))
+    car.loc[(t >= 3) & (t < 4.5), ["throttle", "brake"]] = [0, 100]
+    whole = car.copy()
+    for start, end in hold:
+        car.loc[start:end - 1] = car.loc[start - 1].to_numpy()
+        car.loc[start + 2:end - 1, ["throttle", "brake"]] = 104
+        car.loc[end, "speed"] = car.speed[start - 1]
+    return t, whole, car
+
+
+@pytest.mark.parametrize("hold", [(13, 16), (22, 25), (30, 40)])
+def test_no_acceleration_comes_from_a_speed_the_feed_repeated(hold):
+    """In a braking zone, on the way out, and for too long to draw a bridge across."""
+    t, whole, car = braking_and_away([hold])
+    everywhere, *_, truth = accelerations(t, whole, Car())
+    seen, v, clock, shown = accelerations(t, car, Car())
+    assert len(everywhere) == len(t) and len(seen) == len(t) - (hold[1] - hold[0]) - 1
+    fitted = np.isfinite(shown)
+    np.testing.assert_allclose(shown[fitted], np.interp(seen, everywhere, truth)[fitted], atol=.6)
+    assert np.isnan(np.interp(t[hold[0]:hold[1]], seen, shown)).all()
+    assert len(gap_bridges(clock, v, shown)) == (hold[1] - hold[0] < 5)
+
+
+def test_no_acceleration_is_fitted_or_drawn_across_a_false_speed():
+    """203 km/h for one reading or for three at a steady 300, as at Suzuka. Braking that hard is left alone."""
+    t, whole, _ = braking_and_away()
+    whole[["speed", "throttle", "brake"]] = 300, 100, 0
+    for wrong in (slice(20, 20), slice(20, 22)):
+        car = whole.copy()
+        car.loc[wrong, "speed"] = 203
+        seen, v, clock, accel = accelerations(t, car, Car())
+        assert np.nanmax(abs(accel)) < 1e-9 and np.isfinite(accel).sum() > 35
+        assert gap_bridges(clock, v, accel) == []
+    t, whole, _ = braking_and_away()
+    assert np.nanmin(accelerations(t, whole, Car())[-1]) < -3
+
+
+@pytest.mark.parametrize("held", [slice(13, 15), slice(24, 34)])
+def test_no_acceleration_is_beyond_the_car(held):
+    """The feed holds a speed with no mark, in a braking zone as at Barcelona's Turn 10 or away from a corner, then
+    jumps to the real one. The fit there would be 11 g of braking, or more than full power gives."""
+    t, whole, car = braking_and_away()
+    car.loc[held, "speed"] = car.speed[held.start - 1]
+    truth, shown = (accelerations(t, rows, Car())[-1] for rows in (whole, car))
+    beyond = np.nanargmax(abs(smooth(t, car.speed.to_numpy(float))[1] - truth))
+    assert np.isnan(shown[beyond])
+    assert np.nanmin(shown) > -6.5 and np.nanmax(shown) < 2
+    away = np.arange(len(t)) > held.stop + 4
+    np.testing.assert_allclose(shown[away], truth[away])

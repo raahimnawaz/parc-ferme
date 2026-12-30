@@ -6,9 +6,32 @@ import numpy as np
 import pandas as pd
 
 from ..bench import state as bench
+from ..core.car import G
+from ..models.energy import full_power, wrong_steps
 from ..models.state import MAX_BRIDGE_S, MAX_GAP_S, estimate_fuel, gap_bridges, interval, smooth
 from ..sim.lapsim import simulate
+from ..telemetry import lost_rows
 from .channels import distance_clock
+
+BRAKES_G, PULL_G = 6.5, 2.  # the hardest any car brakes, or pulls away on its rear tyres, with room to spare
+
+
+def accelerations(t, rows, car, duration=np.inf):
+    """The S5 fit to one lap's real speed readings: their times [s], their speeds [km/h], the clock used and the
+    accelerations [g]. An old reading the feed goes on repeating is left out; the pedals come back before the speed. The
+    clock jumps where the speed changed by more than the car can have managed, so nothing is fitted or drawn across. No
+    acceleration is given where it is beyond the car: a speed there came late."""
+    v, brake, lost = rows.speed.to_numpy(float), rows.brake.to_numpy(), lost_rows(rows)
+    reading = 1 + np.cumsum(np.r_[False, np.diff(v) != 0])
+    old = np.maximum.accumulate(np.where(lost, reading, 0)) == reading
+    use = ~old & (t >= 0) & (t <= duration)
+    t, v, brake = t[use], v[use], brake[use]
+    braked = (brake[:-1] != 0) | (brake[1:] != 0)
+    false = wrong_steps(t, v / 3.6, car) & ((np.diff(v) > 0) | ~braked)
+    clock = t + 2 * MAX_BRIDGE_S * np.r_[0, np.cumsum(false)]
+    accel = smooth(clock, v)[1]
+    most = np.minimum(PULL_G, full_power(car) / (car.mass * G * np.maximum(v / 3.6, 1.)))
+    return t, v, clock, np.where((accel > -BRAKES_G) & (accel < most), accel, np.nan)
 
 
 def held_speed_errors(t, v):
@@ -85,21 +108,19 @@ def study(car_data, laps, model, car, car_model):
                 estimated += 1
                 if lap.green:
                     green.append(burn[1])
-            inside = (t >= 0) & (t <= duration)
-            ti, v = t[inside], c.speed.to_numpy(float)[inside]
-            _, accel = smooth(ti, v)
+            ti, v, clock, accel = accelerations(t, c, car, duration)
             if np.any(np.isfinite(accel)):
                 # Missing values at the ends of each observed segment break the displayed line.
                 row["trace"] = dict(ms=np.rint(1000*ti).astype(int).tolist(),
                                     cg=[int(round(100*a)) if np.isfinite(a) else None for a in accel])
-                row["trace"]["bridges"] = gap_bridges(ti, v, accel)
+                row["trace"]["bridges"] = gap_bridges(clock, v, accel)
                 if (lap.green and np.max(np.diff(t)) <= MAX_BRIDGE_S and t[0] <= MAX_GAP_S
                         and t[-1] >= duration-MAX_GAP_S and np.isfinite(c.speed).all()):
                     dist, times = distance_clock(t, c.speed.to_numpy(float), duration)
                     if dist[-1] > 0:
                         fractions = [f for _, f in sorted(model.corner_fraction.items())]
                         row["corner_ms"] = np.rint(1000*np.interp(fractions, dist/dist[-1], times)).astype(int).tolist()
-                err, base = held_speed_errors(ti, v)
+                err, base = held_speed_errors(clock, v)
                 errors.extend(err)
                 baseline_errors.extend(base)
         drivers[code] = rows

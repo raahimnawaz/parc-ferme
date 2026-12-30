@@ -15,7 +15,7 @@ from .channels import integers as _pack
 
 SCALE = {"load": 100, "grip": 1000, "heat": 1000, "g": 100}
 MODES = ("fastest", "typical")
-REPEAT_REACH_S = .6  # S5 also fits the speeds the feed repeats in a gap, which bends its acceleration this far past it
+GAP_REACH_S = .6  # S5's acceleration isn't shown this close to a gap in the speed, where few readings hold it
 
 
 @dataclass(frozen=True)
@@ -93,11 +93,13 @@ def motion(lap, accel_g, mass, course, car, *, simulated=False):
 def derive(lap, accel_g, mass, course, car):
     x, inner, outer = loads.ring(lap["v"], course.in_zone, mass, car.rho, car.mu, car.aero, car.crr, course.grade)
     t, gone = lap["t"], np.isnan(lap["v"])
-    bent = (abs(t[:, None] - t[gone]) < REPEAT_REACH_S).any(axis=1)
-    seen = np.where(bent, np.nan, accel_g)
+    near = (abs(t[:, None] - t[gone]) < GAP_REACH_S).any(axis=1)
+    seen = np.where(near, np.nan, accel_g)
+    # beside a short gap the brake work needs only the speeds either side, elsewhere S5 must support it
+    across = np.where(near & np.isfinite(channels.bridged(t, lap["v"])), 0., accel_g)
     return {**motion(lap, seen, mass, course, car), "ay": (lap["v"]/3.6)**2*course.kappa/G,
             "ring_x": x, "ring_lo": inner, "ring_hi": outer,
-            **braking(lap, accel_g, mass, course, car)}
+            **braking(lap, across, mass, course, car)}
 
 
 def apexes(v_kph, corners, course):
