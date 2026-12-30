@@ -162,8 +162,14 @@ enough).
   downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
   whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
 - **Five roads had one width almost all the way round** in these runs: Baku, Las Vegas, Lusail, Monaco and Singapore.
-  Monaco's kerbs have been measured since, on a quarter of the lap. At Baku's T15 the car is 26 km/h too fast, the most
-  of any corner on the measured roads. The season car leaves Baku, Las Vegas and Singapore out of its fit.
+  Monaco's kerbs have been measured since, on a quarter of the lap, and Baku, Singapore and part of Las Vegas [from
+  satellite photos](#three-street-circuits-from-satellite-photos). At Baku's T15 the car is 26 km/h too fast, the most of
+  any corner on the measured roads. The road there was taken as 13 m wide, and it is about 9. The season car leaves Baku,
+  Las Vegas and Singapore out of its fit.
+- **Six measured roads sit 2 to 6 m off the timing feed's line**: Monza's the furthest, then Austin's, Yas Marina's,
+  Miami's, Interlagos's and Melbourne's. The model still gets their shape right to about 0.1 m. But moving Monza's road to
+  where the cars' line fits it best changes the season car's corner speeds by 2.8 km/h typically, when a new search order
+  alone changes them by 0.6. At Yas Marina it is 6.0 against 3.4, and at Austin 2.1 against 1.5. Why hasn't been traced.
 
 ## What is in
 
@@ -172,7 +178,7 @@ enough).
 | Lap length, wing-opening lines, zone ends | The FIA's circuit map for each race. Only the numbers are kept here, in `core/circuits_2026.toml` |
 | Overtake's Detection and Activation Lines, the most energy a lap may recover | The FIA's circuit map and power unit information for each race, in the same file. Spielberg's are in `core/rules_2026.toml` |
 | Road width, 16 circuits | [TUMFTM racetrack database](https://github.com/TUMFTM/racetrack-database) |
-| Road width, one figure all round | Published: Baku 13 m, Lusail 12 m, [Madring](https://www.madring.com/en/circuit) 12 m. Measured on photos: Miami 11.9 m, Monaco 9.5 m from kerb to kerb. **Assumed: Singapore and Las Vegas 12 m** |
+| Road width, one figure all round | Published: Las Vegas 13 m ([the FIA's list of licensed circuits](https://www.fia.com/sites/default/files/circuits_fia20260331_0.pdf)), Lusail 12 m, [Madring](https://www.madring.com/en/circuit) 12 m. The median of what photos show: Baku 11.2 m, Miami 11.9 m, Monaco 9.5 m from kerb to kerb, Singapore 13.8 m |
 | Corner positions at Madring and Sepang | The FIA map; no other source has them |
 | Tyre compounds, lowest running pressures, camber limits | Pirelli's sheet for each race, published by the FIA: `core/tyres_2026.csv` |
 
@@ -202,13 +208,17 @@ race they are scored on and it never saw one. So the pages should use it before 
 | Silverstone | 2.34 | 0.7 | 18.6 | 3.1 | 11.9 |
 | Zandvoort | 2.63 | 0.9 | 13.5 | 3.5 | 16.2 |
 | Madring | 1.85 | 0.0 | 29.7 | 3.0 | 7.9 |
-| Baku (guessed width) | 2.00 | 0.0 | 15.1 | 3.3 | 17.7 |
-| Singapore (guessed width) | 1.57 | 2.6 | 10.0 | 3.3 | 11.5 |
+| Baku* | 2.12 | 0.0 | 13.9 | 3.3 | 17.7 |
+| Singapore* | 1.65 | 1.4 | 12.8 | 3.3 | 11.5 |
 | Austin | 2.07 | 2.1 | 7.1 | 3.5 | 7.5 |
 | Mexico City | 1.62 | 0.8 | 7.3 | 3.3 | 7.2 |
-| Las Vegas (guessed width) | 1.28 | 6.2 | 16.9 | 3.3 | 6.4 |
+| Las Vegas* | 1.22 | 5.8 | 18.2 | 3.3 | 6.4 |
 | Lusail | 2.64 | 1.3 | 11.1 | 3.8 | 9.7 |
 | Yas Marina | 2.34 | 1.3 | 7.4 | 3.5 | 8.8 |
+
+\* Their pages now use one measured or published width, laid evenly around the timing feed's line. With the guessed ones
+they missed by 15.1, 10.0 and 16.9 km/h, so Baku's got closer and the other two further off. The season car's figures are
+from its one scoring, on the guessed widths.
 
 ## Data checks
 
@@ -253,9 +263,11 @@ One file per circuit in the data folder (`roads/road_<circuit key>.csv`), which 
 surveyed road. It is off by default. They are kept out of this repository because the photos and maps behind them belong
 to others.
 
-The centre of the road is the FIA map's, scaled to the official lap length. White lines were found on public aerial
-photos unrolled along it. At Barcelona the finder lands 0.46 m (left) and 0.63 m (right) RMS from the hand-checked
-edges. Shadows, pit roads and walls were patched by eye.
+The centre of the road is the FIA map's, scaled to the official lap length. At Baku, Singapore and Las Vegas it isn't
+scaled, because the photos put the map's own size within 0.15% of the ground. On Singapore's approach to T1 the centre is
+the photo's, up to 4.5 m from the map's. White lines were found on public aerial photos unrolled along it. At Barcelona
+the finder lands 0.46 m (left) and 0.63 m (right) RMS from the hand-checked edges. Shadows, pit roads and walls were
+patched by eye.
 
 | Circuit | Width: median, 5-95% [m] | From | Climb [m] | Steepest cross-slope |
 |---|---|---|---|---|
@@ -266,7 +278,7 @@ edges. Shadows, pit roads and walls were patched by eye.
 | Miami | 12.0, 9.8-15.2 | Photo | 4 | 4% |
 | Montreal | 9.5, 8.8-13.1 | Database | 5 | 3% |
 | Monaco | 9.3, 8.4-10.6 | Kerbs on 792 m of photo. The runs above had 9.5 all round | 42 | 9% |
-| Las Vegas | 12 | Assumed | 17 | 5% |
+| Las Vegas | 13.0, 13.0-15.1 | Satellite photos on 11% of the lap, the FIA's 13 m elsewhere | 17 | 5% |
 | Madring | 12.0, 11.4-16.9 | The circuit's own table | | 24% |
 | Monza | 9.6, 8.5-12.0 | Photo | | |
 | Interlagos | 12.9, 9.4-16.4 | Photo | | |
@@ -278,8 +290,8 @@ edges. Shadows, pit roads and walls were patched by eye.
 | Sepang | 15.0, 14.3-16.1 | Database | | |
 | Mexico City | 12.0, 11.3-14.5 | Database | | |
 | Yas Marina | 13.2, 10.8-15.1 | Database, 14% on the old layout | | |
-| Baku | 13, and 7.6 from T8 to T11 | Published ([RaceFans](https://www.racefans.net/?p=311744), [Tilke](https://tilke.de/portfolio/baku-f1-city-circuit/)) | | |
-| Singapore | 12 | Assumed | | |
+| Baku | 11.2, 8.2-20.2 | Satellite photos, 61% of the lap. 7.6 from T8 to T11 is published ([Tilke](https://tilke.de/portfolio/baku-f1-city-circuit/)) | | |
+| Singapore | 13.8, 9.5-16.8 | Satellite photos, 50% of the lap | | |
 | Lusail | 12 | [Published](https://www.motogp.com/en/calendar/2024/test/qatar-motogp-official-test/cdf63a66-46f9-4af5-bf3f-27a8ef674ea9) | | |
 
 **The width database reads narrow.** At the nine circuits with both, it is 0.1 to 1.2 m narrower than the white lines on
@@ -293,7 +305,43 @@ the [United States](https://www.usgs.gov/3d-elevation-program),
 [Canada](https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995) and
 [France](https://geoservices.ign.fr/), taken every 4 m along the lap. 17% of Monaco (the tunnel) and of Las Vegas (the
 pit building) is bridged. The slopes lean into the corners at every circuit, as they should. Madring's banking is its
-published figure.
+published figure. **Las Vegas's heights are misplaced:** they were read 4 m to the side of the road's middle on average,
+and 8 m at worst, on an older fit of the map that came out 0.44% too large. The tests with slopes above used them. The
+season car has no slopes.
+
+### Three street circuits from satellite photos
+
+No drawing or press figure was found that gives the race road's width along the lap at Baku, Singapore or Las Vegas. The
+FIA's list of licensed circuits has one "reference width" for each: 9, 9 and 13 m. At 15 circuits whose width along the
+lap is known here, that figure is typically 1.3 m from the median.
+
+So both edges were read by eye on dated satellite photos (Esri's World Imagery archive), always as a pair on the same day.
+The edge is the painted race line where one shows, else the race barrier's inner face, else the edge of the tarmac or the
+street's kerb. Only the numbers are kept. The photos stay with Esri.
+
+| | Baku | Singapore | Las Vegas |
+|---|---|---|---|
+| Photos | October and March 2025, 2023 and 2021 | May 2025, August 2022, February 2018 | September 2025 |
+| Lap with both edges read | 61% | 50% | 11%, from after the last corner to just before T4 |
+| Corners read at the corner itself | 9 of 20, and T9 and T10 are published | 8 of 19 | T1 to T3, of 17 |
+| The rest | Filled in between, and the published 7.6 m past the old town | Filled in between | The FIA's 13 m |
+| Average width [m] | 12.2 | 13.5 | 13.9 where read |
+| Second reading on another photo: average, typical difference [m] | +0.7, 1.0 | +0.2, 0.7 | -0.1, 0.3 |
+
+- **How good the readings are.** In 12 stretches of Melbourne picked at random, 35 readings made before the measured road
+  was opened were 0.25 m narrow on average and 0.7 m off typically, with 34 within 1 m. A flat 12 m is 1.7 m off there.
+- **How good the filled parts are.** Hidden and filled in the same way, the corners of ten measured circuits come out 0.7 m
+  off typically, with 92% within 1 m. Interlagos is the worst, at 1.2 m.
+- **Baku's streets were rebuilt between 2023 and 2025**, so only the 2025 photos count wherever the road changed. After T12
+  it is about 8 m wide. The avenue after T16 is 20 m.
+- **Baku may still read 1 to 2 m wide at some corners.** Going from one side of the road to the other, the cars leave
+  4.0 m of it unused, not counting the avenue. At ten measured circuits they leave 2.4 m on average (-0.3 to 3.4), and at
+  Singapore 2.9. Between T4 and T6 at Baku no photo shows both race edges.
+- **Las Vegas needs a photo from race week.** Its build starts in September, and the closest photo, from 12 September 2025,
+  shows race paint or walls on both sides only from after the last corner to just before T4. Past that only the everyday
+  kerbs show, and the race road is narrower than those.
+- **The new roads fit the cars better.** The cars' own line, which wasn't used to read the widths, is over a white line on
+  0, 7 and 2% of the lap at Baku, Singapore and Las Vegas. On the guessed roads it was 1, 10 and 4%.
 
 ## The test
 
@@ -363,4 +411,4 @@ and past Suzuka's T9, where the track crosses itself, the road's edges were read
 - Laps with car damage, which still count as green.
 - One shared record of the car on each lap, which every model reads.
 - The synthetic S9 test at every circuit.
-- Heights at the 13 circuits without them, and white lines at Baku, Las Vegas and Singapore.
+- Heights at the 13 circuits without them, Las Vegas's heights again, and its race road past T4.

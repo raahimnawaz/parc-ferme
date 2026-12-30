@@ -27,7 +27,7 @@ zones = [
 length_m = 6003
 recharge_mj = 8.5
 overtake = [[16, 98], [17, -21]]
-width_m = 13.0     # press reports before the first race. 7.6 m past the old town, T8 to T11
+width_m = 11.2     # median on satellite photos, most from October 2025, 61% of the lap read; 7.6 (T8 to T11) to 22 m
 zones = [
     {after = 19, before = 1, opens_m = 68, kph = 293, closes_m = 19},
     {after = 2, before = 3, opens_m = 112, kph = 198, closes_m = 50},
@@ -57,7 +57,7 @@ zones = [
 length_m = 6201
 recharge_mj = 8.0
 overtake = [[16, 29], [16, 69]]
-width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
+width_m = 13.0     # the FIA's list of licensed circuits; satellite photos give 10 to 16 m from the last corner to T4
 zones = [
     {after = 4, before = 5, opens_m = 54, kph = 250, closes_m = 39},
     {after = 12, before = 14, opens_m = 145, kph = 214, closes_m = 82},
@@ -200,7 +200,7 @@ zones = [
 length_m = 4927
 recharge_mj = 8.5
 overtake = [[17, -47], [17, 55]]
-width_m = 12.0     # assumed: the FIA's minimum for a new circuit. No published figure found
+width_m = 13.8     # median on satellite photos of 2018 to 2025, half the lap read; 7.1 to 18.6 m
 zones = [
     {after = 19, before = 1, opens_m = 53, kph = 230, closes_m = 17},
     {after = 5, before = 7, opens_m = 92, kph = 193, closes_m = 78},

@@ -137,7 +137,8 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 1. Measure how far over the white lines drivers go, from the rubber on the aerial photos, at the corners in the table.
 2. Trace the ten corners where it is too fast.
 3. Find why the model gives steep banking too much, so the roads can have their slopes.
-4. Measure the roads at Baku, Las Vegas and Singapore, and add them to the fit.
+4. Add Baku and Singapore to the fit. Their roads [have been measured
+   since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only readable around T1 to T3.
 
 ## The car
 
@@ -151,11 +152,12 @@ T14](barcelona-whole-model.md#t14-the-search-gets-stuck) they run up to the line
 | Line | Searched for this car from two starts, the smoothest line and the most evenly curved one. The quicker pieces of both are joined and searched once more | |
 
 **Circuits.** The fit reads 19. Spielberg is left out, because its battery use stays unread until S9's next test there.
-Baku, Las Vegas and Singapore are left out because the width of their road is a guess: one press figure or an assumed 12
+Baku, Las Vegas and Singapore are left out because the width of their road was a guess: one press figure or an assumed 12
 m. A wrong width changes every corner speed the model gives, so the guess would end up in the car. They get the shared
-grip and the typical downforce, and are driven and reported beside the rest. Yas Marina's T5 and T9 are left out too:
-they were rebuilt after its width was measured. The counts below are over 18, because Barcelona's race was used to build
-the model.
+grip and the typical downforce, and are driven and reported beside the rest. Baku's and Singapore's widths have been
+measured since, and part of Las Vegas's, but the car hasn't been fitted or scored again. Yas Marina's T5 and T9 are left
+out too: they were rebuilt after its width was measured. The counts below are over 18, because Barcelona's race was used
+to build the model.
 
 **Practice laps.** Only long runs count: green laps without the first and last of each set of tyres, at least four in a
 row, within 7% of that session's typical long-run lap, and followed by the position feed and the telemetry from start to

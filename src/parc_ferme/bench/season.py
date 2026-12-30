@@ -68,8 +68,10 @@ PRACTICE = {"Melbourne": (11227, 11228, 11229), "Shanghai": (11240,), "Suzuka": 
             "Interlagos": (11405, 11406, 11407), "Las Vegas": (11413, 11414, 11415), "Lusail": (11421, 11422, 11423),
             "Yas Marina": (11429, 11430, 11431)}
 RACES = {name: SESSIONS[name][0] if name in SESSIONS else RACE for name in PRACTICE}
-# A road whose width is a guess can't shape the car or count for a rule. At three circuits it is a guess all the way
-# round, an assumption or a press figure: they get the grip and typical downforce of the others, and are only reported.
+# A road whose width is a guess can't shape the car or count for a rule. When the car was fitted, three circuits had one
+# guess all the way round, an assumption or a press figure: they get the grip and typical downforce of the others, and
+# are only reported. Their widths have been read from satellite photos since, Las Vegas's only at T1 to T3
+# (docs/circuits.md), and the car hasn't been fitted again.
 # The width database has two of Yas Marina's corners the way they were before they were rebuilt, so those are left out.
 GUESSED_ROADS = ("Baku", "Las Vegas", "Singapore")
 GUESSED_CORNERS = {"Yas Marina": (5, 9)}
