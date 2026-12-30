@@ -138,9 +138,8 @@ rules allow a car a metre over the white line, but how much of that drivers use 
 2. Trace the ten corners where it is too fast.
 3. Find why the model gives steep banking too much, so the roads can have their slopes.
 4. Fit the car again, with [the line search that doesn't wobble](line-search.md), on the [corrected road
-   places](circuits.md#where-the-roads-sit), with Baku and Singapore in.
-   Their widths [have been measured since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only
-   readable around T1 to T3.
+   places](circuits.md#where-the-roads-sit), with Baku and Singapore in. Their widths [have been measured
+   since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only readable around T1 to T3.
 
 ## The car
 

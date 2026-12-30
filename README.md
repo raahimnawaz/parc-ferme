@@ -25,7 +25,7 @@ a [season car](docs/season-car.md), fitted to practice at 19 circuits, has been 
 | | Model | Status | Where it stands |
 |---|---|---|---|
 | S1 | Track | Built | 2026 layout from the timing feed (1,035 green laps at Barcelona), with elevation and surveyed widths where they match, and distance measured along the smoothed path |
-| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [11.5 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car |
+| S2 | 2026 car, lap sim and racing line | Built | FIA 2026 rules, quasi-steady point mass at 0.3 ms per lap, minimum-time line search in [11.5 s, was 18.2 s](docs/racing-line-benchmark.md) that holds its line under a 1e-5 change to the car. A [steadier search](docs/line-search.md), 0.5–1.6 s a lap quicker, is built and off by default |
 | S3 | Effective grip | Built | Slow- and fast-corner grip per team, to 0.5–2.0 and 0.5–2.5 points, including the uncertainty in the field car's downforce. Splitting tyre grip from downforce needs more circuits (only Audi stands out) |
 | | Race pace | Built | Per car and sector, with tyres, fuel and traffic taken out; intervals hold the truth 93–95% of the time on the bench |
 | S4 | Energy, battery and drag | Not resolved at one circuit | The median 95% interval on a car's drag area is 1.08 m² wide, because battery use trades off against drag. The field's is [0.98 m²](docs/straight-mode-drag.md), and teams that share an engine differ by [up to 0.05](docs/team-drag.md) |
@@ -33,7 +33,7 @@ a [season car](docs/season-car.md), fitted to practice at 19 circuits, has been 
 | S6 | Tyres and whole-stint forecast | Stopped with known errors | Tested at two circuits with mixed results (below). Its 95% intervals held 12 of 13 real Barcelona stints. The separate experimental pooled fit covers early stops; with a tyre-age term that can flatten once it holds all 7 timed early slowdowns at Barcelona, but its intervals are calibrated on straight-line wear. Barcelona stint reports measure entry, minimum speed and exit |
 | S7 | Brakes | Barcelona braking windows published | Work at the wheels and a friction range per sampled window, across a lap or stint. The brake load index is S18 |
 | S8, S9 | Envelope and energy-optimal lap | In progress | g-g-v envelope and energy-optimal lap. The first paired tests are in and none meets its test yet; see the [roadmap](#roadmap) |
-| S10 | Every circuit | In progress | The track builds at all 23 races, and 18 pass every gating data check. Barcelona's car, unchanged, [passes at none of the other 22](docs/circuits.md) on today's road and at 1 on their measured roads, or 2 with a better start for the line search |
+| S10 | Every circuit | In progress | The track builds at all 23 races, and 18 pass every gating data check. Barcelona's car, unchanged, [passes at none of the other 22](docs/circuits.md) on today's road and at 1 on their measured roads, or 2 with a better start for the line search. Since those runs Baku and Singapore have measured road widths, and 14 roads that sat 1–6 m out of place [have been moved](docs/circuits.md#where-the-roads-sit). Each race has the FIA's own energy limit and Overtake lines |
 | S12 | Season car | In progress | One car for the whole field, fitted to practice at 19 circuits. It [passes at 9 of 18 races](docs/season-car.md), and at 6 of 18 when its fit has never seen the circuit. A car per team comes later |
 | S11, S13, S14, S19a | A rough race forecast, weather, tyre temperature, qualifying | Planned | [Roadmap](#roadmap) |
 | S15 | Detailed lap model (MPCC) | In progress | MPCC corners at Barcelona; see the [roadmap](#roadmap) |
@@ -65,7 +65,8 @@ downforce: corners over 160 km/h ask for up to 3.9 m² there, and Barcelona's ra
 by 8.7 km/h on average, against 14.7 for Barcelona's car on the same 18 races. It passes at 9 of them, and Barcelona's
 car at one. At a circuit its fit has never seen, which is the real test, it misses by 10.5 km/h and passes at 6 of 18.
 Much of what is left is one bad corner per circuit: without it, 15 of the 18 would pass
-([the season car](docs/season-car.md)).
+([the season car](docs/season-car.md)). Part of it is the line and not the car: at 4 of the 12 corners where it is
+furthest too slow, a [steadier line search](docs/line-search.md) finds a line that is fast enough.
 
 **Drag.** With the wings open the field's drag area is 0.98 m² if the engine makes 400 kW. It is read at the moments
 when a car's battery is switched off or at the FIA's limit, where its power is known, and 20 circuits together give
@@ -131,13 +132,14 @@ overshoot. The bench stays as it is and the page carries the note. Corner phases
 
 **Lap sim.** The fitted field car misses corner minimum speeds by 8.7 km/h rms, over the nine corners whose windows
 sit on the field's own apex. The line search stops short of the fastest line, at a point its sweep order sets, so the
-line and everything fitted on it is one draw. Over eight sweep orders the misfit ran from 7.6 to 8.8 km/h (mean 8.4)
-and the field car's ClA from 1.7 to 2.4 m². On every draw the sim is too fast at Turn 1 (+11 ± 2 km/h) and too slow
-at Turn 14 (−20 ± 2 km/h) and at Turns 5 and 12 (−4 and −5 km/h, standard deviation at most 0.9). Turn 9 moves most
-with the line (+6 ± 4 km/h, and +11 on the first draw); the other four stay within about 5 km/h. Until S1 measured
-distance along the smoothed path, the track's distance ran 1.5% long on these laps and 4.9% on the backtest's training
-laps; over the same eight draws the misfit was 9.2 ± 0.8 km/h, ClA 2.5–3.8 m², and Turns 3, 9 and 14 changed sign with
-the line. A 1e-5 change to the car doesn't move the line (S2 in the roadmap). S8 and S15 go after the misfit.
+line and everything fitted on it is one draw. ([A steadier search](docs/line-search.md) isn't used here yet.) Over
+eight sweep orders the misfit ran from 7.6 to 8.8 km/h (mean 8.4) and the field car's ClA from 1.7 to 2.4 m². On every
+draw the sim is too fast at Turn 1 (+11 ± 2 km/h) and too slow at Turn 14 (−20 ± 2 km/h) and at Turns 5 and 12 (−4 and
+−5 km/h, standard deviation at most 0.9). Turn 9 moves most with the line (+6 ± 4 km/h, and +11 on the first draw);
+the other four stay within about 5 km/h. Until S1 measured distance along the smoothed path, the track's distance ran
+1.5% long on these laps and 4.9% on the backtest's training laps; over the same eight draws the misfit was 9.2 ± 0.8
+km/h, ClA 2.5–3.8 m², and Turns 3, 9 and 14 changed sign with the line. A 1e-5 change to the car doesn't move the line
+(S2 in the roadmap). S8 and S15 go after the misfit.
 
 [What the lap model leaves out](docs/missing-effects.md) lists every effect known to be missing, with its size in lap
 time. The detail is in [the Barcelona analysis](docs/barcelona-analysis.md), [limits and identifiability](docs/limits.md),
@@ -185,7 +187,7 @@ Models and roadmap steps share one numbering, S1 to S21, in build order.
 
 | | Step | What it does | It counts when |
 |---|---|---|---|
-| S2 | Reproducible racing line, **done** | A 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. The MGU-K added its full 350 kW in one step below the deploy threshold v*, so lap time jumped whenever a speed sample crossed it. Deployment now ends where the speed crosses v*, and v* is placed exactly, so lap time moves smoothly with the car (0.1–0.4 ms for a 1e-5 change). The field-car fit also depended on where it started, with two basins on the training laps. It now scans a fixed grid and refines the best car, so its answer depends only on the line and the targets. The search still stops short of the fastest line, at a point its sweep order sets. At 1e-4 a few of its accept decisions flip and the line moves: up to 3.0 m, with 95% of it within 0.4 m, for the field car fitted then (19,808 decisions), and up to 0.76 m, 95% within 0.15 m, for the page's field car once S1 measured distance along the smoothed path. So a seed draws the order, and line-dependent numbers are given over draws. Tried and dropped, measured before that S1 change: fading deployment over v* ± 1 m/s (took the grip bench out of calibration; ± 0.1 m/s left the line moving 0.5 m); searching on until no step helps (0.17 s faster at Barcelona for 6.7 times the time); the best of several draws (moved 1.8 m at 1e-4); a gradient polish (moved 0.3 m at 1e-5); refitting the car on each new line until it settles (seven rounds moved ClA between 2.5 and 3.6 m²) | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated. Met: 0.0 m at Barcelona and on the test rectangle, before and after the S1 change, and the bench passes with the field car's error carried in |
+| S2 | Reproducible racing line, **done** | A 1e-5 change in grip moved the Barcelona line 3.2 m and the lap 170 ms. The MGU-K added its full 350 kW in one step below the deploy threshold v*, so lap time jumped whenever a speed sample crossed it. Deployment now ends where the speed crosses v*, and v* is placed exactly, so lap time moves smoothly with the car (0.1–0.4 ms for a 1e-5 change). The field-car fit also depended on where it started, with two basins on the training laps. It now scans a fixed grid and refines the best car, so its answer depends only on the line and the targets. The search still stops short of the fastest line, at a point its sweep order sets. At 1e-4 a few of its accept decisions flip and the line moves: up to 3.0 m, with 95% of it within 0.4 m, for the field car fitted then (19,808 decisions), and up to 0.76 m, 95% within 0.15 m, for the page's field car once S1 measured distance along the smoothed path. So a seed draws the order, and line-dependent numbers are given over draws. Tried and dropped, measured before that S1 change: fading deployment over v* ± 1 m/s (took the grip bench out of calibration; ± 0.1 m/s left the line moving 0.5 m); searching on until no step helps (0.17 s faster at Barcelona for 6.7 times the time); the best of several draws (moved 1.8 m at 1e-4); a gradient polish (moved 0.3 m at 1e-5); refitting the car on each new line until it settles (seven rounds moved ClA between 2.5 and 3.6 m²). Built on 30 December, off by default: a [second search](docs/line-search.md) that moves the whole line at once. At 22 circuits its laps are 0.5–1.6 s quicker, and starting it elsewhere changes corner speeds by 0.1–0.7 km/h typically | The same car gives the same line, within 1 cm, after a 1e-5 change to the car, and the grip bench stays calibrated. Met: 0.0 m at Barcelona and on the test rectangle, before and after the S1 change, and the bench passes with the field car's error carried in |
 | S6 | Tyres, **stopped with known errors** | Since 17 December pace alone and the experimental pooled fit let tyre age change slope once, at the break (4–12 laps) that best fits the laps before the stop. On Barcelona's 7 timed early stints the median miss fell from +1.76 to +0.45 s for pace alone and from +1.52 to +0.25 s pooled, and both forecasts' intervals held all 7 (6 before). At Spielberg the first stops from lap 17 came closer under both, but the pooled fit's later stops got worse and it chose the shortest break at every stop. Phases helped on 13 of 21 paired Barcelona stints and 22 of 29 at Spielberg ([backtest and traces](docs/s6-whole-stint.md#early-stops-and-the-corner-phase-comparison)) | Intervals cover real held-out stints, then it joins the page. Partly met: at Barcelona the intervals held 19 of 21 slowdowns for each forecast and 12 of 13 for S6's own; at Spielberg 25–28 of 29 for pace alone and the two pooled fits but 19 of 27 for S6's own, which misses most first stops from lap 17. Known error: the intervals are calibrated on straight-line wear, so at early stops they are sized for the wrong errors. Stopped there on 17 December, with the notes on the page |
 | S8 | [g-g-v envelope, paired test](docs/barcelona-paired-draws.md#corner-speed-fit) | Two-track car with Pacejka tyres and load transfer in place of the point mass | It matches the point mass exactly with load transfer off, and lowers the corner misfit against the point mass on the same lines, over several line-search draws (point mass: 8.4 ± 0.5 km/h over eight draws) |
 | S9 | [Energy-optimal lap](docs/barcelona-optimal-energy.md), **next** | Battery charge as a state in the lap solve (CasADi/IPOPT), built. Drag is then fitted jointly with one energy price per lap, assuming teams deploy near-optimally. The energy-optimal lap is 0.62 s faster than the speed-gated rule (0.65 s on a 12 m grid; re-run 29 December). The drag fit picks one of 8 values 0.15 m² apart. On bench cars that deploy optimally it misses by up to 0.225 m², with engine power and air load known or hidden. On bench cars with a speed-gated strategy it reads drag high, by 0.375–0.525 m² in 20 of 30 trials with them known (within 0.075 m² for every case before S1), and by up to 0.525 m² with them hidden ([recovery benchmark](docs/barcelona-optimal-energy.md#recovery-benchmark)) | Drag is recovered on bench cars with hidden strategies. Not met on the S1 track |
@@ -320,7 +322,9 @@ time the Car systems tab opens.
 `parc-ferme publish` pushes the site to the `gh-pages`
 branch, which GitHub Pages serves. It refuses if the code or any page isn't built from a commit. Rebuilding after
 each session isn't automated yet. The code has the wing zones of every 2026 circuit, so pages also build for other
-races whose data pass the gating checks. Only Barcelona's and Austria's are published so far.
+races whose data pass the gating checks. Only Barcelona's and Austria's are published so far. The other 16 that build wait
+for a better car: fitted to one race each, theirs come out [outside the published
+ranges](docs/circuits.md#a-page-for-each-race).
 
 ## Quick start
 

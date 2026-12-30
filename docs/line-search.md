@@ -82,8 +82,9 @@ the race is 2.0 s.
 | Monaco | 0.119 s | T6, 96 ms, of which 84 is the charge for hidden curvature. The laps themselves are within 0.024 |
 
 At the first four, the slower run comes out of that corner with its pedal 4 to 8 points of 100 lower, and stays that far
-behind until it is flat out. The model's driver adds pedal at a fixed rate, so a start a moment late is never made up. Two lines that differ
-by 6 cm can end up like that. More rounds don't free them. Corner speeds hardly notice, which is why the first rule holds.
+behind until it is flat out. The model's driver adds pedal at a fixed rate, so a start a moment late is never made up.
+Two lines that differ by 6 cm can end up like that. More rounds don't free them. Corner speeds hardly notice, which is
+why the first rule holds.
 
 Yas Marina's T5 moves most of the three circuits it was tuned on, by 1.4 km/h. Anywhere from 95 to 98 km/h there gives the
 same lap to within 2 ms, so no search can pin it closer.

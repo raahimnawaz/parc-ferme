@@ -157,8 +157,8 @@ enough).
 - **The line depends on where its search starts.** The search moves one point at a time and stays near its start. The
   same car's laps from the two starts differ by 0.2 s at the median circuit and 1.6 s at Spielberg. From an even curve
   it finds a quicker line at [16 of the 37 fast corners](#result), and at [Barcelona's T14](barcelona-whole-model.md).
-  The season car's search joins the two. It still stops 0.5 to 1.6 s short of what [moving the
-  whole line at once](line-search.md) finds.
+  The season car's search joins the two. It still stops 0.5 to 1.6 s short of what [moving the whole line at
+  once](line-search.md) finds.
 - **Some corners are out of reach.** With Barcelona's tyre grip, 21 of the 179 corners ask for more than 6 m² of
   downforce, 18 of them hairpins, chicanes or other slow corners. With the finished start 16 do. One is Zandvoort's T3,
   whose 18% banking these roads leave out, and one is Montreal's T8. The other 14 haven't been traced.
@@ -455,7 +455,7 @@ and past Suzuka's T9, where the track crosses itself, the road's edges were read
 - **Find why the model gives steep banking too much.** Slopes stay off until they help at circuits the car hasn't seen.
 - **Switch the roads on.** They are off by default, because Barcelona's car doesn't fit them. The season car does.
 - **A car for each team**, as a difference from the season car.
-- The FIA's energy limits for each race, engine-part use and penalties.
+- Engine-part use and penalties for each race, from the FIA's documents.
 - Laps with car damage, which still count as green.
 - One shared record of the car on each lap, which every model reads.
 - The synthetic S9 test at every circuit.
