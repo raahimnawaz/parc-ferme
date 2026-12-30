@@ -3,9 +3,11 @@
 Everything known to change a lap that the published numbers don't yet account for, with its size in lap time.
 
 Each size is how much the model's Barcelona race lap changes when the effect is switched on and nothing else is
-refitted. The lap is S3's fitted field car with 35 kg of fuel, spending the battery energy it harvests: 78.1 s, with the wings opening at the FIA's lines. The
-fastest real race lap was 80.1 s and the median green lap 83.7 s. Plus is slower. A refit of grip and drag would take
-up part of each size, so they rank the effects but don't add up to the model's error.
+refitted. The lap is driven by S3's field car, fitted to the training laps only, with 35 kg of fuel, spending the
+battery energy it harvests: 78.1 s, with the wings opening at the FIA's lines. (The live page's car is fitted to every
+green lap, and does 77.1 s.) The fastest real race lap was 80.1 s and the median green lap 83.7 s. Plus is slower. A
+refit of grip and drag would take up part of each size, so they rank the effects but don't add up to the model's
+error.
 
 ## Built, off by default
 
