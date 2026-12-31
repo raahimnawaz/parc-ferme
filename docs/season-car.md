@@ -4,7 +4,9 @@ One car for the whole field, for every circuit of 2026. It is fitted to practice
 same everywhere, and each circuit has its own downforce, since teams change wings. It is then tested on the races, which
 the fit never reads. It is the middle of the field, not any team's car.
 
-It is the first step of S12. The car each team gets comes later, as a difference from this one.
+It is the first step of S12. [Every driver's own car](car-profiles.md) has come since, as a difference from a middle car
+fitted again on qualifying laps, with each circuit's own drag and the corrected roads. This page stays as the record of the
+first one, which is the one the races have tested.
 
 ## Result
 
@@ -137,9 +139,9 @@ rules allow a car a metre over the white line, but how much of that drivers use 
 1. Measure how far over the white lines drivers go, from the rubber on the aerial photos, at the corners in the table.
 2. Trace the ten corners where it is too fast.
 3. Find why the model gives steep banking too much, so the roads can have their slopes.
-4. Fit the car again, with [the line search that doesn't wobble](line-search.md), on the [corrected road
-   places](circuits.md#where-the-roads-sit), with Baku and Singapore in. Their widths [have been measured
-   since](circuits.md#three-street-circuits-from-satellite-photos). Las Vegas's was only readable around T1 to T3.
+4. Test [the car fitted since](car-profiles.md#1-the-middle-car-at-its-limit) on a race that hasn't been read. It has the
+   [steadier line search](line-search.md), the [corrected road places](circuits.md#where-the-roads-sit), and Baku and
+   Singapore in the fit.
 
 ## The car
 

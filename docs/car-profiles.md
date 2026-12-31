@@ -4,7 +4,18 @@
 own, as a difference from it, and tests it on that driver's own qualifying laps: Hamilton's profile against Hamilton's
 laps, Verstappen's against Verstappen's.
 
-It has two parts, and each has its rules written before it ran:
+**At circuits it has never seen, a driver's own profile is closer to their qualifying laps than the middle car.** At
+corners it is closer at all 20 circuits and for 21 of 22 drivers. The miss in a driver's gap to the field goes from 3.8 to
+2.6 km/h at corners, and from 0.88 to 0.38 s in lap time.
+
+**It says why a car is quicker, not by how much it will be quicker next time.** For lap time alone, the driver's usual gap
+is as good a guess: the profile is closer at 9 of 20 circuits.
+
+![Every driver's grip, downforce and drag against the middle of the field](car-profiles.png)
+
+Every driver is in [car-profiles.csv](car-profiles.csv).
+
+The page has two parts, and each has its rules written before it ran:
 
 1. The middle car, fitted again at its limit, on qualifying laps instead of long runs.
 2. A profile for each driver: tyre grip, downforce and drag against that middle car.
@@ -46,6 +57,37 @@ these checks only decide how the car is used:
 
 It hasn't been scored on races. The races of 2026 were read when the season car was scored, so they can't test this one.
 Its first real test is a 2027 race.
+
+### What came out
+
+| Rule | Needed | Result | So |
+|---|---|---|---|
+| 1. The old line search is closer | 15 of 20 | 10 | The new one stays |
+| 2. A car fitted to long runs is closer on long runs | 15 of 21 | 9 | Race pace is this car with 90% of its grip |
+
+It ran twice on 30 December 2026. The first run used fewer push laps at the six sprint weekends. Both runs give the same
+answers, and these are the second's.
+
+**The car.** Tyre grip is 1.92 (80% range 1.87 to 1.98), inside the
+[published](barcelona-road.md#published-ranges-for-grip-and-downforce) 1.45 to 2.0. The typical downforce is 3.23 m². By
+circuit it runs from 2.9 m² at Baku to 3.7 at Lusail. Nine circuits read under the published 3.2: Baku, Sepang, Singapore,
+Melbourne, Madring, Monaco, Interlagos, Silverstone and Barcelona.
+
+**The share of that grip drivers use** is 90% on long runs, from 85% at Barcelona and Sepang to 94% at Singapore. On the
+push laps before qualifying it is 98%.
+
+How far it is from the middle driver's lowest corner speeds, averaged over the circuits:
+
+| On | What the car has seen of that circuit | Average miss [km/h] |
+|---|---|---|
+| Qualifying laps | That qualifying | 8.4 |
+| | What ran before it | 8.5 |
+| | Nothing | 9.8 |
+| Long runs, with 90% of its grip | Nothing | 9.1 |
+
+Zandvoort is the worst, at 22. Its turn 3 is banked, the model's road is flat, and the car goes through at 80 km/h where
+the middle driver does 128. [Banking makes the model worse elsewhere](circuits.md#known-errors), so it stays off until the
+reason is found.
 
 ## 2. A profile for each car
 
@@ -145,3 +187,79 @@ What follows from each:
 
 The comparison in absolute speeds is reported beside them, with no rule: each driver's own car, driven round the circuit by
 the lap model, against that driver's own best lap.
+
+### What came out
+
+Run once, on 30 December 2026, after the rules had been committed. It read 27 sessions of qualifying and sprint
+qualifying, and 26 of them count.
+
+| | Rule | Needed | Result |
+|---|---|---|---|
+| 1 | Every car needs its own profile | 15 of 20 circuits, 16 of 22 drivers | **20 and 21** |
+| 2 | It is that driver's | 16 of 22 drivers, both | **22 and 18** |
+| 3 | The car model knows more than a usual gap | 15 of 20 circuits, each | (a) at corners **15**, (b) in lap time **9, a miss** |
+| 4 | It is better than copying practice | 15 of 20 circuits | **16** |
+| 5 | Its ranges are honest | 70 to 90% | **74%, 72% and 87%** |
+
+So every driver gets a profile. 3b failed as it had on practice, so a profile isn't used to say which circuits suit a
+car's lap time.
+
+How far each version is from the drivers' real gaps to the field, averaged over the 20 circuits:
+
+| | Corners [km/h] | Straights [km/h] | Lap [s] |
+|---|---|---|---|
+| Middle car | 3.8 | 4.4 | 0.88 |
+| Team's car | 3.1 | 3.7 | 0.52 |
+| Usual gap | 2.8 | 3.6 | 0.40 |
+| **Profile** | **2.6** | **3.7** | **0.38** |
+| Profile with practice | 2.5 | 3.5 | 0.37 |
+| Copying practice | 2.5 | 3.2 | 0.45 |
+
+- **Rule 3a only just holds.** 15 is the least that counts. On straights the profile is closer than the usual gap at 7 of
+  20.
+- **Once practice has run**, the profile with practice added is the best guess for lap time. For speeds, copying
+  practice is closer, at 13 of 20 circuits in corners and 14 of 20 on straights.
+- **A real forecast** can only use earlier circuits. At the 17 circuits with at least three before them it misses lap time
+  by 0.41 s, where the usual gap misses by 0.40 and the profile from the whole season by 0.38.
+
+**Two drivers.** Hamilton's car gains in the corners and gives some back on the straights. Verstappen's gains a little of
+each. The ranges are 80%.
+
+| | Hamilton | Verstappen |
+|---|---|---|
+| Tyre grip | +2.9% (2.1 to 3.8) | +1.4% (0.6 to 2.3) |
+| Downforce in corners | −1.7% (−3.9 to 0.4) | +2.1% (−0.1 to 4.3) |
+| Drag | +0.041 m² (0.015 to 0.066) | −0.056 m² (−0.081 to −0.031) |
+| Miss at corners, middle car and own | 4.2 and 2.2 km/h | 2.8 and 2.3 km/h |
+| Miss in lap time, middle car and own | 0.84 and 0.25 s | 0.87 and 0.27 s |
+
+For Verstappen, Red Bull's car without the driver's part is closer at corners, at 2.1 km/h. The same goes for Hadjar, and
+for Gasly and Bortoleto the two are level. Bearman is the one driver the middle car fits better, by 0.1 km/h.
+
+**In absolute speeds, most of the miss is the lap model's.** Driven round each circuit in their own car, against their
+own best lap:
+
+| | Middle car | Own car | Own car closer |
+|---|---|---|---|
+| Corners [km/h] | 10.1 | 9.4 | 20 of 20 circuits, 20 of 22 drivers |
+| Straights [km/h] | 7.8 | 7.3 | 20 of 20 circuits, 14 of 22 drivers |
+| Lap [s] | 2.4 | 1.9 | 20 of 20 circuits, 11 of 22 drivers |
+
+The model's lap is 1.7 s too quick on average, twice the gap between a typical driver and the middle of the field. So a
+quicker car moves the quick drivers further off, and lap time improves for only half of them. What the model gets wrong at
+a corner it mostly gets wrong for everybody: with that taken out, corners miss by 3.9 km/h.
+
+### Known errors
+
+- **Drag isn't only drag.** Aston Martin's cars read 0.17 m² more than the middle, and 0.10 when measured directly. The rest
+  could be engine power or battery use, which a profile counts as drag. On qualifying the profiles agree with the direct
+  measurement as well as they did on practice, and still don't among teams that share an engine.
+- **The ranges are a little narrow** at corners and on straights, where they hold 74% and 72% of the real gaps, not 80.
+- **This tests gaps, not speeds.** The level at every corner comes from the tested session itself, for every version alike.
+- **One season.** The usual gap and the profile both read circuits after the tested one. Only the forecast doesn't.
+
+### Next
+
+1. Take down what the lap model gets wrong for every driver, which is now the largest part of the miss: kerbs and banking.
+2. Test the profiles at race pace, with 90% of their grip, on a race that hasn't been read.
+3. Tell engine power from drag.

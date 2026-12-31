@@ -105,7 +105,10 @@ whole line moving at once, on the same saved races and cars:
 
 - **That the drivers take these lines.** On Barcelona's old road, an earlier fully searched line [matched the drivers'
   corner speeds worse](barcelona-energy-split.md#6-a-global-line-search): the car fitted on it missed by 11.7 km/h, against
-  8.0 to 9.1. Whether that holds on the measured roads is for the season car's next fit to say, by rules written first.
+  8.0 to 9.1. On the measured roads the two searches come out level. [A car fitted on
+  each](car-profiles.md#1-the-middle-car-at-its-limit) is closer to the drivers' qualifying speeds at 10 of 20 circuits,
+  and the average misses are 8.4 km/h on these lines and 8.5 on the old ones.
 - **What the season car would score.** Corners move by 3 to 11 km/h typically against the old lines. Those under 90 km/h
-  get 1 slower on average and those over 200 get 3 faster. The season car errs the other way in both, but it hasn't been
-  fitted or scored on these lines.
+  get 1 slower on average and those over 200 get 3 faster. The season car errs the other way in both. It has been [fitted
+  on these lines](car-profiles.md#1-the-middle-car-at-its-limit) since, on qualifying laps, and hasn't been scored on a
+  race.
