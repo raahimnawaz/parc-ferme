@@ -260,6 +260,8 @@ a corner it mostly gets wrong for everybody: with that taken out, corners miss b
 
 ### Next
 
-1. Take down what the lap model gets wrong for every driver, which is now the largest part of the miss: kerbs and banking.
+1. Find why the lap model [comes out of corners too fast](season-car.md#where-it-still-goes-wrong), which is where its laps
+   gain most of their time. Kerbs and banking, which it leaves out, are for the corners where it is too slow. On the same
+   car both would make its laps quicker still.
 2. Test the profiles at race pace, with 90% of their grip, on a race that hasn't been read.
 3. Tell engine power from drag.
