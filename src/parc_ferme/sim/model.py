@@ -36,6 +36,23 @@ class CircuitModel:
         return {} if self.driving is None else self.driving.on(self.line, self.reference, car)
 
 
+@dataclass
+class BorrowedModel(CircuitModel):
+    """A model whose line was `searched` on other laps, and is driven the way it was there."""
+    searched: CircuitModel = None
+
+    def driven(self, car: Car) -> dict:
+        return self.searched.driven(car)
+
+
+def borrowed(shape: CircuitModel, searched: CircuitModel) -> BorrowedModel:
+    """A session's own `shape`, so distances stay its own, with the line of a model `searched` on other laps. Two
+    sessions' reference tracks start a few metres apart."""
+    stats = {k: v for k, v in searched.stats.items() if k != "speed_integrated_lap_m"}
+    return BorrowedModel(shape.reference, searched.line, searched.min_curvature, searched.corner_s,
+                         shape.corner_fraction, searched.zones, shape.stats | stats, searched=searched)
+
+
 def _on_line(line: T.Track, ref: T.Track, mask_ref: np.ndarray) -> np.ndarray:
     return np.interp(line.s / line.length, ref.s / ref.length, mask_ref.astype(float), period=1.0) > 0.5
 

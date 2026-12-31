@@ -53,7 +53,8 @@ def study(car_data, laps, model, car, car_model):
     mass = next(row for row in car_model["params"] if row["sym"] == "m")
     slope = mass["effect_s"] / (.01*mass["value"])
     def lap_time(load):
-        return simulate(model.line, replace(car, fuel_kg=load), model.zones).lap_time
+        loaded = replace(car, fuel_kg=load)
+        return simulate(model.line, loaded, model.zones, **model.driven(loaded)).lap_time
 
     effect = bench.mass_effect(lap_time, slope, audit["fuel_scale"])
     # Check the local mass response independently at light, mid-race and heavy loads.

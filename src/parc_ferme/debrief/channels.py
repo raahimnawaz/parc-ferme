@@ -189,32 +189,44 @@ def zone_spans(mask: np.ndarray, frac: np.ndarray) -> list[list[float]]:
     return [[float(frac[i]), float(frac[ends[ends >= i][0] if (ends >= i).any() else ends[0]])] for i in starts]
 
 
-def team_sims(model, teams: list[dict], field_car: Car, length_m: float, dx: float = DX_M) -> dict:
-    """Each team's car in the lap sim, the field car with the team's grip and downforce, placed on the distance
-    axis by position as the real cars are, so the corners line up."""
+def _plain(car: Car) -> dict:
+    """The default lap needs nothing more than the car."""
+    return {}
+
+
+def car_sims(model, cars: dict[str, Car], length_m: float, dx: float = DX_M, driven=_plain) -> dict:
+    """Each car in the lap sim, placed on the distance axis by position as the real cars are, so the corners line up.
+    `driven(car)` is what `simulate` needs to drive the line the way it was searched."""
     xg = grid(length_m, dx)
     ref = model.reference
     out = {}
-    for r in teams:
-        car = replace(field_car, mu=field_car.mu * np.exp(r["mech_pct"] / 100),
-                      cla_corner=field_car.cla_corner * np.exp(r["downforce_pct"] / 100))
-        lap = simulate(model.line, car, model.zones)
+    for name, car in cars.items():
+        lap = simulate(model.line, car, model.zones, **driven(car))
         tr = lap.trace
         _, j = nearest(np.c_[ref.x, ref.y], np.c_[tr.x, tr.y])
         f = np.unwrap(ref.s[j[:, 0]] * 2 * np.pi / ref.length) / (2 * np.pi)
-        f -= np.floor(f[0])
-        x = np.clip(f, 0.0, 1.0) * length_m
+        f -= np.round(f[0])  # the line starts just before or just after the start line
+        x = np.r_[f - 1, f, f + 1] * length_m
         o = np.argsort(x, kind="stable")
 
-        def on_grid(col, x=x[o], tr=tr.iloc[o]):
-            return np.interp(xg, x, tr[col].to_numpy(float))
+        def on_grid(col, at=xg, lap_adds=0.0, x=x[o], o=o, tr=tr):
+            y = tr[col].to_numpy(float)
+            return np.interp(at, x, np.r_[y - lap_adds, y, y + lap_adds][o])
 
-        ch = {"t": on_grid("t"), "v": on_grid("v_kph"), "thr": on_grid("throttle"), "brk": on_grid("brake"),
-              "sm": on_grid("straight_mode"), "dep": on_grid("deploy_kw"), "reg": on_grid("regen_kw"),
-              "soc": 100 * on_grid("soc_mj")}
-        out[r["team"]] = {"time": lap.lap_time, "mu": car.mu, "cla": car.cla_corner, "deploy_mj": lap.deploy_mj,
-                          "harvest_mj": lap.harvest_mj, "ch": _pack(ch)}
+        begin = on_grid("t", 0.0, lap.lap_time)
+        ch = {"t": on_grid("t", lap_adds=lap.lap_time) - begin, "v": on_grid("v_kph"), "thr": on_grid("throttle"),
+              "brk": on_grid("brake"), "sm": on_grid("straight_mode"), "dep": on_grid("deploy_kw"),
+              "reg": on_grid("regen_kw"), "soc": 100 * on_grid("soc_mj")}
+        out[name] = {"time": lap.lap_time, "mu": car.mu, "cla": car.cla_corner, "deploy_mj": lap.deploy_mj,
+                     "harvest_mj": lap.harvest_mj, "ch": _pack(ch)}
     return out
+
+
+def team_sims(model, teams: list[dict], field_car: Car, length_m: float, dx: float = DX_M) -> dict:
+    """Each team's car in the lap sim: the field car with the team's grip and downforce."""
+    cars = {r["team"]: replace(field_car, mu=field_car.mu * np.exp(r["mech_pct"] / 100),
+                               cla_corner=field_car.cla_corner * np.exp(r["downforce_pct"] / 100)) for r in teams}
+    return car_sims(model, cars, length_m, dx)
 
 
 def _with_power_unit(car: Car, key: str, factor: float) -> Car:
@@ -223,9 +235,12 @@ def _with_power_unit(car: Car, key: str, factor: float) -> Car:
     return replace(car, rules=rules)
 
 
-def parameter_effects(line, zones: np.ndarray, car: Car) -> dict:
-    """The sim car's parameters, where each value comes from, and the lap-time change for +1% on each."""
-    base = simulate(line, car, zones)
+def parameter_effects(line, zones: np.ndarray, car: Car, driven=_plain) -> dict:
+    """The sim car's parameters, where each value comes from, and the lap-time change for +1% on each. `driven` as in
+    `car_sims`."""
+    options = driven(car)
+    unused = {"η", "C_rr", "E"} if "train" in options else set()  # the measured losses and battery use replace them
+    base = simulate(line, car, zones, **options)
     pu = car.rules["power_unit"]
     rows = [
         ("Tyre grip coefficient", "μ", car.mu, "", "Fitted", lambda c, k: replace(c, mu=c.mu * k)),
@@ -251,18 +266,22 @@ def parameter_effects(line, zones: np.ndarray, car: Car) -> dict:
     ]
     params = []
     for name, sym, value, unit, source, bump in rows:
-        effect = simulate(line, bump(car, 1.01), zones).lap_time - base.lap_time
+        if sym in unused:
+            continue
+        more = bump(car, 1.01)
+        effect = simulate(line, more, zones, **driven(more)).lap_time - base.lap_time
         params.append({"name": name, "sym": sym, "value": float(value), "unit": unit, "source": source,
                        "effect_s": float(effect), "note": None})
-    if base.harvest_mj < pu["harvest_per_lap_mj"]:
+    if "E" not in unused and base.harvest_mj < pu["harvest_per_lap_mj"]:
         harvest = next(p for p in params if p["sym"] == "E")
         harvest["note"] = f"not reached: the sim harvests {base.harvest_mj:.1f} MJ, only under braking (S4)"
     return {"fuel_kg": car.fuel_kg, "base_lap_s": base.lap_time, "params": params}
 
 
 def telemetry(car_data: pd.DataFrame, location: pd.DataFrame | None, laps: pd.DataFrame, model, sectors: list[dict],
-              teams: list[dict], field_car: Car, length_m: float, dx: float = DX_M) -> dict:
-    """Everything the lap-analysis workspace draws, on one distance grid of `length_m` (the speed-integrated lap).
+              teams: list[dict], field_car: Car, length_m: float, dx: float = DX_M, own: dict | None = None) -> dict:
+    """Everything the lap-analysis workspace draws, on one distance grid of `length_m` (the speed-integrated lap). The
+    simulated laps are the teams', or every driver's in their `own` car.
     `location` is the feed's own table: positions reckoned from the speed can't measure where the speed was lost."""
     on_grid = lap_grid(car_data, laps, length_m, dx, location)
     line = model.line
@@ -276,5 +295,6 @@ def telemetry(car_data: pd.DataFrame, location: pd.DataFrame | None, laps: pd.Da
         "laps": car_laps(on_grid, length_m, dx),
         "best": {"s": [_num(x) for x in np.nanmin(sector_times, 0)],
                  "lap": min(lap["lap_time"] for lap in on_grid.values())},
-        "sims": team_sims(model, teams, field_car, length_m, dx),
+        "sims": (team_sims(model, teams, field_car, length_m, dx) if own is None else
+                 car_sims(model, own, length_m, dx, model.driven)),
     }

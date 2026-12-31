@@ -10,6 +10,7 @@ import re
 import shutil
 from html import escape
 from pathlib import Path
+from statistics import median
 
 from ..debrief.build import to_json
 from . import barcelona, plan, profiles, race, systems
@@ -173,7 +174,7 @@ def lap_workspace(d: dict) -> str:
     cars = d["cars"]
     options = "".join(f'<option value="{e(c)}">{e(cars[c]["last"])} · {e(team(cars[c]["team"]))}</option>'
                       for c in car_order(d))
-    sim_label = "Revised lap sim" if d.get("barcelona") else "Lap sim"
+    sim_label = "Revised lap sim" if d.get("barcelona") else "Own car, simulated" if d.get("own_cars") else "Lap sim"
     race_options = ('<option value="race">Corrected race</option><option value="previous">Previous race</option>'
                     if "race_fit" in (d.get("barcelona") or {}) else '<option value="race">Race conditions</option>')
     selector = ('<label class="sel" id="simModelControl" hidden><span>Replay</span><select id="simModel">'
@@ -229,6 +230,8 @@ def page_data(d: dict) -> str:
             "cars": {c: {**d["cars"][c], **t["laps"][c]} for c in car_order(d)},
             "best": t["best"], "sims": t["sims"],
             "adjusted": {r["driver"]: [r["lap"], r["lap_se"]] for r in d["pace"]["cars"]}}
+    if own := d.get("own_cars"):
+        data["ownCars"] = own_cars_note(own)
     if tline := d.get("timeline"):
         data["timeline"] = tline["drivers"]
         data["raceWinner"] = next((r["driver"] for r in d["podium"] if r["position"] == 1), None)
@@ -366,8 +369,45 @@ def replay_car_note(d: dict) -> str:
             f'μ {car["mu"]:.3f}, ClA {car["cla"]:.2f} m².</p>')
 
 
+def own_cars_note(own: dict) -> str:
+    """What isn't known about the drivers' own cars, in plain text."""
+    gap = median(r["best_s"] - r["lap_s"] for r in own["rows"])
+    road = (" This road's width here is a guess at most corners, so this circuit's laps are the least certain."
+            if own["guessed_road"] else "")
+    way = "quicker" if gap > 0 else "slower"
+    return (f"The simulated laps are {abs(gap):.2f} s {way} than the drivers' fastest race laps here, in the middle "
+            "of the field, so compare drivers with each other. In a race each car keeps "
+            f"{100 * own['share']:.0f}% of their qualifying grip, which hasn't been tested on these cars. Battery "
+            f"power is copied from practice laps, so the battery line doesn't balance over a lap.{road}")
+
+
+def own_cars_card(d: dict) -> str:
+    """Every driver's own car against the middle of the field, with 80% ranges, and its lap beside their fastest."""
+    own, cars = d["own_cars"], d["cars"]
+
+    def cell(r, part, end, digits, unit=""):
+        return (f"{signed(r[f'{part}_{end}'], digits)}{unit} "
+                f"({signed(r[f'{part}_low'], digits)} to {signed(r[f'{part}_high'], digits)})")
+
+    rows = [(cars[r["driver"]]["last"], f"{r['lap_s']:.2f}", f"{r['best_s']:.2f}", cell(r, "grip", "pct", 1, "%"),
+             cell(r, "downforce", "pct", 1, "%"), cell(r, "drag", "m2", 2), team(r["team"]))
+            for r in sorted(own["rows"], key=lambda r: r["lap_s"])]
+    heads = ["Driver", "Simulated lap · s", "Fastest race lap · s", "Tyre grip", "Downforce", "Drag · m²", "Team"]
+    return f"""<div class="card span2">
+      <div class="card-h"><span>Each driver's own car</span>
+        <span class="dim">against the middle of the field · 80% ranges in brackets</span></div>
+      {barcelona.table(heads, rows)}
+      <p class="dim">Worked out from each driver's qualifying at the other circuits, never from this race. Grip includes
+        the driver, and drag includes the engine and battery.</p>
+      {barcelona.known_error(e(own_cars_note(own)))}
+    </div>"""
+
+
 def car_workspace(d: dict) -> str:
-    cm, g, cars = d["car_model"], d["grip"], d["cars"]
+    cm, g, cars, own = d["car_model"], d["grip"], d["cars"], d.get("own_cars")
+    whose, fitted = "the simulator's 2026 car", "to this session's corner speeds"
+    if own:
+        whose, fitted = f"{e(cars[own['shown']]['last'])}'s own car", "to practice and qualifying laps"
     badge = {"Rules": "rules", "Fitted": "fit", "Measured": "meas", "Nominal": "nom"}
     biggest = max(abs(p["effect_s"]) for p in cm["params"]) or 1.0
     params = []
@@ -376,10 +416,11 @@ def car_workspace(d: dict) -> str:
         side = f"left:50%;width:{w:.1f}%" if p["effect_s"] > 0 else f"left:{50 - w:.1f}%;width:{w:.1f}%"
         note = f'<small class="warnnote">{e(p["note"])}</small>' if p.get("note") else ""
         value = f'{p["value"]:,.3f}'.rstrip("0").rstrip(".")
+        source = "Fitted" if own and p["sym"] == "C_D·A" else p["source"]
         params.append(
             f'<tr><td>{e(p["name"])}<small class="sym">{e(p["sym"])}</small>{note}</td>'
             f'<td class="n">{value} <small>{e(p["unit"])}</small></td>'
-            f'<td><span class="badge {badge[p["source"]]}">{e(p["source"])}</span></td>'
+            f'<td><span class="badge {badge[source]}">{e(source)}</span></td>'
             f'<td class="n">{signed(p["effect_s"], 3)} s</td><td class="effcell"><div class="eff"><i class="mid"></i>'
             f'<i class="bar {"slower" if p["effect_s"] > 0 else "faster"}" style="{side}"></i></div></td></tr>')
 
@@ -411,15 +452,15 @@ def car_workspace(d: dict) -> str:
     fast = max(g["corners"], key=lambda c: c["w"])
     return f"""<section class="ws" id="ws-car" hidden>
   <div class="ws-grid">
-    <div class="card span2">
+    {own_cars_card(d) if own else ""}<div class="card span2">
       <div class="card-h"><span>Car model parameters</span>
-        <span class="dim">the simulator's 2026 car with {cm['fuel_kg']:g} kg fuel · lap-time effect of +1% on each,
+        <span class="dim">{whose} with {cm['fuel_kg']:g} kg fuel · lap-time effect of +1% on each,
           at {e(place(d['session']))}</span></div>
       <table class="tbl params"><thead><tr><th>Parameter</th><th class="n">Value</th><th>Source</th>
         <th class="n">+1% →</th><th>faster ← → slower</th></tr></thead><tbody>{''.join(params)}</tbody></table>
       <div class="badges dim"><span class="badge rules">Rules</span> 2026 regulations ·
         <span class="badge meas">Measured</span> from this session ·
-        <span class="badge fit">Fitted</span> to this session's corner speeds ·
+        <span class="badge fit">Fitted</span> {fitted} ·
         <span class="badge nom">Nominal</span> not fitted yet</div>{replay_car_note(d)}
     </div>
     <div class="card span2">

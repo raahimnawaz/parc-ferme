@@ -191,38 +191,39 @@ keep their own zones. Laps on wet tyres don't count as green.
 
 ## A page for each race
 
-Besides Barcelona and Spielberg, 16 races pass the data checks and build a full page. Their pace, timing, fuel,
-acceleration and drag hold up (Monaco has no straight-mode zones, so no drag). **Their car doesn't.** Each page still fits
-its own grip and downforce to that one race, on the road laid around the timing feed's line. No page gets both inside the
-[published ranges](barcelona-road.md#published-ranges-for-grip-and-downforce) of about 1.45 to 2.0 and 3.2 to 4.3 m², and
-three get no downforce at all. The car carries into the page's lap sim, team grip and time per kilogram of fuel.
+Besides Barcelona and Spielberg, 16 races pass the data checks and have a full page. On those, every driver laps in
+[their own car](car-profiles.md), on the measured roads, and nothing about the simulated cars is fitted to the race. A
+driver's part comes from qualifying at the other circuits, and race pace is 90% of the qualifying grip, which hasn't been
+tested on these cars.
 
-[The season car](season-car.md) has a grip of 1.72 everywhere. Over the 13 of these circuits with a measured width it
-misses corner speeds by 9.1 km/h on average, where the pages' own cars miss by 13.2, even though those are fitted to the
-race they are scored on and it never saw one. So the pages should use it before they go up.
+Tyre grip is then 1.66 to 1.80 at every circuit. The middle car misses the field's corner speeds by 8.7 km/h on
+average. A car fitted to each race alone misses by 13.5, trades grip for downforce freely and ends far outside the
+[published ranges](barcelona-road.md#published-ranges-for-grip-and-downforce) at most circuits. The middle car is closer
+at 14 of 16. This isn't a test: 2026's races had all been read before these cars were put together.
 
-| Race | Page's grip | Page's downforce [m²] | Page's miss [km/h] | Season car's downforce [m²] | Season car's miss [km/h] |
-|---|---|---|---|---|---|
-| Melbourne | 2.54 | 0.1 | 16.2 | 3.2 | 7.7 |
-| Shanghai | 3.13 | 0.6 | 8.6 | 3.4 | 9.1 |
-| Suzuka | 2.07 | 2.4 | 11.6 | 3.3 | 10.9 |
-| Miami | 1.47 | 5.1 | 8.9 | 3.3 | 6.7 |
-| Montreal | 1.67 | 0.0 | 18.5 | 3.4 | 7.9 |
-| Monaco | 1.40 | 3.6 | 12.8 | 3.2 | 7.0 |
-| Silverstone | 2.34 | 0.7 | 18.6 | 3.1 | 11.9 |
-| Zandvoort | 2.63 | 0.9 | 13.5 | 3.5 | 16.2 |
-| Madring | 1.85 | 0.0 | 29.7 | 3.0 | 7.9 |
-| Baku* | 2.12 | 0.0 | 13.9 | 3.3 | 17.7 |
-| Singapore* | 1.65 | 1.4 | 12.8 | 3.3 | 11.5 |
-| Austin | 2.07 | 2.1 | 7.1 | 3.5 | 7.5 |
-| Mexico City | 1.62 | 0.8 | 7.3 | 3.3 | 7.2 |
-| Las Vegas* | 1.22 | 5.8 | 18.2 | 3.3 | 6.4 |
-| Lusail | 2.64 | 1.3 | 11.1 | 3.8 | 9.7 |
-| Yas Marina | 2.34 | 1.3 | 7.4 | 3.5 | 8.8 |
+| Race | Drivers' downforce [m²] | Middle car's miss [km/h] | Miss of a car fitted to this race [km/h] | Simulated lap against the fastest race lap, middle driver [s] |
+|---|---|---|---|---|
+| Melbourne | 2.7 to 3.1 | 8.7 | 16.2 | 0.1 quicker |
+| Shanghai | 3.5 to 4.0 | 7.7 | 8.6 | 1.7 quicker |
+| Suzuka | 2.9 to 3.4 | 9.0 | 11.6 | 1.0 slower |
+| Miami | 2.9 to 3.3 | 7.3 | 8.9 | 3.3 quicker |
+| Montreal | 3.0 to 3.4 | 4.5 | 18.5 | 0.5 quicker |
+| Monaco | 2.9 to 3.3 | 9.3 | 12.8 | 2.6 quicker |
+| Silverstone | 3.0 to 3.4 | 11.3 | 18.6 | 0.1 slower |
+| Zandvoort | 3.1 to 3.5 | 18.3 | 13.5 | 0.1 quicker |
+| Madring | 2.8 to 3.2 | 9.0 | 29.7 | 1.1 quicker |
+| Baku | 2.6 to 3.1 | 8.9 | 13.9 | 2.7 quicker |
+| Singapore | 2.9 to 3.3 | 8.4 | 12.8 | 4.2 quicker |
+| Austin | 2.9 to 3.5 | 7.2 | 7.1 | 1.8 quicker |
+| Mexico City | 2.9 to 3.3 | 3.8 | 7.3 | 1.8 quicker |
+| Las Vegas* | 3.0 to 3.4 | 12.2 | 18.2 | 2.4 quicker |
+| Lusail | 3.5 to 4.2 | 7.7 | 11.1 | 1.5 slower |
+| Yas Marina | 3.1 to 3.5 | 5.8 | 7.4 | 0.4 slower |
 
-\* Their pages now use one measured or published width, laid evenly around the timing feed's line. With the guessed ones
-they missed by 15.1, 10.0 and 16.9 km/h, so Baku's got closer and the other two further off. The season car's figures are
-from its one scoring, on the guessed widths.
+\* Las Vegas's road width is a guess past T3.
+
+The simulated laps are for comparing drivers. They copy the battery power used in practice, so the battery doesn't balance
+over a lap. Wheel loads, grip used and brake heat are on Barcelona's page only.
 
 ## Data checks
 

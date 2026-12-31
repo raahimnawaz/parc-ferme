@@ -506,7 +506,7 @@ def debrief(args) -> int:
     from .debrief.build import build, to_json
 
     s = Session(args.session_key)
-    d = build(s)
+    d = build(s, own=args.own_cars)
     gating = [c for c in d["checks"] if c["gating"] and not c["passed"]]
     if gating:
         for c in gating:
@@ -518,7 +518,7 @@ def debrief(args) -> int:
     (out / "debrief.json").write_text(to_json(d))
     t = d["telemetry"]
     print(f"telemetry: {len(t['laps'])} cars, {t['green_laps']} green laps on a {t['dx']:g} m grid over "
-          f"{t['L']:.0f} m; lap sim for {len(t['sims'])} teams")
+          f"{t['L']:.0f} m; lap sim for {len(t['sims'])} {'drivers' if args.own_cars else 'teams'}")
     for f in d["summary"]:
         print("-", f["text"])
     return site(args)
@@ -728,6 +728,8 @@ def main(argv=None) -> int:
 
     pd_ = sub.add_parser("debrief", help="build a session's debrief and rebuild the site")
     pd_.add_argument("session_key", type=int)
+    pd_.add_argument("--own-cars", action="store_true",
+                     help="every driver's own car, from bench.profiles, in place of one fitted to this session")
     pd_.set_defaults(func=debrief)
 
     pw = sub.add_parser("site", help="rebuild the site from every debrief already built")

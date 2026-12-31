@@ -19,12 +19,14 @@ from .. import jolpica
 from ..bench import ggv, identifiability
 from ..bench import grip as grip_bench
 from ..bench import pace as pace_bench
+from ..bench.circuits import air
+from ..bench.season import ROAD
 from ..core.car import rules
 from ..core.track import FEED_UNITS_PER_M, Track
 from ..models import grip, pace
 from ..paths import REPORTS
 from ..session import Session
-from . import barcelona, channels, energy, profiles, state, summary, systems, timeline
+from . import barcelona, channels, energy, own_cars, profiles, state, summary, systems, timeline
 
 CIRCUIT_NAMES = {15: "Circuit de Barcelona-Catalunya"}
 MAP_STEP_M = 10.0
@@ -151,14 +153,18 @@ def _identifiability(rel: pd.DataFrame, p) -> dict:
                      "selection_bias_s": p.selection_bias_s}}
 
 
-def build(s: Session) -> dict:
-    """The debrief's data, or only the checks for a session that fails one the page depends on."""
+def build(s: Session, own: bool = False) -> dict:
+    """The debrief's data, or only the checks for a session that fails one the page depends on. With `own`, nothing is
+    fitted to this race's corner speeds: every driver laps in their own car (`own_cars`), known from other laps."""
     checks, t = data_checks.run(s)
     if any(c.gating and not c.passed for c in checks):
         return {"checks": [c.as_dict() for c in checks]}
     t["gap_ahead"] = pace.gap_ahead(t, s.intervals)
     p = pace.sector_pace(t)
-    g = grip.analyse(s, t)
+    entries = s.drivers[["team_name", "name_acronym"]].itertuples(index=False, name=None)
+    owned = own_cars.own_cars(own_cars.known_cars(), own_cars.circuit_of(s.key), [*entries], air(s),
+                              channels.SIM_FUEL_KG) if own else None
+    g = grip.analyse(s, t) if owned is None else grip.analyse(s, t, surveyed=ROAD, known=(owned.middle, owned.model))
     bench = grip_bench.recovery()
     pace_rec = pace_bench.recovery()
 
@@ -182,7 +188,7 @@ def build(s: Session) -> dict:
     corners = g.field.corners.assign(w=g.field.corners.corner.map(g.w))
     rel = g.relative
     clean = g.clean_air.set_index("team") if g.clean_air is not None else None
-    sim_car = replace(g.field.car, fuel_kg=channels.SIM_FUEL_KG)
+    sim_car = replace(g.field.car, fuel_kg=channels.SIM_FUEL_KG) if owned is None else owned.cars[p.reference]
     lap_length = float(g.model.stats["speed_integrated_lap_m"])
     d = {
         "schema": SCHEMA,
@@ -213,8 +219,8 @@ def build(s: Session) -> dict:
                  "sections": _records(g.sections)},
         "track": track_map(s, g.model.reference, bounds, g.corner_kph, g.w, g.flat_out),
         "telemetry": channels.telemetry(s.car_data, s.table("location"), t, g.model, sectors, _records(rel), sim_car,
-                                        lap_length),
-        "car_model": channels.parameter_effects(g.model.line, g.model.zones, sim_car),
+                                        lap_length, own=owned and owned.cars),
+        "car_model": channels.parameter_effects(g.model.line, g.model.zones, sim_car, g.model.driven),
         "bench": {"rows": _records(bench), "tolerance_pct": grip_bench.TOLERANCE_PCT,
                   "passed": bool((bench.mech_err.abs() <= grip_bench.TOLERANCE_PCT["mech"]).all()
                                  and (bench.downforce_err.abs() <= grip_bench.TOLERANCE_PCT["downforce"]).all())},
@@ -227,6 +233,11 @@ def build(s: Session) -> dict:
         "code": code_version(),
         "generated_utc": datetime.now(UTC).strftime("%Y-%m-%d %H:%M"),
     }
+    if owned is not None:
+        laps, sims = d["telemetry"]["laps"], d["telemetry"]["sims"]
+        d["own_cars"] = {"share": owned.share, "guessed_road": owned.guessed_road, "shown": p.reference, "rows": [
+            r | {"lap_s": sims[r["driver"]]["time"], "best_s": laps[r["driver"]]["fastest"]["time"]}
+            for r in owned.rows if r["driver"] in laps]}
     if s.meta["year"] == 2026:
         d["state_fit"] = state.study(s.car_data, t, g.model, sim_car, d["car_model"])
         try:

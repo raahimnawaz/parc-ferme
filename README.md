@@ -178,15 +178,22 @@ steps after it.
 | S19a | Rough race forecast, a first pass at S19 | A simple version of every part, end to end, for the circuits S10 has added: race pace per car, tyre wear per compound from practice, fuel, each circuit's pit loss, stop choice on an empty track, then traffic and safety cars at average rates. Each part can be switched off or swapped for its real value | It runs on every circuit added so far using only data from before each race, is scored against grid order and the real stops, and ranks its parts by how much error each one causes |
 | S11 | Weather | Air and track temperature, air density, wind on each straight, rain and the drying line, cloud cover, heat, sand on track, calibrated on past weather (ERA5, from Google Earth Engine) | Each effect is checked on sessions where it varied |
 | S12 | Season car | One car per team across all circuits: drag, downforce by speed and ride height, engine with wear over its life, upgrades, a setup term per circuit. Air density, published fuel and weight, compound hardness and track surface per circuit | Predicts a circuit left out of the fit, rotating through all 23, with drag within 0.05 m² |
-| S13 | Tyre temperature | A simplified Farroni thermal model, tested on synthetic laps first to find which of its parameters public telemetry can recover. Feeds S14 and S16 | The parameters it keeps are recovered on synthetic laps within a stated error |
+| S13 | Tyre temperature and pressure | A simplified Farroni thermal model for each tyre, with its running pressure, tested on synthetic laps first to find which of its parameters public telemetry can recover. Feeds S14 and S16 | The parameters it keeps are recovered on synthetic laps within a stated error |
 | S14 | Qualifying | Per driver: fuel, tyre preparation, battery charge, track evolution, tyre and brake temperature per corner, tyre pressure, kerb use, wind, wheel inertia, and each driver's line and braking | Predicts qualifying order and gaps from practice better than "same as FP3" on circuits left out |
-| S15 | Detailed lap model | The MPCC car on qualifying laps at every circuit, with pitch and heave | Beats the quasi-steady model on sector speeds at circuits left out, or it stays a reference only |
+| S15 | Detailed lap model | The MPCC car on qualifying laps at every circuit, with pitch, heave and suspension travel | Beats the quasi-steady model on sector speeds at circuits left out, or it stays a reference only |
 | S16 | Race pace | Tyre wear driven by per-corner tyre work and temperature, graining and blistering, fuel burn, traffic and dirty air, the race battery policy, driver heat at hot races | Forecasts race stints from practice long runs, and its 80% bands hold about 80% of stints |
 | S17 | Wet running | Intermediate and wet tyres, grip in the wet, and the switch between tyres | Wet stints and crossover laps from 2026 races |
 | S18 | Brake load index and anomalies | Braking energy per zone and laps that don't fit their own model | Brembo's corner ranking, race control and retirements |
 | S19 | Race weekend forecast | Strategy and battery use as driver choices, tyre allocation, pit loss, safety cars and red flags, reliability and penalties, starts, team orders, sprints. Thousands of simulated races, with a small statistical correction last | A backtest of all 23 weekends beats grid order and is calibrated against bookmaker odds |
 | S20 | Race-morning weather | GFS forecasts from Google Earth Engine fed into S19 | Beats the session weather assumed without it on 2026 race mornings |
 | S21 | Forward simulation | S19 published before each race, stored with its model version and inputs, run automatically after qualifying and on race morning | Published before the race, scored after |
+
+**Telemetry like Forza's, on every race page.** The [Car systems](docs/car-systems.md#later) view grows into the layout racing
+games use: the car from above, with each wheel's load, grip used, slip, tyre temperature, tyre pressure, brake temperature
+and suspension travel, beside the pedals, steering, g, roll and pitch. Loads, grip used and front brake heat are built at
+Barcelona and go to every page first. Slip and steering come from S8's two-track car, tyre temperature and pressure from S13,
+and suspension travel from S15, last. The public feed measures none of these, so each is marked as a model, and
+suspension travel is a range, because teams don't publish their springs.
 
 Each step's panels go live on the page as it lands, with known-error notes. The table below records the work on S1–S21 so far.
 
@@ -329,9 +336,9 @@ time the Car systems tab opens.
 `parc-ferme publish` pushes the site to the `gh-pages`
 branch, which GitHub Pages serves. It refuses if the code or any page isn't built from a commit. Rebuilding after
 each session isn't automated yet. The code has the wing zones of every 2026 circuit, so pages also build for other
-races whose data pass the gating checks. Only Barcelona's and Austria's are published so far. The other 16 that build wait
-for a better car: fitted to one race each, theirs come out [outside the published
-ranges](docs/circuits.md#a-page-for-each-race).
+races whose data pass the gating checks. Barcelona, Austria and 16 more are published. On those 16, every driver laps in
+their own car, and the simulated laps run from 1.5 s slower to 4.2 s quicker than the drivers' fastest race laps, by
+circuit ([a page for each race](docs/circuits.md#a-page-for-each-race)). The other 5 races fail a data check.
 
 ## Quick start
 
@@ -356,6 +363,7 @@ uv venv --python 3.12 && uv pip install -e ".[dev]"
 .venv/bin/parc-ferme bench            # S5, S4, grip and race-pace interval studies
 .venv/bin/parc-ferme debrief 11307    # the session's workstation, built into _site/ (refused if a gating check fails)
 .venv/bin/parc-ferme debrief 11315    # Austria, including race overview and timeline
+.venv/bin/parc-ferme debrief 11253 --own-cars  # Suzuka, with every driver's own car (needs the saved fits)
 .venv/bin/parc-ferme site             # rebuild _site/ from every debrief already built
 .venv/bin/parc-ferme publish          # rebuild _site/ and push it to gh-pages (GitHub Pages)
 .venv/bin/python -m pytest

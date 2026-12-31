@@ -157,11 +157,13 @@ STEPS = tuple(Step(f"S{n}", *row) for n, row in enumerate((
      "Each effect is checked on sessions where it varied."),
     ("Season car", "Planned", "One car per team across all circuits: drag, downforce, engine wear and upgrades.",
      "It predicts a circuit left out of the fit, with drag within 0.05 m²."),
-    ("Tyre temperature", "Planned", "A simplified thermal model of the tyre, feeding S14 and S16.",
+    ("Tyre temperature and pressure", "Planned", "A simplified thermal model of each tyre, feeding S14, S16 and Car "
+     "systems.",
      "The parameters it keeps are recovered on synthetic laps within a stated error."),
     ("Qualifying", "Planned", "Each driver's qualifying lap from practice.",
      "It predicts order and gaps better than \"same as FP3\" on circuits left out."),
-    ("Detailed lap model", "In progress", "A dynamic car driven through every corner of a qualifying lap.",
+    ("Detailed lap model", "In progress", "A dynamic car driven through every corner of a qualifying "
+     "lap, with steering, wheel slip and suspension travel.",
      "It beats the simpler model on sector speeds at circuits left out, or it stays a reference only."),
     ("Race pace", "Planned", "Stint pace from tyre work, temperature, fuel and traffic.",
      "Its 80% bands hold about 80% of race stints, forecast from practice."),

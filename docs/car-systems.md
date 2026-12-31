@@ -489,7 +489,17 @@ and grip share, and milliseconds.
 
 ## Later
 
-- Tyre temperature, after S8 and a bench.
-- Any lap in the car view.
-- Relative heave, pitch and roll. With no spring rates there are no mm.
-- Other sessions, when the focus widens.
+The goal is every channel Forza's telemetry shows, on every race page, in a similar layout. In order:
+
+1. Loads, grip used and brake heat on every race page. Today they need Barcelona's race replays.
+2. The layout: the car from above, each wheel with its own readings, and the pedals, steering and g beside it.
+3. Tyre temperature and pressure for each tyre, from S13, once made-up laps show which of its numbers can be found.
+4. Slip ratio, slip angle, steering, yaw, roll and pitch, from the two-track car.
+5. Rear brake heat, and brake temperatures in °C.
+6. Suspension travel at each wheel. Teams don't publish spring rates, so it is a range, with the assumed stiffness beside it.
+7. Kerbs and bumps under each wheel.
+
+This adds what the [non-goals](#non-goals) left out of the first version. The rule stays: the feed measures none of these, so
+each says it is a model, shows its range, and is recovered on made-up laps before it goes on a page.
+
+Also later: any lap in the car view.

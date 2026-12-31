@@ -180,6 +180,15 @@ def fit_field_car(fixed, search, start: Car, v_target: pd.Series, windows=None) 
     return model, corner_fit(model.line, model.zones, car, windows(model), v_target, driven=model.driven(car))
 
 
+def known_car(shape, searched, car: Car, v_target: pd.Series, windows) -> tuple[object, FieldFit]:
+    """The same as `fit_field_car` for a `car` and a line `searched` for it that are known from other laps: neither is
+    fitted here, and the misfit says how far they are from these laps."""
+    from ..sim.model import borrowed
+
+    model = borrowed(shape, searched)
+    return model, corner_fit(model.line, model.zones, car, windows(model), v_target, driven=model.driven(car))
+
+
 def _design(minima: pd.DataFrame, w: pd.Series) -> tuple[np.ndarray, np.ndarray, list[str], np.ndarray]:
     ref = minima.groupby("corner").v.median()
     wc = minima.corner.map(w).to_numpy()
@@ -372,13 +381,14 @@ class GripAnalysis:
 
 
 def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = None,
-            method: str = "pattern", surveyed=(), driving=None) -> GripAnalysis:
+            method: str = "pattern", surveyed=(), driving=None, known=None) -> GripAnalysis:
     """S3 for an ingested session. `laps` is the lap table (warmup.laps); with a gap_ahead column, the team
     comparison is repeated on laps with no car within `clean_gap_s` ahead, as a check on dirty air. `method` picks
     the line search (`circuit_model`); `seed` draws the pattern search's order (`min_time_line`), and each draw stops
     on another line, which the field car and its misfit move with. `surveyed` names the
     parts of the surveyed road the field car is fitted and searched on, and `driving` the measured way it is driven
-    (`circuit_model`); the comparison between teams doesn't use either."""
+    (`circuit_model`); the comparison between teams doesn't use either. `known` is a car and the model whose line was
+    searched for it, both from other laps: then nothing but the teams' comparison is fitted here."""
     from ..sim.drivetrain import DRAG
     from ..sim.model import circuit_model
 
@@ -393,7 +403,11 @@ def analyse(s, laps: pd.DataFrame, clean_gap_s: float = 1.5, seed: int | None = 
         return circuit_model(s, c, laps, guard=speeds.apex, seed=seed, method=method, surveyed=surveyed,
                              driving=driving)
 
-    model, field = fit_field_car(shape, search, car, v_ref, speeds.on)
+    if known is None:
+        model, field = fit_field_car(shape, search, car, v_ref, speeds.on)
+    else:
+        given, searched = known
+        model, field = known_car(shape, searched, replace(given, rho=rho, fuel_kg=FUEL_AVG_KG), v_ref, speeds.on)
     w, rel = team_grip(minima, v_ref, field, rho)
 
     clean = None
