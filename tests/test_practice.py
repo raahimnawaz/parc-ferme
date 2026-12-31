@@ -111,3 +111,19 @@ def test_a_weekends_push_laps_are_read_as_one_session(monkeypatch):
     pooled, table = practice.weekend((1, 2), practice.push_laps)
     assert green(table) == {(44, 2), (44, 4), (44, 102)}
     assert set(pooled.laps.lap_number) == {1, 2, 3, 4, 101, 102, 103, 104}
+
+
+@pytest.mark.parametrize("first", [1.0, np.nan])
+def test_qualifying_has_a_best_lap_in_each_part(first):
+    """The track gains two seconds between the first part and the second. The first part's best is still a push lap.
+    Until June the feed left the first part without a number."""
+    one = session([(44, 1, [96.0, 82.0, 95.0, 84.0, 94.0, 80.0, 95.0])])
+    one.race_control = pd.DataFrame({"date": START + pd.to_timedelta([0, 100, 550, 700], unit="s"),
+                                     "qualifying_phase": [first, first, 2, 2], "message": "SESSION STARTED"})
+    table = practice.push_laps(one)
+    assert table.part.tolist() == [1, 1, 1, 1, 1, 2, 2]  # laps start every 100 s, the first at 100
+    assert green(table) == {(44, 2), (44, 6)}
+
+
+def test_other_sessions_have_one_part():
+    assert set(practice.push_laps(session([(44, 1, [96.0, 80.0, 95.0])])).part) == {1}

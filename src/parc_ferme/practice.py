@@ -6,6 +6,7 @@ the way qualifying is.
 
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 
 from .core.track import whole_laps
@@ -14,7 +15,7 @@ from .session import Session
 from .telemetry import lasting, moving_fixes
 
 MIN_RUN = 4       # laps in a row that make a long run
-PUSH = 1.015      # a push lap is within this factor of the driver's best in the session
+PUSH = 1.015      # a push lap is within this factor of the driver's best in that part of the session
 LAPS_APART = 100  # between the lap numbers of one session and the next, which all start from 1
 
 
@@ -41,12 +42,25 @@ def _followed(session, table, laps) -> pd.DataFrame:
     return table.assign(green=table.index.isin(laps.index[followed]))
 
 
+def parts(race_control, laps) -> pd.Series:
+    """Which part of qualifying each lap was started in, from 1 to 3. Other sessions have one part. Whatever comes
+    before the first numbered message is part 1, which the feed doesn't number at every session."""
+    if "qualifying_phase" not in race_control:
+        return pd.Series(1, laps.index)
+    begun = race_control.dropna(subset="qualifying_phase").groupby("qualifying_phase").date.min().sort_index()
+    return pd.Series(np.append(1, begun.index)[np.searchsorted(begun, laps.date_start, side="right")], laps.index
+                     ).astype(int)
+
+
 def push_laps(session) -> pd.DataFrame:
-    """A practice or qualifying session's lap table with only its push laps green: laps that are green anyway, within
-    PUSH of the driver's best in the session, and followed from start to end by both feeds."""
+    """A practice or qualifying session's lap table, with the `part` each lap was started in (`parts`) and only its push
+    laps green: laps that are green anyway, within PUSH of the driver's best in that part, and followed from start to
+    end by both feeds."""
     t = _named(session)
+    t["part"] = parts(session.race_control, t)
     laps = t[t.green]
-    return _followed(session, t, laps[laps.lap_time < PUSH * laps.groupby("driver_number").lap_time.transform("min")])
+    best = laps.groupby(["driver_number", "part"]).lap_time.transform("min")
+    return _followed(session, t, laps[laps.lap_time < PUSH * best])
 
 
 def long_runs(session) -> pd.DataFrame:
