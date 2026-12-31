@@ -574,11 +574,14 @@
     cache.dt = cache.B.t.map((t, i) => less(t, cache.A.t[i]));
     const race = D.barcelona?.replays[state.a]?.[state.lap];
     const selected = state.model === 'previous' && race?.previous ? { ...race, ...race.previous } : race;
-    const sim = D.barcelona ? (state.model === 'path' ? race?.path : selected) : D.sims[D.cars[state.a].team];
+    const sim = D.barcelona ? (state.model === 'path' ? race?.path : selected) : (D.sims[state.a] || D.sims[D.cars[state.a].team]);
     if (D.barcelona) $('#simModelControl').hidden = !state.sim;
     const note = $('#replayNote');
-    note.hidden = !D.barcelona || !state.sim;
-    if (!note.hidden) {
+    note.hidden = !(D.barcelona || D.ownCars) || !state.sim;
+    if (!note.hidden && D.ownCars) {
+      const real = D.cars[state.a].fastest.time;
+      note.textContent = `Simulated lap in ${D.cars[state.a].last}'s own car: ${sim.time.toFixed(3)} s, against their fastest race lap of ${real.toFixed(3)} s. ${D.ownCars}`;
+    } else if (!note.hidden) {
       const source = state.lap === 'typical' ? 'Confirmed lap nearest the measured median' : 'Confirmed fastest lap';
       if (race && state.model === 'path') {
         note.textContent = `${source} · ${state.a} L${race.lap}. Revised path only ${sim.time.toFixed(3)} s. Session-median air density and ${race.fuel_kg.toFixed(1)} kg fuel throughout the lap.`;
