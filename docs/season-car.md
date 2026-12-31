@@ -158,9 +158,9 @@ rules allow a car a metre over the white line, but how much of that drivers use 
 Baku, Las Vegas and Singapore are left out because the width of their road was a guess: one press figure or an assumed 12
 m. A wrong width changes every corner speed the model gives, so the guess would end up in the car. They get the shared
 grip and the typical downforce, and are driven and reported beside the rest. Baku's and Singapore's widths have been
-measured since, and part of Las Vegas's, but the car hasn't been fitted or scored again. Yas Marina's T5 and T9 are left
-out too: they were rebuilt after its width was measured. The counts below are over 18, because Barcelona's race was used
-to build the model.
+measured since, and both are in [the car fitted after this one](car-profiles.md#1-the-middle-car-at-its-limit). Las
+Vegas's has been measured only in part. Yas Marina's T5 and T9 are left out too: they were rebuilt after its width was
+measured. The counts below are over 18, because Barcelona's race was used to build the model.
 
 **Practice laps.** Only long runs count: green laps without the first and last of each set of tyres, at least four in a
 row, within 7% of that session's typical long-run lap, and followed by the position feed and the telemetry from start to

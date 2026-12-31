@@ -454,7 +454,7 @@ and past Suzuka's T9, where the track crosses itself, the road's edges were read
   season car](season-car.md#where-it-still-goes-wrong) is furthest too slow.
 - **Find why the model gives steep banking too much.** Slopes stay off until they help at circuits the car hasn't seen.
 - **Switch the roads on.** They are off by default, because Barcelona's car doesn't fit them. The season car does.
-- **A car for each team**, as a difference from the season car.
+- **Test [every driver's own car](car-profiles.md) at race pace**, on a race that hasn't been read.
 - Engine-part use and penalties for each race, from the FIA's documents.
 - Laps with car damage, which still count as green.
 - One shared record of the car on each lap, which every model reads.
